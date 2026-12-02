@@ -2,8 +2,10 @@
 
 An unofficial native PC port of the original Xbox release of *The Sims: Bustin' Out* (USA),
 produced by statically recompiling the game's x86 XBE with the
-[XboxXBERecomp SDK](https://github.com/abilliontokens/XboxXBERecomp) fork (vendored in `sdk/` as a submodule at SDK commit `c3d4335`).
+[XboxXBERecomp SDK](https://github.com/abilliontokens/XboxXBERecomp) fork (vendored in `sdk/` as a submodule; `git submodule status` prints the fork's commit, and `.gitmodules` names the fork that holds the macOS port).
 Windows uses Direct3D 12 and XAudio2; Linux is a native Vulkan and SDL3 build — no Wine.
+macOS is a native arm64 build: Vulkan on Metal through MoltenVK, and SDL3. It uses no Wine, no
+virtual machine and no Rosetta.
 
 **Status: playable on Linux.** The native Linux build boots, plays the intro movie whole and
 correctly proportioned with SDL3 audio, and drives title → main menu → save select → name
@@ -21,10 +23,33 @@ than 16:9 still gets that 16:9 picture pillarboxed: true Hor+ widening is writte
 off behind `SIMSBO_HORPLUS` and is **not** safe to enable yet (`docs/ultrawide.md` lists
 exactly what is still wrong with it).
 
-What is still untested: no controller has ever been plugged into the test machine (the gamepad
-path is unexercised); saving and reloading through visible play is unproven; and the remaining
+What is still untested on Linux: no controller has ever been plugged into the Linux test
+machine; saving and reloading through visible play is unproven; and the remaining
 cheat rows and the per-call frame-rate consumers in `docs/frame-rate.md` are unproven in play.
 Full, evidence-cited state: `docs/status.md`.
+
+**macOS (Apple Silicon): boots to a loaded household.** `./build.sh` on macOS builds a Mach-O
+arm64 `SimsBustinOut`. `tools/check_macos.sh` proves three things on the machine it runs on:
+
+- `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in `assets/`.
+- `household`: the game walks from the title to a loaded household and holds 1000 or more
+  draws per frame. The check saves the frame that reached the screen as `household.png`.
+- `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive
+  in the XINPUT state that the game reads, and START from that gamepad opens the main menu.
+
+Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
+60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
+the frame rate; the frame rate is in the `perf:` lines of the run's log. An Xbox Elite
+Series 2 controller was connected over Bluetooth while the game ran: the game opened it, and
+START, BACK, the D-pad, A, B and both sticks arrived in the game's XINPUT state. Its triggers,
+X, Y, the shoulder buttons and the stick clicks were not pressed in that run; the check proves
+them through SDL's virtual gamepad only. Sound: the check runs are muted (`XBE_MUTE=1`). In an
+unmuted run of a debug-log build of the same sources, the log shows an SDL stream on the
+default output device and a mixer peak above zero. Nobody has confirmed audible sound yet. Not
+tested on macOS: Intel Macs, saving and reloading, long play sessions, cheats, the F1 and F2
+panels. The game code
+was written for x86, which keeps the order of memory writes between threads. arm64 does not,
+so a rare threading fault that the Linux build cannot have is possible.
 
 This repository contains **no game code and no game assets**. It holds tooling, configuration and
 host-side glue only. You must supply your own legally acquired copy of the disc.
@@ -41,6 +66,11 @@ host-side glue only. You must supply your own legally acquired copy of the disc.
 | Kernel imports | 160 |
 
 The build is pinned to this exact XBE. A different region or revision needs its own analysis pass.
+
+The SHA-1 in the table is of an XBE with one changed byte (the media-check patch of
+extract-xiso). The unmodified retail XBE of the same disc has SHA-1
+`cd46fd3bf40471823076ca795fec9b1feda4f984`. `config/game.toml` holds for both, and the build
+hashes the XBE it finds in `assets/`. `docs/xbe-redump.md` has the comparison.
 
 ## Status
 
@@ -60,8 +90,9 @@ The build is pinned to this exact XBE. A different region or revision needs its 
 The game itself only ever reads an Xbox pad, so the host translates keyboard and mouse into one
 on port 0, and controllers are picked up in the order they are plugged in. This is the host
 layer's mapping as `src/common/input_kbm.cpp` implements it. In play, arrows, Space, Esc and
-Enter are screenshot-proven (`docs/playtest.md`); **no controller has ever been plugged into
-the test machine, so the gamepad path is unexercised.**
+Enter are screenshot-proven (`docs/playtest.md`). On Linux no controller has ever been plugged
+into the test machine. On macOS an Xbox Elite Series 2 controller reached the game (see the
+macOS status above), and `tools/check_macos.sh pad` checks the whole pad mapping.
 
 | Keyboard / mouse | Pad | In game |
 | --- | --- | --- |
@@ -204,8 +235,19 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    empty `assets/` folder into `SimsBustinOut-linux.tar.gz`; it refuses to package anything
    from `assets/`, `generated/` or `out/` other than the executable.
 
+   **macOS** (Apple Silicon, native arm64, Vulkan on Metal through MoltenVK + SDL3):
+   ```
+   brew install cmake ninja vulkan-loader vulkan-headers molten-vk glslang
+   ./build.sh
+   ```
+   On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` into
+   `out/build/macos-release`. clang comes from the Xcode command line tools. CMake downloads
+   and builds SDL3 itself. Start the game with `./out/build/macos-release/SimsBustinOut`.
+   `tools/check_macos.sh` (modes `build`, `household`, `pad`) checks the result; the
+   `household` and `pad` modes need `uv` and start the game for some minutes.
+
    Either way, the first build is long: it compiles one C++ function per guest function
-   (27,492 of them, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
+   (27,492 of them from the pinned XBE and 27,491 from the unmodified retail XBE, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
    written and committed for this XBE, so step 4 does not need to regenerate it.
 
 ## Working on the port

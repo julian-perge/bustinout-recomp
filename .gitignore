@@ -13,6 +13,8 @@
 # user's own game files: the disc image and everything extracted from it, plus the
 # 4k movie assets regenerated from them by tools/upscale_movies.py
 /assets/
+# without the slash: assets as a symbolic link to the game files
+/assets
 /assets/movies_4k/
 *.iso
 

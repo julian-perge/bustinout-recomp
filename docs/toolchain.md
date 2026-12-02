@@ -47,6 +47,34 @@ Linux build can present either through `VK_KHR_wayland_surface` (`WAYLAND_DISPLA
 Xwayland with `XAUTHORITY=/run/user/1000/xauth_LSSKQF`. The GPU is an AMD `Cyan Skillfish [BC-250]` at
 `01:00.0` (`lspci`) on the RADV ICD (`/usr/share/vulkan/icd.d/radeon_icd.json`).
 
+## macOS host
+
+Observed versions on the machine that ran `tools/check_macos.sh` (Apple M2 Pro), commands shown:
+
+```
+$ sw_vers
+ProductName: macOS  ProductVersion: 27.2.1  BuildVersion: 26B131
+
+$ clang --version
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+Target: arm64-apple-darwin27.2.0
+
+$ cmake --version
+cmake version 4.5.1
+
+$ ninja --version
+1.13.2
+
+$ brew list --versions vulkan-loader vulkan-headers molten-vk glslang
+glslang 16.6.0
+molten-vk 1.4.2
+vulkan-headers 1.4.363.0
+vulkan-loader 1.4.363.0
+```
+
+clang is the one of the Xcode command line tools (`/usr/bin/clang`). SDL3 3.4.16 is downloaded and built
+as a static library by CMake. DirectX Shader Compiler is not used on macOS.
+
 ## Windows target
 
 Natively: clang/clang++ (LLVM) plus the Visual Studio environment (`VsDevCmd.bat`), D3D12 and XAudio2, built with `build.bat` from the repository root. That route has never been run.
@@ -68,6 +96,23 @@ It has never run on Windows. It has run under Wine 11.20 here (`wine`, default p
 ## Linux target
 
 Built with `./build.sh` from the repository root: clang + ninja, Vulkan rendering, SDL3 for windowing/input, DXC from `/opt/dxc` (`libdxcompiler.so`, `libdxil.so`) with `glslangValidator` as fallback for SPIR-V compilation.
+
+## macOS target
+
+Built with `./build.sh` from the repository root, which takes the `macos-release` preset on macOS: Apple clang +
+ninja, native arm64, Vulkan through the Homebrew loader and MoltenVK (Metal), SDL3 for the window, input and audio.
+Shaders go from HLSL to SPIR-V through glslang's HLSL front end (`libglslang`, linked). The presets add
+`-ffp-contract=off`, because clang on arm64 otherwise joins a multiply and an add into one fused instruction, and
+the recompiled x87 and SSE code must round after each step as x86 does. With the media-check hook of
+`src/game/hooks.cpp` and the two performance changes below, the game window shows the Maxis logo, the title, the
+menus and a loaded household, and the household holds 60.0 fps at the 60 fps cap.
+
+Three things differ from the Linux build, all inside `__APPLE__` or `APPLE` switches of the SDK:
+
+- Guest memory comes from `shm_open`, and commit and decommit work on the 16 KB pages of the host.
+- The window thread alone pumps SDL events, because Cocoa allows that only on the main thread.
+- Consecutive draws share one render pass, and a kernel signal wakes only the threads that wait for that object.
+  Without these two the household ran at 12.7 fps.
 
 ## Headless harness
 

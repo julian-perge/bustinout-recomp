@@ -51,6 +51,22 @@ HLE_STDCALL(D3DDevice_InsertCallback, 3) {
     return 0;
 }
 
+// The XAPI media check, sub_001017BD (no arguments, NTSTATUS in eax, plain ret at 0x101985), called once by the
+// XAPI startup at 0x1019EE. A negative result makes the startup call sub_001016A1 at 0x101A1D, which returns to the
+// dashboard, and skip the rest of its work, which includes mounting the utility drive Z:.
+//
+// The check sends two SCSI commands to the DVD drive (IOCTL 0x4D014 at 0x1018A6 and 0x10194F). The first reads the
+// Xbox authentication page. The second reads the disc's control data, and sub_00101706 accepts it only with a
+// signature from Microsoft (the kernel's XcVerifyPKCS1Signature, reached at 0x1017A2). The host has no DVD drive and
+// a disc image holds no such signed data, so the check cannot be answered and it reports success here.
+//
+// The image the upstream project recompiled never ran the check: one byte of it differs (0x1019F5 is a jmp there),
+// docs/xbe-redump.md. In an unmodified retail image the branch at 0x1019F5 is a jnl, so the check decides.
+X86_FUNC(sub_001017BD) {
+    ctx.eax = 0;   // STATUS_SUCCESS
+    ctx.esp += 4;  // ret
+}
+
 // The frame step, sub_001232F0(this in ecx, float elapsed_seconds on the stack, retn 4 at
 // 0x12338B / 0x1233A4 / 0x1233E7), called once a frame from the frame tick sub_00123430 at
 // 0x1234A7.
