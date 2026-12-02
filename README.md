@@ -7,6 +7,22 @@ Windows uses Direct3D 12 and XAudio2; Linux is a native Vulkan and SDL3 build �
 macOS is a native arm64 build: Vulkan on Metal through MoltenVK, and SDL3. It uses no Wine, no
 virtual machine and no Rosetta.
 
+**This branch (`tgp482-sdk`) moves the SDK to TGP482's current `main`.** The `sdk` submodule is the
+branch `port/tgp482-main` of julian-perge/XboxXBERecomp: TGP482's `main`, the platform code for Linux and
+macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh household` and `pad` pass on it
+(loaded household at 1930 to 1950 draws per frame, 35 of 35 pad states). The rest of this README and
+`docs/` still describe the old SDK. On this branch:
+
+- `settings.toml` and the F1 panel have no `aspect_ratio`, `ultrawide` and `hdr` keys. The picture is
+  16:9 when the console's widescreen flag is set and 4:3 when it is not.
+- The Hor+ hook in `src/game/hooks.cpp` and its `SIMSBO_NO_WIDE` switch are gone.
+- Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
+  `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
+  of a release build do not exist.
+- Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
+- The SDK of this branch compiles and links for Linux with The Urbz in a Fedora arm64 container. This
+  game's Linux build and both Windows builds are not compiled.
+
 **Status: playable on Linux.** The native Linux build boots, plays the intro movie whole and
 correctly proportioned with SDL3 audio, and drives title → main menu → save select → name
 entry → Create-a-Sim → save → a loaded, playable household at 2176 draws/frame with 0 skipped

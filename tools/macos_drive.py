@@ -9,8 +9,8 @@
   macos_drive.py pad       --bin BIN --stage DIR --evidence DIR
   macos_drive.py frame FILE
 
-The game is its own camera and its own input device here: XBE_VK_CAPTURE_EVERY writes the
-frame it presents (front_NNNNN_present.bmp, a read-back of the swapchain image), SIMSBO_STEP
+The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
+for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), SIMSBO_STEP
 sends pad pulses, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TRACE logs the
 XINPUT state the game reads. macOS asks the owner for Screen Recording and Accessibility
 permission before screencapture or synthetic key events work, and this check must run unattended.
@@ -41,7 +41,7 @@ TITLE_MAX_DRAWS = 25
 MENU_MIN_DRAWS = 40
 HOUSE_MIN_DRAWS = 1000
 
-PERF_RE = re.compile(r"perf: per frame (\d+) draws")
+DRAW_RE = re.compile(r"^\d+ draw ", re.M)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 
 
@@ -162,7 +162,8 @@ class Game:
         # Switches from the caller's shell that would press buttons, load the validation layer or flood the log.
         env = {k: v for k, v in os.environ.items()
                if k not in ("SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD")}
-        env.update({"XBE_PERF": "1", "XBE_MUTE": "1", "XBE_CAPTURE_DIR": "cap", "XBE_VK_CAPTURE_EVERY": "30"})
+        self.cap.mkdir()
+        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60"})
         env.update(extra_env)
         self.logf = open(self.log, "wb")
         self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=self.logf,
@@ -194,18 +195,29 @@ class Game:
                 return line
         return None
 
+    def captures(self):
+        """The capture folders that are completely written, oldest first. Old ones are deleted."""
+        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
+        # The game writes final.bmp last, so the newest folder can still be in writing.
+        done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
+        for old in done[:-12]:
+            shutil.rmtree(old, ignore_errors=True)
+        return done[-12:]
+
     def draws(self, last=1):
-        found = [int(m.group(1)) for m in PERF_RE.finditer(self.text())]
-        return found[-last:]
+        """Draw calls of the newest captured frames, one number per frame."""
+        found = []
+        for d in self.captures()[-last:]:
+            try:
+                found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
+            except OSError:
+                pass
+        return found
 
     def frame(self):
-        """The newest presented frame that is completely written, or None. Older ones are deleted."""
-        files = sorted(self.cap.glob("front_*_present.bmp"))
-        now = time.time()
-        done = [f for f in files if now - f.stat().st_mtime > 0.25]
-        for old in sorted(self.cap.glob("front_*.bmp"))[:-12]:
-            old.unlink(missing_ok=True)
-        return done[-1] if done else None
+        """The newest captured picture, or None."""
+        done = self.captures()
+        return done[-1] / "final.bmp" if done else None
 
     def press(self, token, hold=2.0):
         self.step.write_text(token)
@@ -274,7 +286,7 @@ def walk_to_household(game, evidence, attempt):
                 if not ok:
                     say(f"FAIL: the household frame is not a picture: {text}")
                     return False
-                say(f"PASS: loaded household, {recent} draws per frame over the last 5 s")
+                say(f"PASS: loaded household, {recent} draws in the last 5 captured frames")
                 say(f"PASS: household frame is a picture ({text})")
                 say(f"PASS: wrote {evidence / 'household.png'}")
                 return True
