@@ -40,12 +40,13 @@ arm64 `SimsBustinOut`. `tools/check_macos.sh` proves three things on the machine
 Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
 60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
 the frame rate; the frame rate is in the `perf:` lines of the run's log. An Xbox Elite
-Series 2 controller was connected over Bluetooth while the game ran: the game opened it, and
-START, BACK, the D-pad, A, B and both sticks arrived in the game's XINPUT state. Its triggers,
-X, Y, the shoulder buttons and the stick clicks were not pressed in that run; the check proves
-them through SDL's virtual gamepad only. Sound: the check runs are muted (`XBE_MUTE=1`). In an
-unmuted run of a debug-log build of the same sources, the log shows an SDL stream on the
-default output device and a mixer peak above zero. Nobody has confirmed audible sound yet. Not
+Series 2 controller over Bluetooth works with no setup: the game opened it as controller 1, and
+all 24 controls arrived in the game's XINPUT state when the owner pressed them (A, B, X, Y, both
+shoulder buttons, both triggers, both stick clicks, START, BACK, the D-pad and both sticks in
+each direction). Sound: the check runs are muted (`XBE_MUTE=1`). A capture of the release
+build's output through SDL's disk audio driver holds 41.8 s of stereo audio: the logo, the intro
+movie and the title music, with no dropout inside the music. Nobody has confirmed audible sound
+yet. Not
 tested on macOS: Intel Macs, saving and reloading, long play sessions, cheats, the F1 and F2
 panels. The game code
 was written for x86, which keeps the order of memory writes between threads. arm64 does not,
