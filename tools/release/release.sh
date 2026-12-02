@@ -63,7 +63,7 @@ echo "== Linux build and package (amd64 container, emulated)"
 podman image exists "$IMAGE" ||
     podman build --platform linux/amd64 -t "$IMAGE" -f "$LISTS/Containerfile.linux" "$LISTS"
 podman run --rm --platform linux/amd64 -v "$PWD:$PWD" -v "$ASSETS_REAL:$ASSETS_REAL:ro" -w "$PWD" \
-    "$IMAGE" ./release.sh
+    "$IMAGE" bash -c 'cmake --preset linux-release >/dev/null && cmake --build --preset linux-release >/dev/null && ./release.sh'
 
 echo "== macOS package"
 STAGE="out/package/macos/$EXE-macos-arm64"
