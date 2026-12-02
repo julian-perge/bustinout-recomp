@@ -269,6 +269,16 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    (27,492 of them from the pinned XBE and 27,491 from the unmodified retail XBE, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
    written and committed for this XBE, so step 4 does not need to regenerate it.
 
+5. Publish a release of this fork from the Mac with
+   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`. The Windows zip
+   comes from `release.bat` on a Windows PC. The script builds and plays the macOS build with
+   `tools/check_macos.sh all`, builds the Linux package in an amd64 container on the podman
+   machine, makes `SimsBustinOut-macos-arm64.zip`, and checks all three packages against the
+   lists in `tools/release/`. Only when every check passes does it tag, push the tag and publish
+   a GitHub release with notes generated from the merged pull requests. `--no-publish` stops
+   after the checks. The Windows lists (`windows-files.txt`, `windows-imports.txt`) are written
+   from the first zip with `--no-publish --record`; review and commit them before a release.
+
 ## Working on the port
 
 - Never edit anything in `generated/`; it is rewritten on every recompile.

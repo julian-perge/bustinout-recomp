@@ -1,0 +1,9 @@
+SimsBustinOut-linux-x64/
+SimsBustinOut-linux-x64/assets/
+SimsBustinOut-linux-x64/assets/PUT_YOUR_GAME_HERE.txt
+SimsBustinOut-linux-x64/lib/
+SimsBustinOut-linux-x64/lib/libSPIRV-Tools-opt.so
+SimsBustinOut-linux-x64/lib/libSPIRV-Tools.so
+SimsBustinOut-linux-x64/README.md
+SimsBustinOut-linux-x64/SimsBustinOut
+SimsBustinOut-linux-x64/THIRD_PARTY.txt
