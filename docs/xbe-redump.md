@@ -1,0 +1,199 @@
+# The redump XBE against the pinned XBE
+
+Date: 2026-12-01. Branch: `xbe-redump`.
+
+## Result
+
+The pinned `default.xbe` is the retail `default.xbe` with one byte changed.
+The owner's `default.xbe` is the unmodified retail file.
+
+| Image | SHA-1 | Status |
+| --- | --- | --- |
+| Owner's XBE, from the redump ISO | `cd46fd3bf40471823076ca795fec9b1feda4f984` | Retail. Microsoft's signature verifies and all 13 section digests match. |
+| Pinned XBE, from upstream's `.xiso.iso` | `6feea04a12fb134253abe2b5662da634d0048232` | The retail file with file byte `0xF19F5` changed from `0x7D` to `0xEB`. |
+
+The changed byte is at virtual address `0x1019F5` in `.text`.
+It turns `jge 0x1019FC` into `jmp 0x1019FC`.
+All other 3,211,263 bytes are equal.
+No address in `config/game.toml`, `config/found-*.toml`, `src/` or `docs/` points into the changed instruction.
+Every address in `config/game.toml` holds for the owner's XBE.
+
+Both files have 3,211,264 bytes, the same header values and the same 13 sections (`tools/xbe_info.py`, tables in `docs/xbe-analysis.md`).
+
+## What is proven, what is a guess, what is unknown
+
+Proven:
+
+- The ISO holds the owner's XBE. A new extraction gives the same SHA-1 (check 1).
+- The owner's XBE is what Microsoft signed. The header signature verifies with the Microsoft retail public key. The signed header holds the 13 section digests, and all 13 match. The 26,822 file bytes outside the header and the sections are all zero (check 2).
+- The pinned XBE differs from the owner's XBE in one byte. The owner's XBE with file byte `0xF19F5` set to `0xEB` has SHA-1 `6feea04a12fb134253abe2b5662da634d0048232` (check 3). An equal SHA-1 means an equal file.
+- The pinned XBE is a modified image. Its `.text` digest does not match the signed header (check 3).
+- The recompiler reproduces upstream's numbers from the patched copy: 27,492 functions and 894,565 instructions. From the owner's XBE it gives 27,491 functions and 894,559 instructions (check 6).
+- `xbe_symbols` writes the same `game.toml` from both images (check 4).
+
+Guess, with evidence:
+
+- Upstream made its `.xiso.iso` with extract-xiso, or with a tool that applies the same patch. Evidence: extract-xiso patches every `.xbe` when it creates or rewrites an image. It finds the bytes `e8 ca fd ff ff 85 c0 7d` and changes the last byte to `0xEB` (`XISO_MEDIA_ENABLE` in `extract-xiso.c`). That is the exact change found here. The pattern occurs one time in this XBE. Upstream's image has partition base 0 and 2,104,754,176 bytes, which fits a rewritten image. We do not have upstream's image, so the tool is not proven.
+
+Unknown:
+
+- Whether the other 59 files of upstream's image equal the files of the redump ISO. The file count (60), the total file bytes (2,104,138,128) and the volume filetime (`0x01C3AE716A7FE550`) are equal (`docs/iso-extract.md`, check 1). Upstream recorded no hashes for these files.
+- What the retail branch at `0x1019F5` does at run time under the host runtime. See "Effect of the changed byte".
+
+## Effect of the changed byte
+
+Preliminary (not confirmed in Ghidra). The source is a capstone disassembly of the owner's XBE.
+
+```text
+001019EE  call 0x1017bd
+001019F3  test eax, eax
+001019F5  jge 0x1019fc        ; pinned image: jmp 0x1019fc
+001019F7  push edi
+001019F8  push edi
+001019F9  push edi
+001019FA  jmp 0x101a1d        ; 0x101a1d: call 0x1016a1
+001019FC  test byte ptr [0x10124], 8
+```
+
+- The code is in the function at `0x101997`. It is library startup code near the entry point `0x100EA2`.
+- The callee `0x1017BD` reads the certificate pointer at `0x10118` and the allowed-media field at certificate offset `0x9C`. It calls kernel imports through the thunks `0x2E1C84` (ordinal 202, `NtOpenFile`) and `0x2E1C68` (ordinal 187, `NtClose`). This is the media check that the extract-xiso patch name refers to.
+- In the retail image a negative result of `0x1017BD` goes to `0x101A1D`, which calls `0x1016A1`. That function calls the thunk `0x2E1C98` (ordinal 49, `HalReturnToFirmware`) at `0x1016FF`.
+- In the pinned image the jump is unconditional. The result of the media check has no effect, and `0x1019F7` is not reachable from `0x1019F5`.
+
+Consequence for the port: upstream never ran the failure path, because its image cannot take it. A build from the owner's XBE takes the path when the host runtime makes `0x1017BD` return a negative value. This analysis did not run the game. If the macOS build stops in startup before the first movie, check the return value of `sub_001017BD` first.
+
+The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`.
+
+## Checks
+
+Paths: `<iso>` is `Sims, The - Bustin' Out (USA).iso` in the reference clone. `<macos-port>` is the main session's worktree with the host tools and `sdk/`. `<scratch>` is a folder outside the repo.
+
+### 1. Extraction from the ISO: proven
+
+```
+shasum <iso>
+python3 tools/xiso_extract.py info <iso>
+python3 tools/xiso_extract.py extract <iso> <scratch>/extract --only default.xbe --force
+shasum <scratch>/extract/default.xbe assets/default.xbe
+```
+
+- ISO: 7,825,162,240 bytes, SHA-1 `214d7c260a62c608c55982b9186d924caeb57811`.
+- The tool finds the game partition at base `0x18300000`. Root sector 1229249, 60 files, 2,104,138,128 file bytes, volume filetime `0x01C3AE716A7FE550`.
+- The extracted `default.xbe` has 3,211,264 bytes and SHA-1 `cd46fd3bf40471823076ca795fec9b1feda4f984`. `cmp` with `assets/default.xbe` finds no difference.
+
+Evidence: `xbe-iso-extract.txt`.
+
+### 2. Section digests and header signature: proven
+
+```
+python3 tools/xbe_verify.py assets/default.xbe
+```
+
+`tools/xbe_verify.py` is new. It uses the Python standard library only. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
+
+- Digest rule: SHA-1 over the 32-bit little-endian length, then the data. The plain SHA-1 of the raw bytes does not match.
+- Sections: the digest in each of the 13 section headers equals the digest of the section's raw bytes.
+- Signature: the 256 bytes at file offset 4, raised to 65537 modulo the Microsoft retail key, give a block that holds the digest of file bytes `0x104..0x1000` (`2b824f1cb7f74f966f7c3eabc773d343f0746bc0`) and valid padding. The signature verifies.
+- The signed range holds the certificate and all section headers with their digests. So the signature covers the section contents.
+- 13 ranges of padding between sections are outside the header and all sections, 26,822 bytes in total. All these bytes are zero.
+
+The tool exits with 0 for the owner's XBE.
+
+Evidence: `xbe-sections.txt`, `xbe-signature.txt`.
+
+### 3. The difference between the two images: proven
+
+```
+python3 -I <scratch>/media_patch_test.py assets/default.xbe <scratch>/default-media-patched.xbe
+python3 tools/xbe_verify.py <scratch>/default-media-patched.xbe
+```
+
+The script finds each occurrence of `e8 ca fd ff ff 85 c0 7d` and sets the last byte to `0xEB`. This is the extract-xiso patch.
+
+- 1 occurrence, at file offset `0xF19EE`. The changed byte is at file offset `0xF19F5`.
+- SHA-1 before: `cd46fd3bf40471823076ca795fec9b1feda4f984`. SHA-1 after: `6feea04a12fb134253abe2b5662da634d0048232`, the pinned value.
+- For the patched copy, `tools/xbe_verify.py` reports a mismatch for `.text` and exits with 1. The header signature stays valid, because the header is unchanged.
+
+Evidence: `xbe-media-patch.txt`, `xbe-signature.txt`.
+
+### 4. config/game.toml against the owner's XBE: proven
+
+```
+<macos-port>/out/build/macos-release/xbe_symbols assets/default.xbe <macos-port>/sdk/xdk --out <scratch>/game-fresh.toml
+diff <scratch>/game-fresh.toml config/game.toml
+```
+
+- The scan prints "found 194 of 242 functions, 10 of 12 data".
+- The diff has 4 lines. The committed file has 2 more `[functions]` entries (`0x2283CD`, `0x66980`) and the 2 values `DSound_StreamVtable = 0x2F9038` and `DSound_StreamVtable2 = 0x2F9028`, where the scan writes 0. Upstream added these 4 lines by hand.
+- The same scan of the patched copy writes a byte-identical file. So the scan result does not depend on the changed byte.
+- `config/game.toml` holds 210 distinct hex values. None is in `0x101997..0x101A26`, the function with the changed byte.
+
+The 4 hand-added lines, checked in the owner's XBE. Preliminary (not confirmed in Ghidra):
+
+| Value | Fact in the owner's XBE | Result |
+| --- | --- | --- |
+| `0x66980` | `cc cc cc cc` at `0x6697C`. Body starts with `sub esp, 0xc` and ends with `ret` at `0x66E86`, then `cc`. `mov [edi+0x60], 0x66980` at `0x696A1` is the only place that holds the address. `call eax` at `0x13F8A5`, then `add esp, 0x10`. These are the facts of `docs/playtest.md` D1. | holds |
+| `0x2283CD` | Decodes as a function start: `cmp dword ptr [esp+4], 0`, then indirect calls through `[0x30D5C4]` and `[0x30D5C8]`. The address is stored at one place, `0x222576`. | holds |
+| `DSound_StreamVtable = 0x2F9038` | The table holds `0x28CDBC`, `0x28CE03`, `0x28CE51`, `0x28CF50`, `0x28CFA1`, `0x28CEB8`, `0x28CF05`. These are slots 0 to 6 of `config/found-dsound.toml`. `mov [esi], 0x2F9038` at `0x2904A6` and at `0x28CD8A`. | holds |
+| `DSound_StreamVtable2 = 0x2F9028` | Slot 0 is `0x231947`, which is `sub ecx, 4` and a jump. `mov [edi], 0x2F9028` at `0x28CD90` and at `0x29049F`. These are the facts of `config/found-data.toml`. | holds |
+
+Both hand-added functions are in `<macos-port>/generated/game/x86_func_mapping.cpp`: `{0x66980u, sub_00066980}` and `{0x2283CDu, sub_002283CD}`.
+
+Evidence: `xbe-symbols-fresh.txt`, `xbe-game-toml.diff`, `xbe-hand-entries.txt`.
+
+### 5. Byte and instruction claims in upstream source, config and docs: 126 of 127 hold
+
+A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Preliminary (not confirmed in Ghidra).
+
+- 126 claims hold. Examples: `dword_2E88D4 = 0x3ACCCCCD`, read at `0xCAEEA`. `dword_2E88D8 = 0x3B124925`, read at `0xCAF02`. The mode set at `0x1294AE` and `0x12953E` writes 640 and 480. `sub_00123430` calls `sub_001232F0` at `0x1234A7`.
+- 1 claim fails: `src/game/hooks.cpp` line 71 says "push edx at 0x123453". The owner's XBE has `lea edx, [esi+0x10]` at `0x123453` and `push edx` at `0x123456`. The pinned image has the same bytes at this place (check 3). So the comment gives the address of the wrong instruction. It is not a difference between the images.
+
+Check 3 makes this sample redundant as proof: the two images are equal at every cited address. The sample stays as an independent check of the address mapping.
+
+Evidence: `xbe-doc-claims.txt`.
+
+### 6. Function count: explained
+
+```
+xbe_recomp config/game.toml --xdk <macos-port>/sdk/xdk     (in a scratch folder, once per image)
+```
+
+| Input | Functions | Instructions |
+| --- | --- | --- |
+| Upstream's stated numbers (`README.md`, `docs/status.md`) | 27,492 | 894,565 |
+| Patched copy, SHA-1 `6feea04a...` | 27,492 | 894,565 |
+| Owner's XBE, SHA-1 `cd46fd3b...` | 27,491 | 894,559 |
+| `<macos-port>/generated/game` | 27,491 | 894,559 |
+
+- The function mappings of the two runs differ in one line: `{0x1019F7u, sub_001019F7}` exists only for the patched copy.
+- The mapping from the owner's XBE is byte-identical to `<macos-port>/generated/game/x86_func_mapping.cpp`.
+
+Evidence: `xbe-recomp-count.txt`.
+
+## What this means for the repo
+
+- Places that state the pinned SHA-1: `README.md`, `.recomp.json`, `docs/status.md`, `docs/iso-extract.md`, `docs/xbe-analysis.md`, `docs/boot-crash.md`. They describe the patched image. For the owner's XBE the value is `cd46fd3bf40471823076ca795fec9b1feda4f984`, and the function count is 27,491.
+- The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
+- A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `tools/xiso_extract.py` gets the retail hash. Both are the same game release.
+
+## Evidence files
+
+Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in the repo.
+
+| File | Content |
+| --- | --- |
+| `xbe-iso-extract.txt` | ISO size and SHA-1, `xiso_extract.py info`, extraction, comparison |
+| `xbe-sections.txt` | Full output of `tools/xbe_verify.py` for the owner's XBE |
+| `xbe-signature.txt` | Signature method, and the result for the owner's XBE and for the patched copy |
+| `xbe-media-patch.txt` | The patch test with both SHA-1 values, and the code at `0x1019EE` |
+| `xbe-symbols-fresh.txt` | `xbe_symbols` output for both images |
+| `xbe-game-toml.diff` | Fresh scan against the committed `config/game.toml` |
+| `xbe-hand-entries.txt` | The 4 hand-added values in the owner's XBE |
+| `xbe-doc-claims.txt` | The 127 claims with pass or fail |
+| `xbe-recomp-count.txt` | Recompiler counts for both images and the mapping diff |
+
+## Not verified
+
+- Ghidra confirmed none of the disassembly facts. The hash, digest and signature results do not depend on a disassembly.
+- Upstream's `.xiso.iso` (SHA-1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b`) was not rebuilt from the redump ISO.
+- The game was not run. The run-time result of the media check at `0x1017BD` under the host runtime is unknown.
