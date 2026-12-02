@@ -20,7 +20,8 @@ macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh househol
   `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
   of a release build do not exist.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
-- The Linux and Windows builds of this branch are not compiled or tested.
+- The SDK of this branch compiles and links for Linux with The Urbz in a Fedora arm64 container. This
+  game's Linux build and both Windows builds are not compiled.
 
 **Status: playable on Linux.** The native Linux build boots, plays the intro movie whole and
 correctly proportioned with SDL3 audio, and drives title → main menu → save select → name
