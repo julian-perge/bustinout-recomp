@@ -1,6 +1,6 @@
 # The redump XBE against the pinned XBE
 
-Date: 2026-12-01. Updated 2026-12-02 with the result of the first macOS run ("Effect of the changed byte").
+Date: 2026-12-01. Updated 2026-12-02 with the result of the first macOS run ("Effect of the changed byte") and with the Ghidra check of the disassembly facts (`xbe-ghidra-verify.md`).
 
 ## Result
 
@@ -42,7 +42,7 @@ Unknown:
 
 ## Effect of the changed byte
 
-Preliminary (not confirmed in Ghidra). The source is a capstone disassembly of the owner's XBE.
+Ghidra confirmed this disassembly of the owner's XBE (evidence: `xbe-ghidra-verify.md`). The Ghidra project does not hold the pinned image. The statements about the pinned image rest on the changed byte and on the recompiler listing of the patched copy (check 6).
 
 ```text
 001019EE  call 0x1017bd
@@ -55,10 +55,10 @@ Preliminary (not confirmed in Ghidra). The source is a capstone disassembly of t
 001019FC  test byte ptr [0x10124], 8
 ```
 
-- The code is in the function at `0x101997`. It is library startup code near the entry point `0x100EA2`.
-- The callee `0x1017BD` reads the certificate pointer at `0x10118` and the allowed-media field at certificate offset `0x9C`. It calls kernel imports through the thunks `0x2E1C84` (ordinal 202, `NtOpenFile`) and `0x2E1C68` (ordinal 187, `NtClose`). This is the media check that the extract-xiso patch name refers to.
-- In the retail image a negative result of `0x1017BD` goes to `0x101A1D`, which calls `0x1016A1`. That function calls the thunk `0x2E1C98` (ordinal 49, `HalReturnToFirmware`) at `0x1016FF`.
-- In the pinned image the jump is unconditional. The result of the media check has no effect, and `0x1019F7` is not reachable from `0x1019F5`.
+- The code is in the function at `0x101997`. Ghidra names it `_XapiInitProcess@0`, with the body `0x101997..0x101B13`. It is library startup code: its one caller is at `0x100E33`, near the entry point `0x100EA2` (`_mainCRTStartup`).
+- The callee `0x1017BD` (Ghidra: `_XapiVerifyMedia@0`) reads the certificate pointer at `0x10118` and the allowed-media field at certificate offset `0x9C`. It calls kernel imports through the thunks `0x2E1C84` (ordinal 202, `NtOpenFile`) and `0x2E1C68` (ordinal 187, `NtClose`). This is the media check that the extract-xiso patch name refers to.
+- In the retail image a negative result of `0x1017BD` goes to `0x101A1D`, which calls `0x1016A1` (Ghidra: `_XapiBootToDash@12`). That function compares the title id at certificate offset 8 with `0xFFFE0000`. Only for that value it calls the thunk `0x2E1C98` (ordinal 49, `HalReturnToFirmware`) at `0x1016FF`. The owner's XBE holds the title id `0x45410043`. So it takes the other branch: it calls `0x102564` (`_XLaunchNewImageA@8`) at `0x1016F3` with a null path, and returns.
+- In the pinned image the jump is unconditional. The result of the media check has no effect, and `0x1019F7` is not reachable from `0x1019F5`. This is not checkable in Ghidra. The evidence is the recompiler listing of the patched copy: it has `jmp 0x001019FC` at `0x1019F5` and emits `0x1019F7` as a function of its own. In the retail image Ghidra records no reference to `0x1019F7`.
 
 Consequence for the port: upstream never ran the failure path, because its image cannot take it. A build from the owner's XBE takes the path when the host runtime makes `0x1017BD` return a negative value.
 
@@ -67,14 +67,14 @@ Result on macOS (2026-12-02). Without the hook described below, the build from t
 - The log shows five `NtDeviceIoControlFile: code 0004D014` lines (the SCSI pass-through to the DVD drive), then `xapi: launch of  refused, it is not recompiled` (the dashboard launch of `0x1016A1`).
 - The startup function then returns early. It never mounts the utility drive: the log has no `files: link \??\Z:` line. The game asks for `Z:\FLASHES.ARC` in a loop (604,552 `no mapping` warnings in the 15 s) and presents 2 frames in that time. The window stayed black.
 
-The check has two parts (preliminary, from the recompiler's disassembly listing of `sub_001017BD`):
+The check has two parts. Ghidra confirmed them in `_XapiVerifyMedia@0` and `_XapiVerifyXControlData@4` (evidence: `xbe-ghidra-verify.md`):
 
-- A MODE SENSE(10) for page `0x3E` (the Xbox authentication page) at `0x1018A6`. The check wants byte 11 of the answer equal to 1 and bytes 10 and 12 not zero.
-- Because bit 0 of the certificate field at offset `0x1D8` is set (the value is 3), a second command `0xAD` at `0x10194F` reads `0x664` bytes of disc control data. `sub_00101706` compares a timestamp in it with the certificate, hashes it with SHA-1, and verifies a signature over the hash with the kernel's public key (`0x1017A2`).
+- A MODE SENSE(10) for page `0x3E` (the Xbox authentication page) at `0x1018A6`. The check wants byte 11 of the answer equal to 1 and bytes 10 and 12 not zero. It tries at most 5 times.
+- Because bit 0 of the certificate field at offset `0x1D8` is set (the value is 3), a second command `0xAD` at `0x10194F` reads `0x664` bytes of disc control data. `sub_00101706` compares a timestamp in it with the certificate and hashes `0x4CB` bytes of it with SHA-1. It compares the digest with 20 bytes of the data. Then it verifies a signature over the digest with the kernel's public key (`XcVerifyPKCS1Signature` with `XePublicKeyData`, called at `0x1017A2`).
 
 The host has no DVD drive, and nothing in a redump ISO can pass the signature test. So the port answers the whole check: `src/game/hooks.cpp` replaces `sub_001017BD` with a function that returns 0. The XBE on disk is not changed. With the hook, the log has the `Z:` link line, the game opens `Z:\flashes.arc`, and `tools/check_macos.sh household` reaches a loaded household.
 
-The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`. The instruction count differs by 6 (894,565 against 894,559); the reason for 6 and not 4 was not examined.
+The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`. The instruction count differs by 6 (894,565 against 894,559). The generated files of the two runs explain the 6 (evidence: `xbe-ghidra-verify.md`, "The 6 instructions"). Only two functions differ. `sub_00101997` has 133 instructions from the owner's XBE and 129 from the patched copy: the 4 instructions at `0x1019F7` are gone from it. `sub_001019F7` has 10 instructions: these 4, and the 6 instructions at `0x101A1D..0x101A26` that its `jmp 0x101A1D` leads to. The recompiler emits these 6 a second time, because they stay in `sub_00101997` too. 129 + 10 - 133 = 6.
 
 ## Checks
 
@@ -138,14 +138,14 @@ diff <scratch>/game-fresh.toml config/game.toml
 - The scan prints "found 194 of 242 functions, 10 of 12 data".
 - The diff has 4 lines. The committed file has 2 more `[functions]` entries (`0x2283CD`, `0x66980`) and the 2 values `DSound_StreamVtable = 0x2F9038` and `DSound_StreamVtable2 = 0x2F9028`, where the scan writes 0. Upstream added these 4 lines by hand.
 - The same scan of the patched copy writes a byte-identical file. So the scan result does not depend on the changed byte.
-- `config/game.toml` holds 210 distinct hex values. None is in `0x101997..0x101A26`, the function with the changed byte.
+- `config/game.toml` holds 210 distinct hex values. None is in `0x101997..0x101B13`, the function with the changed byte (the body that Ghidra shows; `0x101A26` is only its first `ret`).
 
-The 4 hand-added lines, checked in the owner's XBE. Preliminary (not confirmed in Ghidra):
+The 4 hand-added lines, checked in the owner's XBE. Ghidra confirmed every fact of the table except the decode at `0x2283CD` (evidence: `xbe-ghidra-verify.md`):
 
 | Value | Fact in the owner's XBE | Result |
 | --- | --- | --- |
 | `0x66980` | `cc cc cc cc` at `0x6697C`. Body starts with `sub esp, 0xc` and ends with `ret` at `0x66E86`, then `cc`. `mov [edi+0x60], 0x66980` at `0x696A1` is the only place that holds the address. `call eax` at `0x13F8A5`, then `add esp, 0x10`. These are the facts of `docs/playtest.md` D1. | holds |
-| `0x2283CD` | Decodes as a function start: `cmp dword ptr [esp+4], 0`, then indirect calls through `[0x30D5C4]` and `[0x30D5C8]`. The address is stored at one place, `0x222576`. | holds |
+| `0x2283CD` | Decodes as a function start: `cmp dword ptr [esp+4], 0`, then indirect calls through `[0x30D5C4]` and `[0x30D5C8]`. Preliminary (not confirmed in Ghidra): the Ghidra listing holds no instruction and no function at `0x2283CD`, and a read-only session cannot disassemble there. Ghidra confirmed the bytes (`83 7c 24 04 00 74 0d a1 c4 d5 30 00 ...`). The address is stored at one place, `0x222576` (confirmed in Ghidra by a byte search). | holds; the decode rests on capstone only |
 | `DSound_StreamVtable = 0x2F9038` | The table holds `0x28CDBC`, `0x28CE03`, `0x28CE51`, `0x28CF50`, `0x28CFA1`, `0x28CEB8`, `0x28CF05`. These are slots 0 to 6 of `config/found-dsound.toml`. `mov [esi], 0x2F9038` at `0x2904A6` and at `0x28CD8A`. | holds |
 | `DSound_StreamVtable2 = 0x2F9028` | Slot 0 is `0x231947`, which is `sub ecx, 4` and a jump. `mov [edi], 0x2F9028` at `0x28CD90` and at `0x29049F`. These are the facts of `config/found-data.toml`. | holds |
 
@@ -155,14 +155,14 @@ Evidence: `xbe-symbols-fresh.txt`, `xbe-game-toml.diff`, `xbe-hand-entries.txt`.
 
 ### 5. Byte and instruction claims in upstream source, config and docs: 126 of 127 hold
 
-A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Preliminary (not confirmed in Ghidra).
+A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Ghidra gave the same result for 125 of the 127 claims: 124 that hold and the 1 that fails (evidence: `xbe-ghidra-verify.md`, `xbe-ghidra-claims-raw.txt`). The 2 other claims are `mov dword ptr [0x2644a4], eax` at `0x247449` and `cmp dword ptr [esp+4], 0` at `0x2283CD`. Ghidra confirmed their bytes, but its listing holds no instruction at these addresses. So these 2 decodes stay preliminary (capstone only).
 
 - 126 claims hold. Examples: `dword_2E88D4 = 0x3ACCCCCD`, read at `0xCAEEA`. `dword_2E88D8 = 0x3B124925`, read at `0xCAF02`. The mode set at `0x1294AE` and `0x12953E` writes 640 and 480. `sub_00123430` calls `sub_001232F0` at `0x1234A7`.
 - 1 claim fails: line 71 of upstream's `src/game/hooks.cpp` (line 87 after the media-check hook was added) says "push edx at 0x123453". The owner's XBE has `lea edx, [esi+0x10]` at `0x123453` and `push edx` at `0x123456`. The pinned image has the same bytes at this place (check 3). So the comment gives the address of the wrong instruction. It is not a difference between the images.
 
 Check 3 makes this sample redundant as proof: the two images are equal at every cited address. The sample stays as an independent check of the address mapping.
 
-Evidence: `xbe-doc-claims.txt`.
+Evidence: `xbe-doc-claims.txt`, `xbe-ghidra-verify.md`, `xbe-ghidra-claims-raw.txt`.
 
 ### 6. Function count: explained
 
@@ -205,10 +205,14 @@ Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in 
 | `xbe-recomp-count.txt` | Recompiler counts for both images and the mapping diff |
 | `media-check-without-hook.txt` | Log lines of a macOS run with the media-check hook switched off |
 | `household.log`, `household.png` | A macOS run with the hook, from `tools/check_macos.sh household` |
+| `xbe-ghidra-verify.md` | The Ghidra check of 2026-12-02: one row per claim with the verdict, the raw Ghidra output for the media check and the 4 hand-added lines, and the count of the 6 instructions |
+| `xbe-ghidra-claims-raw.txt` | The raw Ghidra output for each of the 127 claims |
 
 ## Not verified
 
-- Ghidra confirmed none of the disassembly facts. The hash, digest and signature results do not depend on a disassembly.
+- The Ghidra project holds only the owner's XBE. So Ghidra confirmed no disassembly statement about the pinned image. Those statements rest on the changed byte and on the recompiler listing of the patched copy.
+- Ghidra confirmed the bytes at `0x2283CD` and `0x247449`, but its listing holds no instruction there. The decoded instructions at these 2 addresses rest on capstone only.
+- The hash, digest and signature results do not depend on a disassembly.
 - Upstream's `.xiso.iso` (SHA-1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b`) was not rebuilt from the redump ISO.
 - The media check was not answered the way a console answers it. The port skips it with a hook (see "Effect of the changed byte").
 - The game was run on macOS only. A Linux build from the owner's XBE was not run; the hook is in shared code, so it applies there as well.
