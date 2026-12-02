@@ -62,10 +62,10 @@ Preliminary (not confirmed in Ghidra). The source is a capstone disassembly of t
 
 Consequence for the port: upstream never ran the failure path, because its image cannot take it. A build from the owner's XBE takes the path when the host runtime makes `0x1017BD` return a negative value.
 
-Result of the first macOS run (2026-12-02, evidence: the game log). The build from the owner's XBE took the failure path:
+Result on macOS (2026-12-02). Without the hook described below, the build from the owner's XBE takes the failure path. Evidence: `media-check-without-hook.txt`, a 15 s run of a build with the hook switched off:
 
-- The log showed five `NtDeviceIoControlFile: code 0004D014` lines (the SCSI pass-through to the DVD drive), then `xapi: launch of  refused, it is not recompiled` (the dashboard launch of `0x1016A1`).
-- The startup function then returned early. It never mounted the utility drive, so the log had no `files: link \??\Z:` line, and the game asked for `Z:\FLASHES.ARC` in a loop (108,010 `no mapping` warnings in 40 s) and drew nothing.
+- The log shows five `NtDeviceIoControlFile: code 0004D014` lines (the SCSI pass-through to the DVD drive), then `xapi: launch of  refused, it is not recompiled` (the dashboard launch of `0x1016A1`).
+- The startup function then returns early. It never mounts the utility drive: the log has no `files: link \??\Z:` line. The game asks for `Z:\FLASHES.ARC` in a loop (604,552 `no mapping` warnings in the 15 s) and presents 2 frames in that time. The window stayed black.
 
 The check has two parts (preliminary, from the recompiler's disassembly listing of `sub_001017BD`):
 
@@ -74,7 +74,7 @@ The check has two parts (preliminary, from the recompiler's disassembly listing 
 
 The host has no DVD drive, and nothing in a redump ISO can pass the signature test. So the port answers the whole check: `src/game/hooks.cpp` replaces `sub_001017BD` with a function that returns 0. The XBE on disk is not changed. With the hook, the log has the `Z:` link line, the game opens `Z:\flashes.arc`, and `tools/check_macos.sh household` reaches a loaded household.
 
-The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`.
+The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`. The instruction count differs by 6 (894,565 against 894,559); the reason for 6 and not 4 was not examined.
 
 ## Checks
 
@@ -158,7 +158,7 @@ Evidence: `xbe-symbols-fresh.txt`, `xbe-game-toml.diff`, `xbe-hand-entries.txt`.
 A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Preliminary (not confirmed in Ghidra).
 
 - 126 claims hold. Examples: `dword_2E88D4 = 0x3ACCCCCD`, read at `0xCAEEA`. `dword_2E88D8 = 0x3B124925`, read at `0xCAF02`. The mode set at `0x1294AE` and `0x12953E` writes 640 and 480. `sub_00123430` calls `sub_001232F0` at `0x1234A7`.
-- 1 claim fails: `src/game/hooks.cpp` line 71 says "push edx at 0x123453". The owner's XBE has `lea edx, [esi+0x10]` at `0x123453` and `push edx` at `0x123456`. The pinned image has the same bytes at this place (check 3). So the comment gives the address of the wrong instruction. It is not a difference between the images.
+- 1 claim fails: line 71 of upstream's `src/game/hooks.cpp` (line 87 after the media-check hook was added) says "push edx at 0x123453". The owner's XBE has `lea edx, [esi+0x10]` at `0x123453` and `push edx` at `0x123456`. The pinned image has the same bytes at this place (check 3). So the comment gives the address of the wrong instruction. It is not a difference between the images.
 
 Check 3 makes this sample redundant as proof: the two images are equal at every cited address. The sample stays as an independent check of the address mapping.
 
@@ -203,6 +203,8 @@ Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in 
 | `xbe-hand-entries.txt` | The 4 hand-added values in the owner's XBE |
 | `xbe-doc-claims.txt` | The 127 claims with pass or fail |
 | `xbe-recomp-count.txt` | Recompiler counts for both images and the mapping diff |
+| `media-check-without-hook.txt` | Log lines of a macOS run with the media-check hook switched off |
+| `household.log`, `household.png` | A macOS run with the hook, from `tools/check_macos.sh household` |
 
 ## Not verified
 

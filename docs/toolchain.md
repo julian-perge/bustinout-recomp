@@ -103,15 +103,16 @@ Built with `./build.sh` from the repository root, which takes the `macos-release
 ninja, native arm64, Vulkan through the Homebrew loader and MoltenVK (Metal), SDL3 for the window, input and audio.
 Shaders go from HLSL to SPIR-V through glslang's HLSL front end (`libglslang`, linked). The presets add
 `-ffp-contract=off`, because clang on arm64 otherwise joins a multiply and an add into one fused instruction, and
-the recompiled x87 and SSE code must round after each step as x86 does. The first run measured: the game window
-shows the Maxis logo, the title, the menus and a loaded household, and the household holds 60.0 fps.
+the recompiled x87 and SSE code must round after each step as x86 does. With the media-check hook of
+`src/game/hooks.cpp` and the two performance changes below, the game window shows the Maxis logo, the title, the
+menus and a loaded household, and the household holds 60.0 fps at the 60 fps cap.
 
 Three things differ from the Linux build, all inside `__APPLE__` or `APPLE` switches of the SDK:
 
 - Guest memory comes from `shm_open`, and commit and decommit work on the 16 KB pages of the host.
 - The window thread alone pumps SDL events, because Cocoa allows that only on the main thread.
 - Consecutive draws share one render pass, and a kernel signal wakes only the threads that wait for that object.
-  Without these two the household ran at 13 fps.
+  Without these two the household ran at 12.7 fps.
 
 ## Headless harness
 

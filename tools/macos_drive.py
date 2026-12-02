@@ -139,8 +139,10 @@ class Game:
     def __init__(self, binary, stage, extra_env):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
-        if "check" not in self.stage.parts or "out" not in self.stage.parts:
-            raise SystemExit(f"refusing to wipe a stage folder outside out/check: {self.stage}")
+        allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
+        if self.stage == allowed or not self.stage.is_relative_to(allowed):
+            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+        self.proc = self.awake = None
         shutil.rmtree(self.stage, ignore_errors=True)
         self.stage.mkdir(parents=True)
         self.exe = self.stage / self.binary.name
@@ -157,14 +159,20 @@ class Game:
         self.vpad = self.stage / "vpad.txt"
         self.cap = self.stage / "cap"
         self.log = self.stage / "run.log"
-        env = dict(os.environ)
+        # Switches from the caller's shell that would press buttons, load the validation layer or flood the log.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD")}
         env.update({"XBE_PERF": "1", "XBE_MUTE": "1", "XBE_CAPTURE_DIR": "cap", "XBE_VK_CAPTURE_EVERY": "30"})
         env.update(extra_env)
         self.logf = open(self.log, "wb")
         self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=self.logf,
                                      stderr=subprocess.STDOUT)
-        # The owner is away: keep the display awake so the window server keeps presenting.
-        self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
+        try:
+            # The owner can be away: keep the display awake so the window server keeps presenting.
+            self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
+        except BaseException:
+            self.stop()
+            raise
         self.started = time.time()
         say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
@@ -212,7 +220,8 @@ class Game:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
-        self.awake.kill()
+        if self.awake:
+            self.awake.kill()
         self.logf.close()
 
 
@@ -419,7 +428,7 @@ class VirtualPad:
 
 def pad(args):
     evidence = Path(args.evidence).resolve()
-    for name in ("pad-trace.txt", "pad-menu.png"):
+    for name in ("pad-trace.txt", "pad-menu.png", "pad-real-seen.txt"):
         (evidence / name).unlink(missing_ok=True)
     game = Game(args.bin, args.stage, {"XBE_VIRTUAL_PAD": "vpad.txt", "XBE_PAD_TRACE": "1"})
     try:
@@ -542,6 +551,9 @@ def main():
     f = sub.add_parser("frame")
     f.add_argument("file")
     args = ap.parse_args()
+    # A kill or a closed terminal must run the finally blocks, which stop the game.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda number, frame: sys.exit(128 + number))
     if args.mode == "frame":
         img = load(args.file)
         ok, text = picture_verdict(img)

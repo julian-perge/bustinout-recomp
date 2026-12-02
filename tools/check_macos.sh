@@ -15,6 +15,7 @@
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.
 set -uo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.."
 
 MODE="${1:-all}"
@@ -89,7 +90,7 @@ case "$MODE" in
         rc=0
         for m in build household pad; do
             echo "=== tools/check_macos.sh $m ==="
-            ( "$0" "$m" ) || rc=1
+            ( "$SELF" "$m" ) || rc=1
             echo
         done
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi

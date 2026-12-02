@@ -114,7 +114,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:
         xbe = Xbe(argv[1])
-    except (XbeError, OSError) as exc:
+    except (XbeError, OSError, struct.error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"file      {argv[1]}")

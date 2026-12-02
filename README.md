@@ -2,7 +2,7 @@
 
 An unofficial native PC port of the original Xbox release of *The Sims: Bustin' Out* (USA),
 produced by statically recompiling the game's x86 XBE with the
-[XboxXBERecomp SDK](https://github.com/abilliontokens/XboxXBERecomp) fork (vendored in `sdk/` as a submodule at SDK commit `c3d4335`).
+[XboxXBERecomp SDK](https://github.com/abilliontokens/XboxXBERecomp) fork (vendored in `sdk/` as a submodule; `git submodule status` prints the fork's commit, and `.gitmodules` names the fork that holds the macOS port).
 Windows uses Direct3D 12 and XAudio2; Linux is a native Vulkan and SDL3 build — no Wine.
 macOS is a native arm64 build: Vulkan on Metal through MoltenVK, and SDL3. It uses no Wine, no
 virtual machine and no Rosetta.
@@ -37,13 +37,17 @@ arm64 `SimsBustinOut`. `tools/check_macos.sh` proves three things on the machine
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive
   in the XINPUT state that the game reads, and START from that gamepad opens the main menu.
 
-Measured on an M2 Pro with macOS 27.2: 60.0 fps in the household at 1927 draws per frame. An
-Xbox Elite Series 2 controller was plugged in while the game ran: the game opened it, and
+Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
+60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
+the frame rate; the frame rate is in the `perf:` lines of the run's log. An Xbox Elite
+Series 2 controller was connected over Bluetooth while the game ran: the game opened it, and
 START, BACK, the D-pad, A, B and both sticks arrived in the game's XINPUT state. Its triggers,
 X, Y, the shoulder buttons and the stick clicks were not pressed in that run; the check proves
-them through SDL's virtual gamepad only. The audio mixer submits samples to the default
-output device (log lines only: nobody listened in the test run). Not tested on macOS: Intel
-Macs, saving and reloading, long play sessions, cheats, the F1 and F2 panels. The game code
+them through SDL's virtual gamepad only. Sound: the check runs are muted (`XBE_MUTE=1`). In an
+unmuted run of a debug-log build of the same sources, the log shows an SDL stream on the
+default output device and a mixer peak above zero. Nobody has confirmed audible sound yet. Not
+tested on macOS: Intel Macs, saving and reloading, long play sessions, cheats, the F1 and F2
+panels. The game code
 was written for x86, which keeps the order of memory writes between threads. arm64 does not,
 so a rare threading fault that the Linux build cannot have is possible.
 
@@ -243,7 +247,7 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    `household` and `pad` modes need `uv` and start the game for some minutes.
 
    Either way, the first build is long: it compiles one C++ function per guest function
-   (27,492 of them, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
+   (27,492 of them from the pinned XBE and 27,491 from the unmodified retail XBE, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
    written and committed for this XBE, so step 4 does not need to regenerate it.
 
 ## Working on the port
