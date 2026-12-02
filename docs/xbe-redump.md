@@ -1,6 +1,6 @@
 # The redump XBE against the pinned XBE
 
-Date: 2026-12-01. Branch: `xbe-redump`.
+Date: 2026-12-01. Updated 2026-12-02 with the result of the first macOS run ("Effect of the changed byte").
 
 ## Result
 
@@ -38,7 +38,7 @@ Guess, with evidence:
 Unknown:
 
 - Whether the other 59 files of upstream's image equal the files of the redump ISO. The file count (60), the total file bytes (2,104,138,128) and the volume filetime (`0x01C3AE716A7FE550`) are equal (`docs/iso-extract.md`, check 1). Upstream recorded no hashes for these files.
-- What the retail branch at `0x1019F5` does at run time under the host runtime. See "Effect of the changed byte".
+- Whether a real Xbox DVD drive's answer can be reproduced for the media check. The check needs a block of disc control data with a Microsoft signature, and a redump ISO does not hold it. See "Effect of the changed byte".
 
 ## Effect of the changed byte
 
@@ -60,7 +60,19 @@ Preliminary (not confirmed in Ghidra). The source is a capstone disassembly of t
 - In the retail image a negative result of `0x1017BD` goes to `0x101A1D`, which calls `0x1016A1`. That function calls the thunk `0x2E1C98` (ordinal 49, `HalReturnToFirmware`) at `0x1016FF`.
 - In the pinned image the jump is unconditional. The result of the media check has no effect, and `0x1019F7` is not reachable from `0x1019F5`.
 
-Consequence for the port: upstream never ran the failure path, because its image cannot take it. A build from the owner's XBE takes the path when the host runtime makes `0x1017BD` return a negative value. This analysis did not run the game. If the macOS build stops in startup before the first movie, check the return value of `sub_001017BD` first.
+Consequence for the port: upstream never ran the failure path, because its image cannot take it. A build from the owner's XBE takes the path when the host runtime makes `0x1017BD` return a negative value.
+
+Result of the first macOS run (2026-12-02, evidence: the game log). The build from the owner's XBE took the failure path:
+
+- The log showed five `NtDeviceIoControlFile: code 0004D014` lines (the SCSI pass-through to the DVD drive), then `xapi: launch of  refused, it is not recompiled` (the dashboard launch of `0x1016A1`).
+- The startup function then returned early. It never mounted the utility drive, so the log had no `files: link \??\Z:` line, and the game asked for `Z:\FLASHES.ARC` in a loop (108,010 `no mapping` warnings in 40 s) and drew nothing.
+
+The check has two parts (preliminary, from the recompiler's disassembly listing of `sub_001017BD`):
+
+- A MODE SENSE(10) for page `0x3E` (the Xbox authentication page) at `0x1018A6`. The check wants byte 11 of the answer equal to 1 and bytes 10 and 12 not zero.
+- Because bit 0 of the certificate field at offset `0x1D8` is set (the value is 3), a second command `0xAD` at `0x10194F` reads `0x664` bytes of disc control data. `sub_00101706` compares a timestamp in it with the certificate, hashes it with SHA-1, and verifies a signature over the hash with the kernel's public key (`0x1017A2`).
+
+The host has no DVD drive, and nothing in a redump ISO can pass the signature test. So the port answers the whole check: `src/game/hooks.cpp` replaces `sub_001017BD` with a function that returns 0. The XBE on disk is not changed. With the hook, the log has the `Z:` link line, the game opens `Z:\flashes.arc`, and `tools/check_macos.sh household` reaches a loaded household.
 
 The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`.
 
@@ -196,4 +208,5 @@ Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in 
 
 - Ghidra confirmed none of the disassembly facts. The hash, digest and signature results do not depend on a disassembly.
 - Upstream's `.xiso.iso` (SHA-1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b`) was not rebuilt from the redump ISO.
-- The game was not run. The run-time result of the media check at `0x1017BD` under the host runtime is unknown.
+- The media check was not answered the way a console answers it. The port skips it with a hook (see "Effect of the changed byte").
+- The game was run on macOS only. A Linux build from the owner's XBE was not run; the hook is in shared code, so it applies there as well.
