@@ -61,7 +61,7 @@ alive() { kill -0 "$PID" 2>/dev/null; }
 press() { printf '%s' "$1" > "$STEP"; sleep 2; printf 'NONE' > "$STEP"; }
 screen() { # classify the newest screenshot -> state word on stdout
     shot probe
-    python3 tools/classify_screen.py "out/shots/${TAG}_probe.png" 2>/dev/null || echo unknown
+    uv run --quiet tools/classify_screen.py "out/shots/${TAG}_probe.png" 2>/dev/null || echo unknown
 }
 
 # Wait until classify says one of the given states (re-screenshotting), or give up.
