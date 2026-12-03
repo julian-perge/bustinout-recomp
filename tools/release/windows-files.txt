@@ -21,6 +21,7 @@ compiler/lld-link.exe
 compiler/LLVM-LICENSE.txt
 compiler/msvcp140.dll
 compiler/SimsBustinOut.lib
+compiler/vcruntime140_1.dll
 compiler/vcruntime140.dll
 compiler/xbe_recomp.exe
 compiler/xdk/
