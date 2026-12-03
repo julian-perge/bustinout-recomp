@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Package the native Linux build for release. The Windows counterpart is release.bat.
+# Package the native Linux build for release, and the Windows build of the
+# windows-cross preset. The Windows counterpart is release.bat.
 #
-#   tools: none beyond the build itself; run from the repo root
-#   out:   SimsBustinOut-linux-x64.tar.zst
+#   ./release.sh           SimsBustinOut-linux-x64.tar.zst, and SimsBustinOut.zip too when
+#                          out/build/windows-cross holds a build
+#   ./release.sh windows   SimsBustinOut.zip alone, on a machine that built only the
+#                          windows-cross preset
+#
+#   tools: 7z for the zip; nothing else beyond the build itself; run from the repo root
 #
 # The binary needs a shader compiler at run time: the Vulkan backend translates the
 # title's shaders to SPIR-V through glslang (sdk/runtime/gpu/spirv.cpp), so glslang,
@@ -13,8 +18,42 @@
 # system like any other Vulkan application.
 set -euo pipefail
 
-BUILD="${1:-out/build/linux-release}"
 EXE="SimsBustinOut"
+WINEXE="out/build/windows-cross/$EXE.exe"
+
+# The Windows zip from the windows-cross preset, with the files of the zip that release.bat
+# makes on a Windows PC (tools/release/windows-files.txt). The cross build has already put
+# the DXC and Visual C++ runtime DLLs beside the exe and filled the compiler folder.
+package_windows() {
+    local build="out/build/windows-cross" stage="out/package/windows"
+    command -v 7z >/dev/null || { echo "7z not found - install it (Ubuntu: sudo apt install 7zip)"; exit 1; }
+    rm -rf "$stage"
+    # an empty assets folder beside the exe, where the game (files or .iso) goes
+    mkdir -p "$stage/assets"
+    cp "$build/$EXE.exe" "$build/dxcompiler.dll" "$build/dxil.dll" "$build/msvcp140.dll" \
+       "$build/vcruntime140.dll" "$build/vcruntime140_1.dll" README.md "$stage/"
+    # the configure step writes where the SDK is
+    cp "$(cat "$build/sdk_dir.txt")/THIRD_PARTY.txt" "$stage/"
+    # the compiler folder without its work folder: no game code goes in the zip, the
+    # first start builds it
+    cp -r "$build/compiler" "$stage/"
+    rm -rf "$stage/compiler/work"
+    rm -f "$EXE.zip"
+    (cd "$stage" && 7z a -tzip -bso0 -bsp0 "../../../$EXE.zip" ./* >/dev/null)
+    echo "wrote $EXE.zip ($(du -h "$EXE.zip" | cut -f1))"
+}
+
+if [ "${1:-}" = "windows" ]; then
+    [ -f "$WINEXE" ] || { echo "no $WINEXE - build first: cmake --preset windows-cross && cmake --build --preset windows-cross"; exit 1; }
+    package_windows
+    exit 0
+fi
+if [ $# -gt 0 ] && [ ! -d "$1" ]; then
+    echo "usage: ./release.sh [windows | <folder of a linux-release build>]"
+    exit 1
+fi
+
+BUILD="${1:-out/build/linux-release}"
 STAGE="out/package/linux"
 TARBALL="$EXE-linux-x64.tar.zst"
 
@@ -62,30 +101,7 @@ echo "wrote $TARBALL ($(du -h "$TARBALL" | cut -f1))"
 echo "contents:"
 tar --zstd -tf "$TARBALL" | sed 's/^/  /'
 
-# The cross-built Windows exe, when one is present. It is packaged from here
-# rather than from release.bat because this machine has no Windows: the exe is
-# produced by the windows-cross preset (clang-cl + lld-link against an xwin
-# MSVC/Windows SDK cache).
-WINEXE="out/build/windows-cross/$EXE.exe"
-if [ -f "$WINEXE" ]; then
-    WINSTAGE="out/package/$EXE-win64"
-    rm -rf "$WINSTAGE"
-    mkdir -p "$WINSTAGE/assets"
-    cp "$WINEXE" "$WINSTAGE/"
-    cp README.md "$WINSTAGE/"
-    [ -f sdk/THIRD_PARTY.txt ] && cp sdk/THIRD_PARTY.txt "$WINSTAGE/"
-    cp "$STAGE/assets/PUT_YOUR_GAME_HERE.txt" "$WINSTAGE/assets/"
-    # Imports MSVCP140.dll and VCRUNTIME140.dll: the CRT is dynamic, so a clean
-    # Windows needs the Visual C++ redistributable. Everything else it imports
-    # (d3d12, dxgi, D3DCOMPILER_47, the api-ms-win-crt-* UCRT set) ships with
-    # Windows 10 and later.
-    cat > "$WINSTAGE/READ_ME_FIRST.txt" <<'EOF'
-Needs the Microsoft Visual C++ Redistributable (2015-2022, x64) if you do not
-already have it: https://aka.ms/vs/17/release/vc_redist.x64.exe
-
-Put your own copy of the game in assets\ - see assets\PUT_YOUR_GAME_HERE.txt.
-EOF
-    rm -f "$EXE-win64.zip"
-    (cd "$WINSTAGE/.." && 7z a -tzip -bso0 -bsp0 "../../$EXE-win64.zip" "$EXE-win64" >/dev/null)
-    echo "wrote $EXE-win64.zip ($(du -h "$EXE-win64.zip" | cut -f1))"
+# compiler/xbe_recomp.exe tells this SDK's cross build from one of an older SDK, which has no compiler folder to pack
+if [ -f "$WINEXE" ] && [ -f "out/build/windows-cross/compiler/xbe_recomp.exe" ]; then
+    package_windows
 fi

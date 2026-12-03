@@ -18,7 +18,7 @@ else()
     set(SDK ${xbe_sdk_SOURCE_DIR})
 endif()
 # host-tools preset: xbe_recomp and xbe_symbols alone, built for this machine. A cross build
-# (windows-cross) runs xbe_recomp during the build and takes it from there (XBE_HOST_TOOLS_DIR).
+# (windows-cross) does not use it: the SDK builds its own xbe_recomp for this machine there.
 option(XBE_HOST_TOOLS_ONLY "build only the SDK's host tools, not the game" OFF)
 if(XBE_HOST_TOOLS_ONLY)
     include(${SDK}/cmake/XbeTools.cmake)

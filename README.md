@@ -191,7 +191,7 @@ which treat `"0"` as off (`sdk/runtime/audio/sdl_audio.cpp`, `src/game/hooks.cpp
 
 ```
 assets/        your disc image and/or the files extracted from it (never committed)
-cmake/         windows-cross.cmake - clang-cl + xwin toolchain for building the Windows exe on Linux
+cmake/         windows-cross.cmake - clang + xwin toolchain for building the Windows release on Linux
 config/        game.toml - the recompiler config written by xbe_symbols, then hand-corrected
 docs/          analysis and bring-up notes
 sdk/           XboxXBERecomp SDK checkout (recompiler, runtime, XDK HLE, renderers)
@@ -229,9 +229,8 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    The SHA-1 must match the table above.
 4. Build for your platform:
 
-   **Windows** (Direct3D 12 / XAudio2) — **never run on Windows.** The exe has only been
-   cross-compiled on Linux (`windows-cross` preset; commands in `docs/toolchain.md`) and run
-   under Wine; the native route below has never been run:
+   **Windows** (Direct3D 12 / XAudio2). The release zip of the `windows-cross` build on Linux
+   (commands in `docs/toolchain.md`) boots to the title on Windows 10. On a Windows PC:
    ```
    tools\env.bat
    build.bat
@@ -271,8 +270,9 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
 
 5. Publish a release of this fork with
    `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`. The zip comes from
-   `release.bat` on a Windows PC and carries no translated game code: the exe builds it from the
-   player's disc at first start. The script checks the zip against the lists in
+   `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build of the
+   `windows-cross` preset (`docs/toolchain.md`). It carries no translated game code: the exe
+   builds it from the player's disc at first start. The script checks the zip against the lists in
    `tools/release/` (file list, the XBE SHA-1 in the exe, DLL imports, no game files), then tags,
    pushes the tag and publishes a GitHub release with only that zip. `--no-publish` stops after the
    checks, and `--record` writes the lists from a new zip for review. The macOS and Linux builds
