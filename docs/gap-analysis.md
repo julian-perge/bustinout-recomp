@@ -155,8 +155,8 @@ The frame-step fix itself is now measured in play: 1.000 game-seconds per real s
 
 ## 5. Indirect-call entry points the analysis missed
 
-`config/game.toml` `[functions]` carries two extra entry points the recompiler's
-analysis never reached:
+`config/game.toml` `[functions]` carried two extra entry points the recompiler's
+analysis never reached. Only `0x2283CD` is still there:
 
 - **`0x2283CD`** — added during bring-up; without it that guest code was unreachable
   to the dispatcher (`docs/status.md`, defect item 1).
@@ -173,7 +173,7 @@ shape. This is a standing risk for untested play paths, not a closed census.
 
 On the TGP482 base (2026-12-02) the recompiler finds `0x66980` by itself, through the immediate
 at `0x696A1`: a build without the entry still had `sub_00066980`, and the household walk passed the
-Create-a-Sim confirm. `0x2283CD` is still needed. Without it the game traps at boot
+Create-a-Sim confirm. So that entry was removed from `config/game.toml`. `0x2283CD` is still needed. Without it the game traps at boot
 (`indirect call to 002283CD has no recompiled function (return address 00101D6F ...)`). A trap
 like that also writes `logs/icall-misses.txt` beside the log, and
 `uv run sdk/tools/recomp/icall_misses.py config/game.toml <folder>/logs/icall-misses.txt` adds its
