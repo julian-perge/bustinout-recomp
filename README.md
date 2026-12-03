@@ -229,9 +229,8 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    The SHA-1 must match the table above.
 4. Build for your platform:
 
-   **Windows** (Direct3D 12 / XAudio2) — **never run on Windows.** The exe has only been
-   cross-compiled on Linux (`windows-cross` preset; commands in `docs/toolchain.md`) and run
-   under Wine; the native route below has never been run:
+   **Windows** (Direct3D 12 / XAudio2). The release zip of the `windows-cross` build on Linux
+   (commands in `docs/toolchain.md`) boots to the title on Windows 10. On a Windows PC:
    ```
    tools\env.bat
    build.bat

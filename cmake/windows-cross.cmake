@@ -27,21 +27,25 @@ list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES XWIN_DIR)
 set(CMAKE_TRY_COMPILE_CONFIGURATION Release)
 
 # The LLVM folder is the one that holds lld-link: the first on PATH, else the newest /usr/lib/llvm-<version>/bin, where
-# Debian and Ubuntu install LLVM without putting it on PATH. Every tool comes from that one folder, so a clang of
-# another version that is earlier on PATH (Homebrew's, which has no lld-link) is not mixed in.
+# Debian and Ubuntu install LLVM without putting it on PATH. Every tool comes from that folder, so a clang of another
+# version that is earlier on PATH (Homebrew's, which has no lld-link) is not mixed in. When lld-link is a link, as
+# /usr/bin/lld-link is on Debian and Ubuntu, the folder of the file it points to is searched first, for the same reason.
 # lld-link, not link.exe: it keeps the recompiled weak functions overridable by the host ones.
 file(GLOB XWIN_LLVM_DIRS /usr/lib/llvm-*/bin)
 list(SORT XWIN_LLVM_DIRS COMPARE NATURAL ORDER DESCENDING)
 find_program(CMAKE_LINKER lld-link PATHS ${XWIN_LLVM_DIRS} REQUIRED)
-get_filename_component(XWIN_LLVM_BIN "${CMAKE_LINKER}" DIRECTORY)
+get_filename_component(XWIN_LLD_LINK "${CMAKE_LINKER}" REALPATH)
+get_filename_component(XWIN_LLVM_BIN "${XWIN_LLD_LINK}" DIRECTORY)
+get_filename_component(XWIN_LLVM_LINK_BIN "${CMAKE_LINKER}" DIRECTORY)
+list(APPEND XWIN_LLVM_BIN "${XWIN_LLVM_LINK_BIN}")
 # clang and clang++, the drivers build.bat uses on a Windows PC, not clang-cl: the SDK passes its options in their
 # form (-fuse-ld=lld, -Wl,/delayload), and lld-link ignores those when clang-cl hands them over unchanged
-find_program(CMAKE_C_COMPILER clang HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
-find_program(CMAKE_CXX_COMPILER clang++ HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
-find_program(CMAKE_AR llvm-ar HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
-find_program(CMAKE_RANLIB llvm-ranlib HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
-find_program(CMAKE_RC_COMPILER llvm-rc HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
-find_program(CMAKE_MT llvm-mt HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_C_COMPILER clang HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_CXX_COMPILER clang++ HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_AR llvm-ar HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_RANLIB llvm-ranlib HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_RC_COMPILER llvm-rc HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_MT llvm-mt HINTS ${XWIN_LLVM_BIN} NO_DEFAULT_PATH REQUIRED)
 set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
 set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
 

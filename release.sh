@@ -26,6 +26,7 @@ WINEXE="out/build/windows-cross/$EXE.exe"
 # the DXC and Visual C++ runtime DLLs beside the exe and filled the compiler folder.
 package_windows() {
     local build="out/build/windows-cross" stage="out/package/windows"
+    command -v 7z >/dev/null || { echo "7z not found - install it (Ubuntu: sudo apt install 7zip)"; exit 1; }
     rm -rf "$stage"
     # an empty assets folder beside the exe, where the game (files or .iso) goes
     mkdir -p "$stage/assets"
@@ -46,6 +47,10 @@ if [ "${1:-}" = "windows" ]; then
     [ -f "$WINEXE" ] || { echo "no $WINEXE - build first: cmake --preset windows-cross && cmake --build --preset windows-cross"; exit 1; }
     package_windows
     exit 0
+fi
+if [ $# -gt 0 ] && [ ! -d "$1" ]; then
+    echo "usage: ./release.sh [windows | <folder of a linux-release build>]"
+    exit 1
 fi
 
 BUILD="${1:-out/build/linux-release}"
@@ -96,6 +101,7 @@ echo "wrote $TARBALL ($(du -h "$TARBALL" | cut -f1))"
 echo "contents:"
 tar --zstd -tf "$TARBALL" | sed 's/^/  /'
 
-if [ -f "$WINEXE" ]; then
+# compiler/xbe_recomp.exe tells this SDK's cross build from one of an older SDK, which has no compiler folder to pack
+if [ -f "$WINEXE" ] && [ -f "out/build/windows-cross/compiler/xbe_recomp.exe" ]; then
     package_windows
 fi

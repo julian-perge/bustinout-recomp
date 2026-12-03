@@ -83,9 +83,13 @@ file -b "$BIN" | grep -q -E 'PE32\+ executable .*x86-64' || fail "$WIN_EXE is $(
 pass "$WIN_EXE: $(file -b "$BIN")"
 LC_ALL=C grep -a -q -F "$XBE_SHA1" "$BIN" || fail "$WIN_EXE was not made for the XBE with SHA-1 $XBE_SHA1"
 pass "$WIN_EXE was made for the XBE with SHA-1 $XBE_SHA1"
-# llvm-objdump first: GNU objdump reads a PE file only when it was built for that format, and
-# Ubuntu's was not. On macOS objdump is llvm-objdump.
-OBJDUMP="$(command -v llvm-objdump || command -v objdump)"
+# llvm-objdump first, from PATH or from /usr/lib/llvm-<version>/bin, where Ubuntu installs it
+# off PATH: GNU objdump reads a PE file only when it was built for that format, and Ubuntu's
+# was not. On macOS objdump is llvm-objdump.
+OBJDUMP="$(command -v llvm-objdump || true)"
+[ -n "$OBJDUMP" ] || OBJDUMP="$(ls /usr/lib/llvm-*/bin/llvm-objdump 2>/dev/null | sort -V | tail -n 1 || true)"
+[ -n "$OBJDUMP" ] || OBJDUMP="$(command -v objdump || true)"
+[ -n "$OBJDUMP" ] || fail "no llvm-objdump and no objdump to read the DLL imports of $WIN_EXE"
 "$OBJDUMP" -p "$BIN" | sed -n -E 's/^ *DLL Name: +//p' | sort -u > "$WORK/imports.txt"
 compare "DLL imports" "$WORK/imports.txt" windows-imports.txt
 

@@ -77,7 +77,7 @@ as a static library by CMake. DirectX Shader Compiler is not used on macOS.
 
 ## Windows target
 
-Natively: clang/clang++ (LLVM) plus the Visual Studio environment (`VsDevCmd.bat`), D3D12 and XAudio2, built with `build.bat` from the repository root. That route has never been run.
+Natively: clang/clang++ (LLVM) plus the Visual Studio environment (`VsDevCmd.bat`), D3D12 and XAudio2, built with `build.bat` from the repository root.
 
 Cross-compiled on Linux with the `windows-cross` preset: `clang` and `lld-link` against Microsoft's MSVC CRT and Windows SDK as downloaded by [xwin](https://github.com/Jake-Shadle/xwin), through `cmake/windows-cross.cmake`. Observed versions on 2026-12-03 in WSL2 Ubuntu 26.04: clang 22.1.2, xwin 0.10.0, MSVC CRT 14.44.17.14, Windows SDK 10.0.26100.
 
