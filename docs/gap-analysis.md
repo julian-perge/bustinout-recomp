@@ -74,6 +74,30 @@ writer sites, not yet identified packet-by-packet; until they are, any state the
 explanation for a presented picture that is not the game's picture — but that connection is a
 lead, **not proven**: no packet from these four callers has been decoded yet.
 
+**Decoded on the TGP482 base (2026-12-02).** A temporary probe in `sdk/runtime/xdk/d3d8.cpp`
+logged every word that stopped `Walk()` or `RunCommands()`, and every method that `Walk()` read
+after each `MakeSpace`, on a walk from the title to the first loaded household
+(`tools/check_macos.sh household`, which passed with the probe in). No word stopped either
+function, so these writers push no JUMP, CALL or RETURN (julian-perge/XboxXBERecomp#9). The four
+callers above, and five more that the probe saw (`0016F5DA`, `00170C31`, and `0024E043`,
+`0024E083`, `0024E173` in the push-packet writers of `docs/d3d-gap-functions.md` rows 427 to 431),
+all push the same methods:
+
+| Method | NV2A method | Values seen |
+|---|---|---|
+| `1EA4` | transform constant load | registers `0x61` to `0x91` |
+| `0B80` | transform constant data | 4 to 32 dwords |
+| `1944`, `194C` | vertex data 4ub, slots 1 and 3 | `0000FF00`; colours such as `80804C19` |
+| `18C8` | vertex data 2f, slot 9 | texture coordinates |
+| `1A20` | vertex data 4f, slot 2 | 4 floats |
+| `1518` | vertex 4f, the position | 4 floats |
+
+The probe filed every method read between one `MakeSpace` and the next walk under that caller,
+so some methods in a group can come from writers that run after the caller in the same frame.
+`ApplyConstant` and `ApplyImmediate` in `sdk/runtime/xdk/d3d8.cpp` handle each of these methods,
+so their state reaches the renderer on this base. The lead is closed. `Walk()` now logs the word
+it stops on in a debug build, so a game that does push a control word shows it.
+
 ## 3. Unimplemented-opcode census
 
 `generated/game/x86_recomp_stats.txt`: 27,492 functions, 894,565 instructions, and 389
@@ -146,6 +170,14 @@ analysis — which follows direct calls, code pointers and gaps between known
 functions — missed them. **More may exist**: any other callback stored and called
 the same way will only surface when play first reaches it, as a trap of the same
 shape. This is a standing risk for untested play paths, not a closed census.
+
+On the TGP482 base (2026-12-02) the recompiler finds `0x66980` by itself, through the immediate
+at `0x696A1`: a build without the entry still had `sub_00066980`, and the household walk passed the
+Create-a-Sim confirm. `0x2283CD` is still needed. Without it the game traps at boot
+(`indirect call to 002283CD has no recompiled function (return address 00101D6F ...)`). A trap
+like that also writes `logs/icall-misses.txt` beside the log, and
+`uv run sdk/tools/recomp/icall_misses.py config/game.toml <folder>/logs/icall-misses.txt` adds its
+targets to `[functions]` (julian-perge/XboxXBERecomp#8). Rebuild after it.
 
 ## 6. Operational hazards recorded here so they are not re-learned
 
