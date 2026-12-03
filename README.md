@@ -191,7 +191,7 @@ which treat `"0"` as off (`sdk/runtime/audio/sdl_audio.cpp`, `src/game/hooks.cpp
 
 ```
 assets/        your disc image and/or the files extracted from it (never committed)
-cmake/         windows-cross.cmake - clang-cl + xwin toolchain for building the Windows exe on Linux
+cmake/         windows-cross.cmake - clang + xwin toolchain for building the Windows release on Linux
 config/        game.toml - the recompiler config written by xbe_symbols, then hand-corrected
 docs/          analysis and bring-up notes
 sdk/           XboxXBERecomp SDK checkout (recompiler, runtime, XDK HLE, renderers)
@@ -271,8 +271,9 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
 
 5. Publish a release of this fork with
    `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`. The zip comes from
-   `release.bat` on a Windows PC and carries no translated game code: the exe builds it from the
-   player's disc at first start. The script checks the zip against the lists in
+   `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build of the
+   `windows-cross` preset (`docs/toolchain.md`). It carries no translated game code: the exe
+   builds it from the player's disc at first start. The script checks the zip against the lists in
    `tools/release/` (file list, the XBE SHA-1 in the exe, DLL imports, no game files), then tags,
    pushes the tag and publishes a GitHub release with only that zip. `--no-publish` stops after the
    checks, and `--record` writes the lists from a new zip for review. The macOS and Linux builds

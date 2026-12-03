@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Checks and publishes a release of this fork. The release holds only the Windows zip that
-# release.bat makes on a Windows PC: it carries no translated game code, because the exe builds
-# that code from the player's own disc at first start. The macOS and Linux builds link the
+# Checks and publishes a release of this fork. The release holds only the Windows zip, which
+# release.bat makes on a Windows PC and "./release.sh windows" makes on Linux after a build of
+# the windows-cross preset. It carries no translated game code, because the exe builds that
+# code from the player's own disc at first start. The macOS and Linux builds link the
 # translated code into the executable, so they are not released until the first-start build
 # works there too (TGP482/XboxXBERecomp#39).
 #
@@ -60,7 +61,9 @@ compare() {
         return
     fi
     [ -f "$want" ] || fail "no $want yet: run with --no-publish --record, review it and commit it"
-    diff -u "$want" "$got" || fail "$what differs from $want"
+    # Both sides in byte order: sort follows the locale, so the committed list has the order
+    # of the machine that recorded it.
+    diff -u <(LC_ALL=C sort "$want") <(LC_ALL=C sort "$got") || fail "$what differs from $want"
     pass "$what matches $want"
 }
 
@@ -80,7 +83,10 @@ file -b "$BIN" | grep -q -E 'PE32\+ executable .*x86-64' || fail "$WIN_EXE is $(
 pass "$WIN_EXE: $(file -b "$BIN")"
 LC_ALL=C grep -a -q -F "$XBE_SHA1" "$BIN" || fail "$WIN_EXE was not made for the XBE with SHA-1 $XBE_SHA1"
 pass "$WIN_EXE was made for the XBE with SHA-1 $XBE_SHA1"
-objdump -p "$BIN" | sed -n -E 's/^ *DLL Name: +//p' | sort -u > "$WORK/imports.txt"
+# llvm-objdump first: GNU objdump reads a PE file only when it was built for that format, and
+# Ubuntu's was not. On macOS objdump is llvm-objdump.
+OBJDUMP="$(command -v llvm-objdump || command -v objdump)"
+"$OBJDUMP" -p "$BIN" | sed -n -E 's/^ *DLL Name: +//p' | sort -u > "$WORK/imports.txt"
 compare "DLL imports" "$WORK/imports.txt" windows-imports.txt
 
 if [ "$PUBLISH" = 0 ]; then

@@ -40,7 +40,7 @@
          "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
         {"name": "linux-relwithdebinfo", "displayName": "Linux RelWithDebInfo", "inherits": "linux-base",
          "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}},
-        {"name": "host-tools", "displayName": "Host tools only (xbe_recomp, xbe_symbols) for windows-cross",
+        {"name": "host-tools", "displayName": "Host tools only (xbe_recomp, xbe_symbols)",
          "inherits": "linux-base",
          "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "XBE_HOST_TOOLS_ONLY": "ON"}},
         {
@@ -68,14 +68,11 @@
          "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "XBE_HOST_TOOLS_ONLY": "ON"}},
         {
             "name": "windows-cross",
-            "displayName": "Windows x64 Release, cross-compiled (clang-cl + lld-link + xwin; cmake/windows-cross.cmake)",
+            "displayName": "Windows x64 Release, cross-compiled (clang + lld-link + xwin; cmake/windows-cross.cmake)",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "toolchainFile": "${sourceDir}/cmake/windows-cross.cmake",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release",
-                "XBE_HOST_TOOLS_DIR": "${sourceDir}/out/build/host-tools"
-            },
+            "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"},
             "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}
         }
     ],

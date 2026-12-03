@@ -1,5 +1,5 @@
-# Cross-compiles the Windows x64 target on a Linux host: clang-cl and lld-link against Microsoft's
-# CRT and Windows SDK, downloaded and laid out by xwin (https://github.com/Jake-Shadle/xwin).
+# Cross-compiles the Windows x64 target on a Linux host: clang and lld-link against Microsoft's CRT
+# and Windows SDK, downloaded and laid out by xwin (https://github.com/Jake-Shadle/xwin).
 # One-time setup, then the windows-cross preset:
 #   cargo install xwin --locked
 #   xwin --accept-license --arch x86_64 --cache-dir ~/.cache/xwin \
@@ -26,23 +26,30 @@ list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES XWIN_DIR)
 # xwin lays out the release CRT only (no msvcrtd.lib), so CMake's own test programs must not be Debug
 set(CMAKE_TRY_COMPILE_CONFIGURATION Release)
 
-find_program(CMAKE_C_COMPILER clang-cl REQUIRED)
-find_program(CMAKE_CXX_COMPILER clang-cl REQUIRED)
-# lld-link, not link.exe: it keeps the recompiled weak functions overridable by the host ones
-find_program(CMAKE_LINKER lld-link REQUIRED)
-find_program(CMAKE_AR llvm-lib REQUIRED)
-find_program(CMAKE_RC_COMPILER llvm-rc REQUIRED)
-find_program(CMAKE_MT llvm-mt REQUIRED)
+# The LLVM folder is the one that holds lld-link: the first on PATH, else the newest /usr/lib/llvm-<version>/bin, where
+# Debian and Ubuntu install LLVM without putting it on PATH. Every tool comes from that one folder, so a clang of
+# another version that is earlier on PATH (Homebrew's, which has no lld-link) is not mixed in.
+# lld-link, not link.exe: it keeps the recompiled weak functions overridable by the host ones.
+file(GLOB XWIN_LLVM_DIRS /usr/lib/llvm-*/bin)
+list(SORT XWIN_LLVM_DIRS COMPARE NATURAL ORDER DESCENDING)
+find_program(CMAKE_LINKER lld-link PATHS ${XWIN_LLVM_DIRS} REQUIRED)
+get_filename_component(XWIN_LLVM_BIN "${CMAKE_LINKER}" DIRECTORY)
+# clang and clang++, the drivers build.bat uses on a Windows PC, not clang-cl: the SDK passes its options in their
+# form (-fuse-ld=lld, -Wl,/delayload), and lld-link ignores those when clang-cl hands them over unchanged
+find_program(CMAKE_C_COMPILER clang HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_CXX_COMPILER clang++ HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_AR llvm-ar HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_RANLIB llvm-ranlib HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_RC_COMPILER llvm-rc HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
+find_program(CMAKE_MT llvm-mt HINTS "${XWIN_LLVM_BIN}" NO_DEFAULT_PATH REQUIRED)
 set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
 set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
 
-# the _INIT forms: CMake appends its MSVC defaults (/DWIN32 /D_WINDOWS /GR /EHsc) to these, where
-# setting CMAKE_<LANG>_FLAGS itself would replace them. -march matches the native Windows presets.
-set(CMAKE_C_FLAGS_INIT "/winsysroot \"${XWIN_DIR}\" -march=x86-64-v2")
-set(CMAKE_CXX_FLAGS_INIT "/winsysroot \"${XWIN_DIR}\" -march=x86-64-v2")
-foreach(kind EXE SHARED MODULE)
-    set(CMAKE_${kind}_LINKER_FLAGS_INIT "/winsysroot:\"${XWIN_DIR}\"")
-endforeach()
+# The _INIT forms: CMake appends its own defaults to these, where setting CMAKE_<LANG>_FLAGS itself would replace
+# them. clang reads the sysroot option when it compiles and again when it links, and CMake passes these flags to
+# both. -march matches the native Windows presets.
+set(CMAKE_C_FLAGS_INIT "-Xmicrosoft-windows-sys-root \"${XWIN_DIR}\" -march=x86-64-v2")
+set(CMAKE_CXX_FLAGS_INIT "-Xmicrosoft-windows-sys-root \"${XWIN_DIR}\" -march=x86-64-v2")
 
 # headers and libraries come from the Windows sysroot only; programs (the host tools) from this machine
 set(CMAKE_FIND_ROOT_PATH "${XWIN_DIR}")

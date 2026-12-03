@@ -79,19 +79,29 @@ as a static library by CMake. DirectX Shader Compiler is not used on macOS.
 
 Natively: clang/clang++ (LLVM) plus the Visual Studio environment (`VsDevCmd.bat`), D3D12 and XAudio2, built with `build.bat` from the repository root. That route has never been run.
 
-Cross-compiled on this Linux box, which is how the Windows exe has actually been built: `clang-cl` and `lld-link` (the LLVM 23.1.3 above) against Microsoft's MSVC CRT and Windows SDK as downloaded by [xwin](https://github.com/Jake-Shadle/xwin), through `cmake/windows-cross.cmake` and the `windows-cross` preset. Observed versions: xwin 0.10.0, MSVC CRT 14.44.17.14, Windows SDK 10.0.26100.
+Cross-compiled on Linux with the `windows-cross` preset: `clang` and `lld-link` against Microsoft's MSVC CRT and Windows SDK as downloaded by [xwin](https://github.com/Jake-Shadle/xwin), through `cmake/windows-cross.cmake`. Observed versions on 2026-12-03 in WSL2 Ubuntu 26.04: clang 22.1.2, xwin 0.10.0, MSVC CRT 14.44.17.14, Windows SDK 10.0.26100.
 
 ```
 $ cargo install xwin --locked
 $ xwin --accept-license --arch x86_64 --cache-dir ~/.cache/xwin \
       splat --use-winsysroot-style --preserve-ms-arch-notation --output ~/.cache/xwin/sysroot
-$ cmake --preset host-tools && cmake --build --preset host-tools
 $ cmake --preset windows-cross && cmake --build --preset windows-cross
+$ ./release.sh windows
 ```
 
-`host-tools` builds `xbe_recomp` for Linux into `out/build/host-tools`; the cross build runs that binary to recompile the XBE (it is platform-neutral output, byte-identical to what the Linux build generates, so `generated/` is shared) instead of building it for Windows. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output; it must be the `/winsysroot` layout above, and it holds only the release CRT, so Debug builds of the cross preset do not link. The exe lands in `out/build/windows-cross/SimsBustinOut.exe` (PE32+ GUI, x86-64), linked against the DLL CRT (`VCRUNTIME140.dll`, `MSVCP140.dll`, `api-ms-win-crt-*`) like the native build.
+The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). `./release.sh windows` needs `7z`. The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
 
-It has never run on Windows. It has run under Wine 11.20 here (`wine`, default prefix, Wine's own `d3dcompiler_47`, which is vkd3d-shader): left alone it plays both intro movies with sound through XAudio2, and with the synthetic pad from `SIMSBO_AUTOSTART=1` it walks the menus into Create-a-Sim with the 3-D Sim drawn. Wine's D3D12 is vkd3d over Vulkan, not Microsoft's runtime, so this proves the build and that the Win32/D3D12/XAudio2 code paths execute, not that Windows draws them correctly.
+```
+$ podman build -t xbe-windows-cross sdk/tools/windows-cross
+$ podman run --rm -v "$PWD":/work xbe-windows-cross \
+      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows"
+```
+
+The SDK (`sdk/cmake/XbeWindowsCross.cmake`) does the parts that a Windows PC does with its own toolchain. It builds `xbe_recomp` for Linux and runs that one on the XBE, and it still builds `xbe_recomp.exe` for the compiler folder. It makes `code.lib` with `llvm-lib`. It downloads `clang.exe` and `lld-link.exe` from LLVM's Windows release (23.1.7) and the three Visual C++ runtime DLLs from a package of the Visual Studio installer, each with a pinned SHA-256. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output. It must be the `/winsysroot` layout above, and it holds only the release CRT, so a Debug build of the cross preset does not link.
+
+`./release.sh windows` writes `SimsBustinOut.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `tools/release/release.sh <tag> --windows-zip SimsBustinOut.zip --no-publish` checks it.
+
+An earlier cross build, of the SDK that linked the game code into the exe, ran under Wine 11.20 on a Linux box (`wine`, default prefix, Wine's own `d3dcompiler_47`, which is vkd3d-shader): left alone it plays both intro movies with sound through XAudio2, and with the synthetic pad from `SIMSBO_AUTOSTART=1` it walks the menus into Create-a-Sim with the 3-D Sim drawn. Wine's D3D12 is vkd3d over Vulkan, not Microsoft's runtime, so this proves the build and that the Win32/D3D12/XAudio2 code paths execute, not that Windows draws them correctly.
 
 ## Linux target
 
