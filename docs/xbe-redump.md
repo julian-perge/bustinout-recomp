@@ -84,8 +84,8 @@ Paths: `<iso>` is `Sims, The - Bustin' Out (USA).iso` in the reference clone. `<
 
 ```
 shasum <iso>
-python3 tools/xiso_extract.py info <iso>
-python3 tools/xiso_extract.py extract <iso> <scratch>/extract --only default.xbe --force
+uv run tools/xiso_extract.py info <iso>
+uv run tools/xiso_extract.py extract <iso> <scratch>/extract --only default.xbe --force
 shasum <scratch>/extract/default.xbe assets/default.xbe
 ```
 
@@ -98,7 +98,7 @@ Evidence: `xbe-iso-extract.txt`.
 ### 2. Section digests and header signature: proven
 
 ```
-python3 tools/xbe_verify.py assets/default.xbe
+uv run tools/xbe_verify.py assets/default.xbe
 ```
 
 `tools/xbe_verify.py` is new. It uses the Python standard library only. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
@@ -117,7 +117,7 @@ Evidence: `xbe-sections.txt`, `xbe-signature.txt`.
 
 ```
 python3 -I <scratch>/media_patch_test.py assets/default.xbe <scratch>/default-media-patched.xbe
-python3 tools/xbe_verify.py <scratch>/default-media-patched.xbe
+uv run tools/xbe_verify.py <scratch>/default-media-patched.xbe
 ```
 
 The script finds each occurrence of `e8 ca fd ff ff 85 c0 7d` and sets the last byte to `0xEB`. This is the extract-xiso patch.

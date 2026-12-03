@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Cross-check the XBE's kernel imports against the exports the SDK runtime registers.
 
 The runtime binds kernel imports by ordinal: `KERNEL_EXPORT(ord, name, args)`,
@@ -54,6 +58,7 @@ def sdk_exports(sdk_dir: str) -> dict[int, tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="kernel import coverage for an XBE")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk")

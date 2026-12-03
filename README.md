@@ -219,12 +219,12 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    it in `assets/`.
 2. Extract it:
    ```
-   python tools/xiso_extract.py info    "<your>.iso"
-   python tools/xiso_extract.py extract "<your>.iso" assets
+   uv run tools/xiso_extract.py info    "<your>.iso"
+   uv run tools/xiso_extract.py extract "<your>.iso" assets
    ```
 3. Check that the XBE is the one this configuration targets:
    ```
-   python tools/xbe_info.py assets/default.xbe
+   uv run tools/xbe_info.py assets/default.xbe
    ```
    The SHA-1 must match the table above.
 4. Build for your platform:

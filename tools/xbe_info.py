@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """XBE (original Xbox executable) reader: header, certificate, sections,
 library versions, TLS and the kernel import thunk table.
 
@@ -531,6 +535,7 @@ def write_markdown(r: dict, path: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="XBE header / import reader")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk", help="path to the XboxXBERecomp SDK checkout")

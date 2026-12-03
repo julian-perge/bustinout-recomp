@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """XDVDFS (original Xbox / Xbox 360 disc image) reader and extractor.
 
 Stdlib only. Streams file data, never loads a whole file into memory.
@@ -286,6 +290,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="XDVDFS (Xbox disc image) reader")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
