@@ -1,7 +1,0 @@
-SimsBustinOut-macos-arm64/
-SimsBustinOut-macos-arm64/assets/
-SimsBustinOut-macos-arm64/assets/PUT_YOUR_GAME_HERE.txt
-SimsBustinOut-macos-arm64/READ_ME_FIRST.txt
-SimsBustinOut-macos-arm64/README.md
-SimsBustinOut-macos-arm64/SimsBustinOut
-SimsBustinOut-macos-arm64/THIRD_PARTY.txt
