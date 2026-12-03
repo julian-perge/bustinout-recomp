@@ -1,11 +1,37 @@
-# The Linux x64 release build. It runs under emulation on the Mac's arm64 podman machine
-# (podman build --platform linux/amd64), and is never pushed to a registry.
-FROM registry.fedoraproject.org/fedora:43
-RUN dnf -y install --setopt=install_weak_deps=False \
-        clang lld cmake ninja-build git python3 file binutils zstd tar findutils \
-        glslang-devel spirv-tools-devel zlib-ng-compat-devel vulkan-loader-devel \
-        libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXi-devel libXfixes-devel \
-        libXScrnSaver-devel libXtst-devel wayland-devel wayland-protocols-devel libxkbcommon-devel \
-        libdecor-devel mesa-libEGL-devel mesa-libGL-devel pipewire-devel pulseaudio-libs-devel \
-        alsa-lib-devel libusb1-devel dbus-devel systemd-devel \
-    && dnf clean all
+# The Linux x64 release build. Ubuntu 22.04 sets the oldest glibc the package runs on (2.35).
+# libstdc++ comes from GCC 13 and is linked statically, and glslang and SPIRV-Tools are built here as
+# static libraries, so the package needs nothing newer than the base system. It runs under emulation
+# on the Mac's arm64 podman machine (podman build --platform linux/amd64) and is never pushed.
+FROM docker.io/library/ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl gnupg software-properties-common git python3 python3-pip \
+        ninja-build file binutils zstd xz-utils \
+        zlib1g-dev libvulkan-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+        libxfixes-dev libxss-dev libxtst-dev libwayland-dev wayland-protocols libxkbcommon-dev \
+        libdecor-0-dev libegl-dev libgl-dev libpipewire-0.3-dev libpulse-dev libasound2-dev \
+        libusb-1.0-0-dev libdbus-1-dev libudev-dev \
+    && add-apt-repository -y ppa:ubuntu-toolchain-r/test \
+    && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-19 main" \
+        > /etc/apt/sources.list.d/llvm.list \
+    && apt-get update && apt-get install -y --no-install-recommends g++-13 clang-19 lld-19 llvm-19 \
+    && rm -rf /var/lib/apt/lists/*
+RUN python3 -m pip install --no-cache-dir 'cmake>=3.28,<4'
+
+# The presets ask for clang and clang++. These wrappers add the static C++ runtime to every link.
+RUN printf '#!/bin/sh\nexec /usr/lib/llvm-19/bin/clang "$@" -static-libgcc -Wno-unused-command-line-argument\n' \
+        > /usr/local/bin/clang \
+    && printf '#!/bin/sh\nexec /usr/lib/llvm-19/bin/clang++ "$@" -static-libstdc++ -static-libgcc -Wno-unused-command-line-argument\n' \
+        > /usr/local/bin/clang++ \
+    && chmod +x /usr/local/bin/clang /usr/local/bin/clang++
+
+ARG GLSLANG_TAG=16.0.0
+RUN git clone --depth 1 --branch "$GLSLANG_TAG" https://github.com/KhronosGroup/glslang.git /src/glslang \
+    && cd /src/glslang && python3 update_glslang_sources.py \
+    && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang \
+        -DCMAKE_CXX_COMPILER=clang++ -DBUILD_SHARED_LIBS=OFF -DENABLE_OPT=ON -DGLSLANG_TESTS=OFF \
+        -DSPIRV_SKIP_TESTS=ON -DSPIRV_SKIP_EXECUTABLES=ON -DCMAKE_INSTALL_PREFIX=/usr/local \
+    && cmake --build build && cmake --install build \
+    && cmake --install build/External/spirv-tools \
+    && rm -rf /src

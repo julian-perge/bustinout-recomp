@@ -22,7 +22,9 @@ EXE="SimsBustinOut"
 LINUX_PKG="$EXE-linux-x64.tar.zst"
 MACOS_PKG="$EXE-macos-arm64.zip"
 WIN_PKG="$EXE-win64.zip"
-IMAGE="localhost/recomp-release-linux:1"
+IMAGE="localhost/recomp-release-linux:2"
+# The oldest glibc the Linux package must run on: Ubuntu 22.04, the base of Containerfile.linux.
+GLIBC_FLOOR="2.35"
 LISTS="tools/release"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -63,7 +65,7 @@ echo "== Linux build and package (amd64 container, emulated)"
 podman image exists "$IMAGE" ||
     podman build --platform linux/amd64 -t "$IMAGE" -f "$LISTS/Containerfile.linux" "$LISTS"
 podman run --rm --platform linux/amd64 -v "$PWD:$PWD" -v "$ASSETS_REAL:$ASSETS_REAL:ro" -w "$PWD" \
-    "$IMAGE" bash -c 'cmake --preset linux-release >/dev/null && cmake --build --preset linux-release >/dev/null && ./release.sh'
+    "$IMAGE" bash -c 'cmake --preset linux-release --fresh >/dev/null && cmake --build --preset linux-release >/dev/null && ./release.sh'
 
 echo "== macOS package"
 STAGE="out/package/macos/$EXE-macos-arm64"
@@ -133,11 +135,37 @@ check_binary() {
     pass "$name: built from the XBE with SHA-1 $XBE_SHA1"
 }
 
+# Every ELF file in the unpacked Linux package asks for no glibc newer than GLIBC_FLOOR and for no
+# libstdc++ at all, since the image links it statically. ldd -r in a plain image of the floor distro
+# then shows that the system loader resolves every symbol.
+check_glibc() {
+    local dir="$1" f newest
+    while IFS= read -r f; do
+        file -b "$f" | grep -q '^ELF' || continue
+        newest="$(objdump -T "$f" | grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' | sort -V | tail -n 1)"
+        if [ -n "$newest" ] && [ "$(printf '%s\n%s\n' "$GLIBC_FLOOR" "$newest" | sort -V | tail -n 1)" != "$GLIBC_FLOOR" ]; then
+            fail "linux: $f needs GLIBC_$newest, newer than the floor $GLIBC_FLOOR"
+        fi
+        if objdump -T "$f" | grep -q -E 'GLIBCXX_|CXXABI_'; then
+            fail "linux: $f links libstdc++ dynamically"
+        fi
+    done < <(find "$dir" -type f)
+    pass "linux: no file needs a glibc newer than $GLIBC_FLOOR or a shared libstdc++"
+    local out
+    out="$(podman run --rm --platform linux/amd64 -v "$dir:/pkg:ro" docker.io/library/ubuntu:22.04 ldd -r "/pkg/$EXE" 2>&1)"
+    if echo "$out" | grep -q -E 'not found|undefined symbol'; then
+        echo "$out"
+        fail "linux: ldd -r on Ubuntu 22.04 found missing libraries or symbols (above)"
+    fi
+    pass "linux: ldd -r on Ubuntu 22.04 resolves every library and symbol"
+}
+
 tar --zstd -tf "$LINUX_PKG" | sort > "$WORK/linux.txt"
 check_list linux "$WORK/linux.txt"
-tar --zstd -xf "$LINUX_PKG" -C "$WORK" "$EXE-linux-x64/$EXE"
+tar --zstd -xf "$LINUX_PKG" -C "$WORK"
 check_binary linux "$WORK/$EXE-linux-x64/$EXE" 'ELF 64-bit LSB .*x86-64'
 check_libs linux "$WORK/$EXE-linux-x64/$EXE" linux-needed.txt
+check_glibc "$WORK/$EXE-linux-x64"
 
 zipinfo -1 "$MACOS_PKG" | sort > "$WORK/macos.txt"
 check_list macos "$WORK/macos.txt"
