@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["numpy", "pillow"]
+# ///
 """Classify a screenshot of the running port's window into a walk state.
 
 Usage: classify_screen.py <png>  ->  one word on stdout:

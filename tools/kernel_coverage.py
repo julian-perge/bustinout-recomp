@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Cross-check the XBE's kernel imports against the exports the SDK runtime registers.
 
 The runtime binds kernel imports by ordinal: `KERNEL_EXPORT(ord, name, args)`,

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """XBE (original Xbox executable) reader: header, certificate, sections,
 library versions, TLS and the kernel import thunk table.
 

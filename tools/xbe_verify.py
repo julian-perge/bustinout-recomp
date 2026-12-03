@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Check an XBE against its own header: the SHA-1 digest of every section and
 the RSA-2048 signature of the header. Stdlib only.
 

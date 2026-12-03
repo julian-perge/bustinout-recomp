@@ -8,7 +8,7 @@ in play it is marked **not proven** — see the last section, which is the autho
 
 | Stage | Result |
 | --- | --- |
-| Disc image read | 60 files, 2,104,138,128 bytes of file data, partition base `0x00000000` (`docs/iso-extract.md`, `python3 tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"`); the image itself is 2,104,754,176 bytes, sha1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b` |
+| Disc image read | 60 files, 2,104,138,128 bytes of file data, partition base `0x00000000` (`docs/iso-extract.md`, `uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"`); the image itself is 2,104,754,176 bytes, sha1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b` |
 | XBE identified | `assets/default.xbe`, 3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`, title `0x45410043` (EA-67), retail, base `0x00010000`, entry `0x00100EA2`, image size 4,072,128, built 2003-11-13, **XDK build 5558** for every library (`docs/xbe-analysis.md`, `docs/iso-extract.md`) |
 | XDK signature set | SDK shipped only `sdk/xdk/5849`; `sdk/xdk/5558/` was bootstrapped for this title (see below) |
 | `config/game.toml` | 194 of 242 `[symbols]` names at a non-zero address and 48 at `0`; 12 of 12 `[data]` symbols named (counted from the file itself; see "Gap analysis") |
@@ -372,8 +372,8 @@ entered through the game's own setter (`out/shots/ui2.log`).
 ## Commands
 
 ```
-python3 tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-python3 tools/xbe_info.py assets/default.xbe --sdk sdk
+uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
+uv run tools/xbe_info.py assets/default.xbe --sdk sdk
 cmake --build --preset linux-release -j $(nproc)        # out/build/linux-release/SimsBustinOut
 cmake --build out/build/linux-verbose -j $(nproc)       # verbose (logs survive)
 XBE_PERF=1 timeout 40 ./out/build/linux-verbose/SimsBustinOut

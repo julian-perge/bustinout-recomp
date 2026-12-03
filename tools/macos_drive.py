@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["numpy", "pillow"]
 # ///
 """Drive the macOS build for tools/check_macos.sh and judge what it shows.

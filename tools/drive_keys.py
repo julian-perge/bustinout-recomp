@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["evdev; sys_platform == 'linux'"]
+# ///
 """Drive the running port with a virtual keyboard, so a test can reach real gameplay.
 
 There is no ydotool/wtype/xdotool on this box, and the game takes focus when it is

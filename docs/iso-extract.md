@@ -11,9 +11,9 @@
 ## Reproduce
 
 ```
-python3 tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-python3 tools/xiso_extract.py list "Sims, The - Bustin' Out (USA).xiso.iso"
-python3 tools/xiso_extract.py extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
+uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
+uv run tools/xiso_extract.py list "Sims, The - Bustin' Out (USA).xiso.iso"
+uv run tools/xiso_extract.py extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
 ```
 
 ## Volume geometry
@@ -109,7 +109,7 @@ Grouping notes:
 
 ## Executable
 
-`python3 tools/xbe_info.py assets/default.xbe --sdk sdk`:
+`uv run tools/xbe_info.py assets/default.xbe --sdk sdk`:
 
 - `assets/default.xbe`: 3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`.
 - Title `0x45410043` (EA-67), region north_america, media dvd_x2, retail build.
@@ -173,5 +173,5 @@ still used, but loudly. The new log lines (all `LOGR`, the level that survives a
 - `game: <folder> is incomplete: it holds <n> game data file(s) besides <xbe> (disc images and host files not counted), so disc image <image> is being used instead`
 - `game: using incomplete extracted folder <folder> anyway: it holds <n> game data file(s) besides <xbe> (disc images and host files not counted) and no disc image with this <xbe> was found`
 - `game: the game's data files are missing from <folder>, so the title will report a disc error (dirty or damaged disc)`
-- `game: fix: run python3 tools/xiso_extract.py extract <image> assets, or put the .iso in assets/ and leave it there`
+- `game: fix: run uv run tools/xiso_extract.py extract <image> assets, or put the .iso in assets/ and leave it there`
 - `game: <image> holds <n> file(s)` — logged for every image opened, so a truncated image is distinguishable from a complete one (this image holds 60).

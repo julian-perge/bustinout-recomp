@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """XDVDFS (original Xbox / Xbox 360 disc image) reader and extractor.
 
 Stdlib only. Streams file data, never loads a whole file into memory.
