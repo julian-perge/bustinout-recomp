@@ -181,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     xbe = Xbe(args.xbe)
     build = xbe.build()
     out = args.out or root / f"sdk/xdk/{build}/signatures.toml"
-    ref = tomllib.loads(args.ref.read_text())
+    ref = tomllib.loads(args.ref.read_text(encoding="utf-8"))
     ref_symbols: dict = ref.get("symbols", {})
     ref_anchors: dict = ref.get("anchors", {})
     ref_data: dict = ref.get("data", {})
@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     stats: Counter = Counter()
     def shown(p: Path) -> str:
         try:
-            return str(p.resolve().relative_to(root))
+            return p.resolve().relative_to(root).as_posix()
         except ValueError:
             return p.name
 
@@ -224,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"{name} = {{{', '.join(parts)}}}")
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
     libs = " ".join(f"{l['name']} {l['major']}.{l['minor']}.{l['build']}" for l in xbe.libraries)
     print(f"{args.xbe}: title {xbe.title_id:08X}, entry {hx(xbe.entry)}, libraries: {libs}", file=sys.stderr)

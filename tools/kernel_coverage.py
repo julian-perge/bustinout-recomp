@@ -58,6 +58,7 @@ def sdk_exports(sdk_dir: str) -> dict[int, tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="kernel import coverage for an XBE")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk")

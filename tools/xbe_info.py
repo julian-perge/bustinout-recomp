@@ -535,6 +535,7 @@ def write_markdown(r: dict, path: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="XBE header / import reader")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk", help="path to the XboxXBERecomp SDK checkout")

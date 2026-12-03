@@ -113,6 +113,7 @@ def uncovered_ranges(xbe: Xbe) -> list[tuple[int, int, int]]:
 
 
 def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
     if len(argv) != 2:
         print(__doc__)
         return 2
