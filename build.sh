@@ -40,16 +40,16 @@ if [ -n "$MISSING" ]; then
     exit 1
 fi
 clang++ --version | head -n 1
-# macOS: the Vulkan loader, MoltenVK and glslang come from Homebrew, and the game loads them at run time
+# macOS: the Vulkan loader and MoltenVK come from Homebrew, and the game loads them at run time
 if [ "$(uname -s)" = "Darwin" ]; then
     BREW_PREFIX="$(brew --prefix 2>/dev/null || true)"
     MISSING=""
-    for lib in libvulkan.dylib libMoltenVK.dylib libglslang.dylib; do
+    for lib in libvulkan.dylib libMoltenVK.dylib; do
         [ -n "$BREW_PREFIX" ] && [ -e "${BREW_PREFIX}/lib/${lib}" ] || MISSING="${MISSING} ${lib}"
     done
     if [ -n "$MISSING" ]; then
         echo "  missing:${MISSING}" >&2
-        echo "  Run: brew install vulkan-loader vulkan-headers molten-vk glslang" >&2
+        echo "  Run: brew install vulkan-loader molten-vk" >&2
         exit 1
     fi
 fi
