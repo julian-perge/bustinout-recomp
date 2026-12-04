@@ -12,7 +12,7 @@
                              [--env NAME=VALUE ...]
   windows_drive.py ab        --bin EXE --stage DIR --evidence DIR --renderer R --save DIR
                              [--label NAME] [--seconds S] [--windows N] [--still] [--uncapped]
-                             [--switch no_state_dirty|no_draw_reuse ...]
+                             [--draws N] [--switch no_state_dirty|no_draw_reuse ...]
   windows_drive.py frame FILE
 
 household walks a fresh game from the title into a loaded household with scripted pad pulses
@@ -37,8 +37,9 @@ code on and off while the game runs (no_state_dirty, no_draw_reuse), for --secon
 --windows times each way, and ab gives the median of each code. Without --switch it is both
 files in Vulkan and no_state_dirty alone in the other renderers, which reused the state of the
 draw before already. --uncapped runs the game without frame cap and vsync, to read frames per
-second. It takes a frame capture before and after. --still fails the run when the two captures
-differ in more than 2 percent of their pixels or in one line of their draw lists.
+second. It takes a frame capture before the measurement and after each turn, and no capture in a
+measured second. --still fails the run when one of the later captures differs from the first in
+more than 2 percent of its pixels or in one line of its draw list. --draws N is the gate of perf.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -616,7 +617,8 @@ def perf(args):
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
-        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames")
+        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew "
+            "other frames")
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
@@ -670,9 +672,9 @@ def draw_list(folder):
 
 def ab(args):
     """The old code and the new code in one run of the game, in turns, on one scene. The files no_state_dirty and
-    no_draw_reuse in the capture folder turn the old code on while the game runs. With --still the check fails when
-    the frame after the measurement is not the frame before it. The household stands still behind its first message,
-    so both codes drew the same frames."""
+    no_draw_reuse in the capture folder turn the old code on while the game runs. A frame is captured before the
+    measurement and after each turn. With --still the check fails when one of them is not the first frame. The
+    household stands still behind its first message, so both codes drew the same frames."""
     # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
     args.switch = args.switch or ["no_state_dirty"] + (["no_draw_reuse"] if args.renderer == "vulkan" else [])
     evidence = Path(args.evidence).resolve()
@@ -685,7 +687,7 @@ def ab(args):
     game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, hdd=save / "hdd", settings=settings)
     game.last_press = 0.0
     windows = []
-    first = last = None
+    shots = []
     try:
         if walk_to_household(game, to_message=True) is None:
             return 1
@@ -693,6 +695,10 @@ def ab(args):
         if first is None:
             say("FAIL: no frame capture before the measurement")
             return 1
+        if args.draws and abs(count_draws(first) - args.draws) > 0.01 * args.draws:
+            say(f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: start the run again")
+            return 1
+        shots.append(first)
         game.pause_captures(True)
         for turn in range(2 * args.windows):
             old = turn % 2 == 0
@@ -716,10 +722,16 @@ def ab(args):
                     return 1
                 time.sleep(0.5)
             windows.append(("old" if old else "new", perf_samples(game.lines()[mark:])[1:1 + args.seconds]))
+            # A capture after each turn shows that the turn drew the frame from before the measurement.
+            game.pause_captures(False)
+            shot = game.fresh_frame(30.0)
+            game.pause_captures(True)
+            if shot is None:
+                say("FAIL: no frame capture after a turn")
+                return 1
+            shots.append(shot)
         for name in args.switch:
             (game.cap / name).unlink(missing_ok=True)
-        game.pause_captures(False)
-        last = game.fresh_frame(30.0)
     finally:
         game.stop()
         if game.log.exists():
@@ -740,24 +752,33 @@ def ab(args):
     result = {"label": args.label, "renderer": args.renderer, "switches": args.switch, "seconds": args.seconds,
               "uncapped": args.uncapped, "draws": [counts[0], counts[-1]],
               "windows": [{"code": code, "samples": samples} for code, samples in windows]}
-    if last is None:
-        say("FAIL: no frame capture after the measurement")
+    captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
+    if any(part[0]["t"] - 1.5 <= t <= part[-1]["t"] for _, part in windows for t in captured):
+        say("FAIL: the game took a frame capture in a measured second")
         failed = True
-    else:
-        save_png(first / "final.bmp", evidence / f"ab-{args.label}-first.png")
-        ok, text = save_png(last / "final.bmp", evidence / f"ab-{args.label}-last.png")
-        moved = float((np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean())
-        one, two = draw_list(first), draw_list(last)
-        other = sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two))
-        result["frames"] = {"pixels_changed": moved, "draw_lines": [len(one), len(two)], "draw_lines_changed": other}
-        say(f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
-            f"{other} of {len(one)} draw lines changed")
-        if not ok or len(two) < HOUSE_MIN_DRAWS:
-            say(f"FAIL: the frame after the measurement is not the household ({text}, {len(two)} draws and clears)")
-            failed = True
-        if args.still and (moved > STILL_MAX_CHANGE or other):
-            say("FAIL: --still: the scene moved while it was measured")
-            failed = True
+    middle = statistics.median(counts)
+    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew "
+            "other frames")
+        failed = True
+    save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
+    ok, text = save_png(shots[-1] / "final.bmp", evidence / f"ab-{args.label}-last.png")
+    base, one = load(shots[0] / "final.bmp"), draw_list(shots[0])
+    moved, other = [], []
+    for shot in shots[1:]:
+        two = draw_list(shot)
+        moved.append(float((np.abs(load(shot / "final.bmp") - base).sum(axis=2) > 0).mean()))
+        other.append(sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two)))
+    result["frames"] = {"captures": len(shots), "draw_lines": len(one), "pixels_changed": moved,
+                        "draw_lines_changed": other}
+    say(f"{len(moved)} frames, one after each turn, against the frame before the measurement: at most "
+        f"{max(moved):.4f} of the pixels changed, at most {max(other)} of {len(one)} draw lines changed")
+    if not ok or len(draw_list(shots[-1])) < HOUSE_MIN_DRAWS:
+        say(f"FAIL: the frame after the measurement is not the household ({text})")
+        failed = True
+    if args.still and (max(moved) > STILL_MAX_CHANGE or max(other)):
+        say("FAIL: --still: the scene moved while it was measured")
+        failed = True
     stats = {}
     for code in ("old", "new"):
         samples = [s for c, part in windows if c == code for s in part]
@@ -813,6 +834,7 @@ def main():
     a.add_argument("--windows", type=int, default=2)
     a.add_argument("--still", action="store_true")
     a.add_argument("--uncapped", action="store_true")
+    a.add_argument("--draws", type=int, default=0)
     f = sub.add_parser("frame")
     f.add_argument("file")
     args = ap.parse_args()
