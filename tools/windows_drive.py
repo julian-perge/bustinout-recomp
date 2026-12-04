@@ -42,6 +42,7 @@ pixels or in one line of their draw lists.
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
 """
+
 import argparse
 import ctypes
 import ctypes.wintypes as wt
@@ -64,7 +65,7 @@ STEP_SWITCH = "SIMSBO_STEP"
 SCRUBBED = ("SIMSBO_AUTOSTART", "SIMSBO_STEP")
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50   # share of pixels with luma above 24
+MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
@@ -116,7 +117,7 @@ def trim_bars(img):
     rows = np.where(lit.mean(axis=1) > 0.08)[0]
     if len(cols) < 50 or len(rows) < 50:
         return None
-    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    return img[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
 
 
 def classify(img):
@@ -132,7 +133,7 @@ def classify(img):
     ph, pw, _ = pic.shape
 
     def reg(fx0, fy0, fx1, fy1):
-        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+        return pic[int(ph * fy0) : int(ph * fy1), int(pw * fx0) : int(pw * fx1)]
 
     def mean(r):
         return r.reshape(-1, 3).mean(axis=0)
@@ -180,18 +181,24 @@ class Mute:
         self.volume = None
         try:
             from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+
             dev = AudioUtilities.GetSpeakers()
             try:
                 self.volume = dev.EndpointVolume
             except AttributeError:
                 from comtypes import CLSCTX_ALL
-                self.volume = ctypes.cast(dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
-                                          ctypes.POINTER(IAudioEndpointVolume))
+
+                self.volume = ctypes.cast(
+                    dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
+                    ctypes.POINTER(IAudioEndpointVolume),
+                )
             self.was = self.volume.GetMute()
             self.volume.SetMute(1, None)
         except Exception as e:
             # a PC with no output device plays no sound either
-            if self.volume is not None or ("0x80070490" not in repr(e) and "Element not found" not in repr(e)):
+            if self.volume is not None or (
+                "0x80070490" not in repr(e) and "Element not found" not in repr(e)
+            ):
                 raise
         return self
 
@@ -211,7 +218,9 @@ def wipe(stage):
         if os.path.isjunction(link):
             os.rmdir(link)
     if (stage / "assets").exists() or (stage / "shadercache").exists():
-        raise SystemExit(f"refusing to delete {stage}: assets or shadercache in it is a real folder")
+        raise SystemExit(
+            f"refusing to delete {stage}: assets or shadercache in it is a real folder"
+        )
     shutil.rmtree(stage, ignore_errors=True)
 
 
@@ -222,14 +231,17 @@ class Game:
     the game has no save. settings are lines for settings.toml after the renderer and the window size.
     """
 
-    def __init__(self, binary, stage, renderer, extra_env, hdd=None,
-                 settings="fps_cap = 60\nvsync = true\n"):
+    def __init__(
+        self, binary, stage, renderer, extra_env, hdd=None, settings="fps_cap = 60\nvsync = true\n"
+    ):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         repo = Path(__file__).resolve().parent.parent
         allowed = (repo / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
-            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+            raise SystemExit(
+                f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}"
+            )
         self.proc = None
         self.exe = self.stage / self.binary.name
         wipe(self.stage)
@@ -251,22 +263,36 @@ class Game:
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
         (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}')
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}'
+        )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.cap = self.stage / "cap"
         self.cap.mkdir()
         self.log = self.stage / "logs" / GAME_LOG
         # Switches from the caller's shell that would press buttons or change what the game draws and logs.
-        env = {k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")}
-        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60",
-                    STEP_SWITCH: str(self.step)})
+        env = {
+            k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")
+        }
+        env.update(
+            {
+                "XBE_MUTE": "1",
+                "XBE_CAPTURE_DIR": str(self.cap),
+                "XBE_CAPTURE_EVERY": "60",
+                STEP_SWITCH: str(self.step),
+            }
+        )
         env.update(extra_env)
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():
-            self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=subprocess.DEVNULL,
-                                         stderr=subprocess.DEVNULL)
+            self.proc = subprocess.Popen(
+                [str(self.exe)],
+                cwd=self.stage,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
             end = time.time() + 60
@@ -455,7 +481,9 @@ def walk_to_household(game, to_message=False):
             recent = game.draws(5)
             loaded = len(recent) == 5 and min(recent) >= HOUSE_MIN_DRAWS
             if to_message and state == "dialogue" and loaded:
-                say(f"PASS: loaded household with its first message open, {recent} draws in the last 5 captured frames")
+                say(
+                    f"PASS: loaded household with its first message open, {recent} draws in the last 5 captured frames"
+                )
                 return path
             if not to_message and state == "house" and now - house_since >= 6 and loaded:
                 say(f"PASS: loaded household, {recent} draws in the last 5 captured frames")
@@ -470,7 +498,9 @@ def walk_to_household(game, to_message=False):
         else:
             house_since = None
         if now - changed > 90:
-            say(f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per frame)")
+            say(
+                f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per frame)"
+            )
             return None
         if now - last_press < (2.0 if state == "cas" else 4.0):
             time.sleep(0.5)
@@ -535,12 +565,15 @@ PERF_FRAME_RE = re.compile(
     r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
     r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
     r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
-    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)")
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)"
+)
 PERF_TITLE_RE = re.compile(
     r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
-    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)")
+    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)"
+)
 PERF_COUNT_RE = re.compile(
-    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second")
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second"
+)
 
 
 def perf_samples(lines):
@@ -559,7 +592,18 @@ def perf_samples(lines):
 
 
 CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to")
-PERF_COLUMNS = ("frame", "recording", "state", "waiting", "host", "draw", "assemble", "bind", "present", "draws")
+PERF_COLUMNS = (
+    "frame",
+    "recording",
+    "state",
+    "waiting",
+    "host",
+    "draw",
+    "assemble",
+    "bind",
+    "present",
+    "draws",
+)
 
 
 def perf(args):
@@ -602,24 +646,38 @@ def perf(args):
     if not draws_with(game, args.renderer):
         say(f"FAIL: the game log does not show that it draws with {args.renderer}")
         return 1
-    result = {"label": args.label, "renderer": args.renderer, "uncapped": args.uncapped, "env": extra,
-              "first_second": start, "settle": args.settle, "seconds": args.seconds,
-              "frames": round(sum(s["fps"] for s in window)), "samples": window}
+    result = {
+        "label": args.label,
+        "renderer": args.renderer,
+        "uncapped": args.uncapped,
+        "env": extra,
+        "first_second": start,
+        "settle": args.settle,
+        "seconds": args.seconds,
+        "frames": round(sum(s["fps"] for s in window)),
+        "samples": window,
+    }
     failed = False
     if any(s["draws"] < HOUSE_MIN_DRAWS for s in window):
         say("FAIL: a measured second is not in the household")
         failed = True
     counts = sorted(s["draws"] for s in window)
     if counts[-1] - counts[0] > 0.02 * counts[0]:
-        say(f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        say(
+            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame"
+        )
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
-        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames")
+        say(
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames"
+        )
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
-        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle")
+        say(
+            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle"
+        )
         failed = True
     if samples[start]["t"] <= pressed_at:
         say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
@@ -637,25 +695,37 @@ def perf(args):
         draws = count_draws(folder)
         result["end_frame_draws"] = draws
         if not ok or classify(load(folder / "final.bmp")) != "dialogue" or draws < HOUSE_MIN_DRAWS:
-            say(f"FAIL: the frame after the measurement is not the household with its message ({text}, {draws} draws)")
+            say(
+                f"FAIL: the frame after the measurement is not the household with its message ({text}, {draws} draws)"
+            )
             failed = True
     stats = {}
     for name in sorted(window[0]):
         values = [s[name] for s in window]
-        stats[name] = {"median": statistics.median(values), "mean": statistics.fmean(values),
-                       "min": min(values), "max": max(values)}
+        stats[name] = {
+            "median": statistics.median(values),
+            "mean": statistics.fmean(values),
+            "min": min(values),
+            "max": max(values),
+        }
     result["stats"] = stats
     (evidence / f"perf-{args.label}.json").write_text(json.dumps(result, indent=1))
-    say(f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
-        f"{stats['fps']['median']:.1f} fps median")
+    say(
+        f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
+        f"{stats['fps']['median']:.1f} fps median"
+    )
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
     for row in ("median", "min", "max"):
         say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
-    say(f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}")
+    say(
+        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}"
+    )
     return 1 if failed else 0
 
 
-SWITCH_RE = re.compile(r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)")
+SWITCH_RE = re.compile(
+    r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)"
+)
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
 STILL_MAX_CHANGE = 0.02
 
@@ -673,7 +743,9 @@ def ab(args):
     the frame after the measurement is not the frame before it. The household stands still behind its first message,
     so both codes drew the same frames."""
     # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
-    args.switch = args.switch or ["no_state_dirty"] + (["no_draw_reuse"] if args.renderer == "vulkan" else [])
+    args.switch = args.switch or ["no_state_dirty"] + (
+        ["no_draw_reuse"] if args.renderer == "vulkan" else []
+    )
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     save = Path(args.save).resolve()
@@ -704,7 +776,9 @@ def ab(args):
             end = time.time() + 10
             while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
                 if time.time() > end or not game.alive():
-                    say("FAIL: the game did not log that it changed the switches: its SDK is older than this mode")
+                    say(
+                        "FAIL: the game did not log that it changed the switches: its SDK is older than this mode"
+                    )
                     return 1
                 time.sleep(0.2)
             mark += next(i for i, line in enumerate(game.lines()[mark:]) if SWITCH_RE.search(line))
@@ -713,7 +787,9 @@ def ab(args):
                     say("FAIL: the game stopped or crashed while it was measured")
                     return 1
                 time.sleep(0.5)
-            windows.append(("old" if old else "new", perf_samples(game.lines()[mark:])[1:1 + args.seconds]))
+            windows.append(
+                ("old" if old else "new", perf_samples(game.lines()[mark:])[1 : 1 + args.seconds])
+            )
         for name in args.switch:
             (game.cap / name).unlink(missing_ok=True)
         game.pause_captures(False)
@@ -735,23 +811,38 @@ def ab(args):
     if built:
         say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
         failed = True
-    result = {"label": args.label, "renderer": args.renderer, "switches": args.switch, "seconds": args.seconds,
-              "draws": [counts[0], counts[-1]],
-              "windows": [{"code": code, "samples": samples} for code, samples in windows]}
+    result = {
+        "label": args.label,
+        "renderer": args.renderer,
+        "switches": args.switch,
+        "seconds": args.seconds,
+        "draws": [counts[0], counts[-1]],
+        "windows": [{"code": code, "samples": samples} for code, samples in windows],
+    }
     if last is None:
         say("FAIL: no frame capture after the measurement")
         failed = True
     else:
         save_png(first / "final.bmp", evidence / f"ab-{args.label}-first.png")
         ok, text = save_png(last / "final.bmp", evidence / f"ab-{args.label}-last.png")
-        moved = float((np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean())
+        moved = float(
+            (np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean()
+        )
         one, two = draw_list(first), draw_list(last)
         other = sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two))
-        result["frames"] = {"pixels_changed": moved, "draw_lines": [len(one), len(two)], "draw_lines_changed": other}
-        say(f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
-            f"{other} of {len(one)} draw lines changed")
+        result["frames"] = {
+            "pixels_changed": moved,
+            "draw_lines": [len(one), len(two)],
+            "draw_lines_changed": other,
+        }
+        say(
+            f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
+            f"{other} of {len(one)} draw lines changed"
+        )
         if not ok or len(two) < HOUSE_MIN_DRAWS:
-            say(f"FAIL: the frame after the measurement is not the household ({text}, {len(two)} draws and clears)")
+            say(
+                f"FAIL: the frame after the measurement is not the household ({text}, {len(two)} draws and clears)"
+            )
             failed = True
         if args.still and (moved > STILL_MAX_CHANGE or other):
             say("FAIL: --still: the scene moved while it was measured")
@@ -759,15 +850,24 @@ def ab(args):
     stats = {}
     for code in ("old", "new"):
         samples = [s for c, part in windows if c == code for s in part]
-        stats[code] = {name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])}
+        stats[code] = {
+            name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
+        }
     result["median"] = stats
     (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
-    say(f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
-        f"{args.windows} windows of {args.seconds} s for each code")
+    say(
+        f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
+        f"{args.windows} windows of {args.seconds} s for each code"
+    )
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
     for code in ("old", "new"):
-        say(f"  {code + ' code, median':<16} " + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS))
-    say(f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}")
+        say(
+            f"  {code + ' code, median':<16} "
+            + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
+        )
+    say(
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}"
+    )
     return 1 if failed else 0
 
 

@@ -118,10 +118,16 @@ class Xbe:
         if self.base <= va < self.base + self.size_of_headers:
             return va - self.base
         for sec in self.sections:
-            if sec["virtual_addr"] <= va < sec["virtual_addr"] + max(sec["virtual_size"], sec["raw_size"]):
+            if (
+                sec["virtual_addr"]
+                <= va
+                < sec["virtual_addr"] + max(sec["virtual_size"], sec["raw_size"])
+            ):
                 delta = va - sec["virtual_addr"]
                 if delta >= sec["raw_size"]:
-                    raise XbeError(f"virtual address 0x{va:08X} is in uninitialised part of {sec['name']}")
+                    raise XbeError(
+                        f"virtual address 0x{va:08X} is in uninitialised part of {sec['name']}"
+                    )
                 return sec["raw_addr"] + delta
         raise XbeError(f"virtual address 0x{va:08X} is outside every section")
 
@@ -236,7 +242,7 @@ class Xbe:
         for sec in self.sections:
             try:
                 sec["name"] = self.cstring(sec["name_addr"])
-            except (XbeError, ValueError):
+            except XbeError, ValueError:
                 sec["name"] = f"<section{sec['index']}>"
         for sec in self.sections:
             sec["virtual_addr_hex"] = f"0x{sec['virtual_addr']:08X}"
@@ -275,8 +281,8 @@ class Xbe:
             off = self.file_off(self.tls_addr)
         except XbeError:
             return
-        data_start, data_end, index_addr, callback_addr, zero_fill, characteristics = struct.unpack_from(
-            "<6I", self.data, off
+        data_start, data_end, index_addr, callback_addr, zero_fill, characteristics = (
+            struct.unpack_from("<6I", self.data, off)
         )
         self.tls = {
             "address": f"0x{self.tls_addr:08X}",
@@ -402,7 +408,7 @@ def safe_str(xbe: Xbe, va: int) -> str:
         return ""
     try:
         return xbe.cstring(va)
-    except (XbeError, ValueError):
+    except XbeError, ValueError:
         return ""
 
 
@@ -410,15 +416,21 @@ def print_report(r: dict) -> None:
     cert = r["certificate"]
     print(f"file              {r['file']}")
     print(f"size / sha1       {r['file_size']} bytes / {r['sha1']}")
-    print(f"title             {cert['title_name']}  ({cert['title_id_hex']}, {cert['publisher']}-{cert['serial']})")
-    print(f"region / media    {','.join(cert['game_region_flags'])} / {','.join(cert['allowed_media_flags'])}")
+    print(
+        f"title             {cert['title_name']}  ({cert['title_id_hex']}, {cert['publisher']}-{cert['serial']})"
+    )
+    print(
+        f"region / media    {','.join(cert['game_region_flags'])} / {','.join(cert['allowed_media_flags'])}"
+    )
     print(f"build type        {r['build_type']}")
     print(f"base / entry      {r['base_address']} / {r['entry_point']}")
     print(f"image size        {r['size_of_image']} bytes, headers {r['size_of_headers']}")
     print(f"built             {r['timestamp']} (cert {cert['timestamp_iso']})")
     print(f"debug name        {r['debug_pathname'] or r['debug_filename']}")
     print(f"kernel thunk      {r['kernel_thunk_addr']}, {r['kernel_import_count']} imports")
-    print(f"XDK build         {r['xdk_build']}  (libraries: {', '.join(str(b) for b in r['xdk_builds_present'])})")
+    print(
+        f"XDK build         {r['xdk_build']}  (libraries: {', '.join(str(b) for b in r['xdk_builds_present'])})"
+    )
     print(
         f"SDK support       signatures.toml={'yes' if r['sdk_supports_xdk_build'] else 'NO'}, "
         f"layout.toml={'yes' if r['sdk_has_layout_for_build'] else 'NO'} "
@@ -507,7 +519,9 @@ def write_markdown(r: dict, path: str) -> None:
     add("| Library | Version | QFE | Approval | Debug |")
     add("| --- | --- | --- | --- | --- |")
     for lib in r["libraries"]:
-        add(f"| `{lib['name']}` | {lib['version']} | {lib['qfe']} | {lib['approved']} | {lib['debug_build']} |")
+        add(
+            f"| `{lib['name']}` | {lib['version']} | {lib['qfe']} | {lib['approved']} | {lib['debug_build']} |"
+        )
     add("")
     add(f"XDK build: **{r['xdk_build']}**")
     add("")
@@ -520,7 +534,9 @@ def write_markdown(r: dict, path: str) -> None:
     add("")
     add(f"## Kernel imports ({r['kernel_import_count']})")
     add("")
-    add("Ordinals taken from the XBE thunk table, named with the SDK's `runtime/kernel/ordinals.cpp`.")
+    add(
+        "Ordinals taken from the XBE thunk table, named with the SDK's `runtime/kernel/ordinals.cpp`."
+    )
     add("")
     add("| Ordinal | Export | Thunk |")
     add("| --- | --- | --- |")

@@ -136,7 +136,9 @@ class Xiso:
             return []
         off = self.base + sector * SECTOR
         if off + size > self.image_size:
-            raise XisoError(f"directory at sector {sector} (size {size}) runs past the end of the image")
+            raise XisoError(
+                f"directory at sector {sector} (size {size}) runs past the end of the image"
+            )
         self._fh.seek(off)
         table = self._fh.read(size)
         if len(table) != size:
@@ -157,7 +159,9 @@ class Xiso:
             )
             end = pos + 14 + name_len
             if end > len(table):
-                raise XisoError(f"directory entry name at +{pos} runs past the table (sector {sector})")
+                raise XisoError(
+                    f"directory entry name at +{pos} runs past the table (sector {sector})"
+                )
             name = table[pos + 14 : end].decode("latin-1")
             if name not in ("", ".", ".."):
                 out.append(
@@ -243,7 +247,9 @@ def cmd_info(args: argparse.Namespace) -> int:
         print(f"image            {iso.path}")
         print(f"image size       {iso.image_size} bytes")
         print(f"partition base   0x{iso.base:08X}")
-        print(f"root sector      {iso.root_sector} (offset 0x{iso.base + iso.root_sector * SECTOR:X})")
+        print(
+            f"root sector      {iso.root_sector} (offset 0x{iso.base + iso.root_sector * SECTOR:X})"
+        )
         print(f"root table size  {iso.root_size} bytes")
         print(f"volume filetime  0x{iso.timestamp:016X}")
         print(f"files            {len(files)}")
@@ -257,7 +263,9 @@ def cmd_list(args: argparse.Namespace) -> int:
         for entry in files:
             print(f"{entry.path}\t{entry.size}")
         total = sum(e.size for e in files)
-        print(f"# {len(files)} files, {total} bytes ({human(total)}), partition base 0x{iso.base:08X}")
+        print(
+            f"# {len(files)} files, {total} bytes ({human(total)}), partition base 0x{iso.base:08X}"
+        )
     return 0
 
 
@@ -285,7 +293,9 @@ def cmd_extract(args: argparse.Namespace) -> int:
                 digest = hashlib.sha1()
                 for block in iter(lambda: fh.read(CHUNK), b""):
                     digest.update(block)
-            print(f"default.xbe      {os.path.getsize(xbe)} bytes, magic {head!r}, sha1 {digest.hexdigest()}")
+            print(
+                f"default.xbe      {os.path.getsize(xbe)} bytes, magic {head!r}, sha1 {digest.hexdigest()}"
+            )
     return 0
 
 
@@ -306,7 +316,9 @@ def main(argv: list[str] | None = None) -> int:
     p_ext.add_argument("iso")
     p_ext.add_argument("outdir")
     p_ext.add_argument("--only", help="extract a single file, e.g. default.xbe")
-    p_ext.add_argument("--force", action="store_true", help="rewrite files that already match in size")
+    p_ext.add_argument(
+        "--force", action="store_true", help="rewrite files that already match in size"
+    )
     p_ext.set_defaults(func=cmd_extract)
 
     args = parser.parse_args(argv)

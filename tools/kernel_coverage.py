@@ -74,7 +74,10 @@ def main(argv: list[str] | None = None) -> int:
     names = load_ordinal_names(args.sdk)
     exports = sdk_exports(args.sdk)
     if not exports:
-        print(f"error: no kernel export registrations found under {args.sdk}/runtime/kernel", file=sys.stderr)
+        print(
+            f"error: no kernel export registrations found under {args.sdk}/runtime/kernel",
+            file=sys.stderr,
+        )
         return 1
 
     rows = []

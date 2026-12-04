@@ -99,7 +99,9 @@ def uncovered_ranges(xbe: Xbe) -> list[tuple[int, int, int]]:
     """File ranges that neither the signature nor a section digest covers.
     Each row is (start, end, count of non-zero bytes)."""
     covered = [(0, xbe.size_of_headers)]
-    covered += [(s["raw_addr"], s["raw_addr"] + s["raw_size"]) for s in xbe.sections if s["raw_size"]]
+    covered += [
+        (s["raw_addr"], s["raw_addr"] + s["raw_size"]) for s in xbe.sections if s["raw_size"]
+    ]
     covered.sort()
     gaps = []
     pos = 0
@@ -127,7 +129,9 @@ def main(argv: list[str]) -> int:
     print(f"sha1      {xbe.sha1}")
     print()
     print("section digests (rule: SHA-1 of the 32-bit raw size, then the raw bytes)")
-    print(f"  {'name':<10} {'raw':>10} {'rawsize':>9}  {'digest in the section header':<40}  result")
+    print(
+        f"  {'name':<10} {'raw':>10} {'rawsize':>9}  {'digest in the section header':<40}  result"
+    )
     all_ok = True
     for row in check_sections(xbe):
         if row["with_length"] == row["header"] and row["complete"]:
@@ -137,7 +141,9 @@ def main(argv: list[str]) -> int:
         else:
             result = f"MISMATCH (computed {row['with_length']})"
         all_ok &= result == "match"
-        print(f"  {row['name']:<10} 0x{row['raw_addr']:08X} {row['raw_size']:>9}  {row['header']}  {result}")
+        print(
+            f"  {row['name']:<10} 0x{row['raw_addr']:08X} {row['raw_size']:>9}  {row['header']}  {result}"
+        )
     print()
     sig = check_signature(xbe)
     start, end = sig["signed_range"]
@@ -146,7 +152,9 @@ def main(argv: list[str]) -> int:
     print(f"  decrypted digest  {sig['decrypted_digest']}")
     print(f"  padding           {'valid' if sig['padding_ok'] else 'INVALID'}")
     print(f"  decrypted block   {sig['decrypted_block'][:80]}...{sig['decrypted_block'][-8:]}")
-    print(f"  result            {'VERIFIED with the Microsoft retail key' if sig['ok'] else 'NOT VERIFIED'}")
+    print(
+        f"  result            {'VERIFIED with the Microsoft retail key' if sig['ok'] else 'NOT VERIFIED'}"
+    )
     print()
     print("file ranges outside the headers and every section (not covered by any digest)")
     for a, b, nonzero in uncovered_ranges(xbe):

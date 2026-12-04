@@ -23,6 +23,7 @@ blue at the picture's top right, its greeting dialogue is a bright translucent
 panel in the centre, and Create-a-Sim is a warm brown room whose save question
 covers the centre in blue.
 """
+
 import sys
 
 import numpy as np
@@ -42,7 +43,7 @@ def picture(img):
     rows = np.where(lit.mean(axis=1) > 0.08)[0]
     if len(cols) < 50 or len(rows) < 50:
         return None
-    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    return img[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
 
 
 def main() -> int:
@@ -54,7 +55,7 @@ def main() -> int:
     ph, pw, _ = pic.shape
 
     def reg(fx0, fy0, fx1, fy1):
-        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+        return pic[int(ph * fy0) : int(ph * fy1), int(pw * fx0) : int(pw * fx1)]
 
     def mean(r):
         return r.reshape(-1, 3).mean(axis=0)

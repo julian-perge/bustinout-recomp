@@ -426,7 +426,11 @@ def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
     started = time.monotonic()
     with log.open("w") as output:
         built = subprocess.Popen(
-            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            command,
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
             errors="replace",
         )
         for line in built.stdout:
