@@ -48,9 +48,10 @@ float g_ui_scale = 0.0f;        // style and font scale in use, 0 before the fir
 // g_settings_open is the render thread's; this is the copy the window and guest threads read
 std::atomic<bool> g_settings_up{false};
 
+constexpr int kDisplayMaximum = 0;
+
 // the settings panel edits a copy and only writes it back on Apply, so a half typed resolution
 // never reaches the renderer
-constexpr int kDisplayMaximum = 0;
 struct Draft {
     app::DisplayMode mode = app::DisplayMode::Borderless;
     uint32_t width = 0, height = 0;
