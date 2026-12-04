@@ -141,8 +141,6 @@ def need(*tools: str) -> None:
 
 def run(*command: str | Path) -> None:
     """Runs a command in the repo root and refuses when it fails."""
-    # Without this, a log file shows the lines printed so far after the output of the command.
-    sys.stdout.flush()
     try:
         code = subprocess.run(command, cwd=ROOT, check=False).returncode
     except OSError as error:
@@ -415,19 +413,21 @@ def check_packages(packages: list[Path], record: bool) -> None:
 
 
 def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
-    """Runs a command in the repo root with its output in out/<log_name>, and prints the time."""
+    """Runs a command in the repo root, prints its output as it comes and keeps a copy in
+    out/<log_name>, and prints the time."""
     log = ROOT / "out" / log_name
     log.parent.mkdir(exist_ok=True)
     started = time.monotonic()
     with log.open("w") as output:
-        built = subprocess.run(
-            command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, check=False
+        built = subprocess.Popen(
+            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            errors="replace",
         )
-    lines = log.read_text(errors="replace").splitlines()
-    if built.returncode != 0:
-        print("\n".join(lines[-40:]))
+        for line in built.stdout:
+            print(line, end="")
+            output.write(line)
+    if built.wait() != 0:
         refuse(f"{what} failed, see out/{log_name}")
-    print("\n".join(lines[-3:]))
     minutes, seconds = divmod(round(time.monotonic() - started), 60)
     print(f"{what} took {minutes} min {seconds} s")
 
@@ -446,10 +446,10 @@ def build_linux() -> Path:
     build = "cmake --preset linux-release --fresh && cmake --build --preset linux-release"
     build += " && ./release.sh"
     if sys.platform == "linux" and platform.machine() == "x86_64":
-        print("== Linux build and package (this machine)", flush=True)
+        print("== Linux build and package (this machine)")
         run_logged(["bash", "-c", build], "release-linux.log", "the Linux build")
         return ROOT / LINUX_PKG
-    print("== Linux build and package (amd64 container, emulated on Apple Silicon)", flush=True)
+    print("== Linux build and package (amd64 container, emulated on Apple Silicon)")
     need("podman")
     if subprocess.run(["podman", "image", "exists", IMAGE], check=False).returncode != 0:
         containerfile = LISTS / "Containerfile.linux"
@@ -466,7 +466,7 @@ def build_linux() -> Path:
 
 
 def build_windows() -> Path:
-    print("== Windows build and package (windows-cross preset)", flush=True)
+    print("== Windows build and package (windows-cross preset)")
     build = "cmake --preset windows-cross && cmake --build --preset windows-cross"
     build += " && ./release.sh windows"
     run_logged(["bash", "-c", build], "release-windows.log", "the Windows build")
@@ -625,6 +625,8 @@ def publish(
 
 
 def main() -> None:
+    # In a CI job stdout is a pipe, so Python holds the printed lines until the end without this.
+    sys.stdout.reconfigure(line_buffering=True)
     if len(sys.argv) == 1:
         sys.exit(__doc__)
     parser = argparse.ArgumentParser(
