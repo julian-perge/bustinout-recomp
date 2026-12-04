@@ -2,7 +2,7 @@
 # Proof that the native Windows build runs the owner's disc into a loaded household, and the
 # frame times the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|household|perf|all]     (default: all)
+#   tools/check_windows.sh [build|household|perf|ab|all]     (default: all)
 #
 # build      out/build/release/SimsBustinOut.exe exists, was made from assets/default.xbe and
 #            has its game code DLL beside it. The check does not build: run build.bat first.
@@ -13,13 +13,23 @@
 #            walk saves the family, and that save stays in out/check/household-<renderer>.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that
 #            "household vulkan" left, goes into the household and waits for its first message.
-#            The game waits behind that message, so every run draws the same scene. The check
-#            reads the lines the game logs once a second with XBE_PERF and writes their median,
-#            lowest and highest value to <evidence>/perf-<label>.json.
+#            The game waits behind that message, so every run draws the same scene. Two runs
+#            do not draw the same frames: the Sims stand as they were when the message opened.
+#            The check reads the lines the game logs once a second with XBE_PERF and writes
+#            their median, lowest and highest value to <evidence>/perf-<label>.json.
 #            Options: --seconds N (default 30), --uncapped (no frame cap and no vsync),
 #            --draws N (fail when the scene does not have about N draws per frame, 2080 here),
 #            --env NAME=VALUE (a switch for the game, can be given more than once).
 #            $SIMSBO_SAVE_DIR names another stage folder with a save.
+# ab         ab <renderer> <label> [options]. The same start as perf. Then the code from before
+#            the two speed-ups of XboxXBERecomp#28 and the code with them run in turns in that
+#            one game, so both draw the same frames. The medians of both go to
+#            <evidence>/ab-<label>.json, with the frame before and the frame after as pictures.
+#            Options: --still (fail when the frame after the measurement is not the frame
+#            before it), --seconds N (the length of a turn, default 15), --windows N (turns for
+#            each code, default 2), --switch no_state_dirty or --switch no_draw_reuse (only
+#            that speed-up changes. The default is both in vulkan and no_state_dirty in d3d12,
+#            which reused the state of the draw before already).
 # all        build, then household in vulkan and in d3d12.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence
@@ -83,6 +93,16 @@ check_perf() {
         --save "$SAVE" --label "$label" "$@"
 }
 
+check_ab() {
+    [ "$#" -ge 2 ] || { echo "usage: tools/check_windows.sh ab <renderer> <label> [options]" >&2; exit 2; }
+    local renderer="$1" label="$2"
+    shift 2
+    need_xbe
+    need_binary
+    drive ab --bin "$BIN" --stage out/check/perf --evidence "$EVIDENCE" --renderer "$renderer" \
+        --save "$SAVE" --label "$label" "$@"
+}
+
 case "$MODE" in
     build) check_build ;;
     household)
@@ -95,6 +115,7 @@ case "$MODE" in
         fi
         ;;
     perf) shift; check_perf "$@" ;;
+    ab) shift; check_ab "$@" ;;
     all)
         rc=0
         for m in build "household vulkan" "household d3d12"; do
@@ -106,5 +127,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|household|perf|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|household|perf|ab|all]" >&2; exit 2 ;;
 esac
