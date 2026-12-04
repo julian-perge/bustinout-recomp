@@ -1,16 +1,35 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|household|pad|all]     (default: all)
+#   tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]     (default: all)
 #
 # build      ./build.sh with no argument exits 0, and the built SimsBustinOut is a Mach-O
-#            executable that was made from assets/default.xbe.
+#            executable that was made from assets/default.xbe. It holds none of the game's
+#            translated code, loads no library from Homebrew and runs on macOS 12.
 # household  The built game boots that XBE, is walked from the title into a loaded household
 #            with scripted pad pulses (SIMSBO_STEP), and the frame it presents there is not
 #            black. The frame is written to <evidence>/household.png.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu.
+# firststart The game as a player gets it: the executable and the compiler folder, with no
+#            game code library. It must build the library from assets/ behind its progress
+#            window, start on A from the gamepad, reach a loaded household, and build nothing
+#            on the second start.
+# interrupt  The first-start build is stopped by a quit and then by a kill, and the start
+#            after each must carry on from the files that were done. A default.xbe that is
+#            not the one the game was made from must make the game ask, and build nothing.
+# tools      The game is started with the compiler of the Mac hidden from it, as on a Mac without
+#            Apple's Command Line Tools. It must ask for them and wait in its window, and build
+#            once they are there. With the delete box ticked on the ready page it must delete
+#            its compiler folder, and the next start must run without it.
+# update     After a first start, files of the compiler folder are changed and given an old date,
+#            as when a newer release is unpacked over the game. The game must compile one file
+#            again for a new build of the executable, and every file for a changed header.
+# package    "./release.sh macos" makes the zip a player downloads. Unpacked, its executable
+#            must pass the checks of build. With the download mark of macOS on its files the game
+#            must name the command that clears it. Without the mark it must pass firststart:
+#            build its code and reach a loaded household.
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.
@@ -25,6 +44,10 @@ XBE="assets/default.xbe"
 # The redump USA disc. docs/xbe-redump.md explains why this is not the upstream hash.
 WANT_SHA1="${SIMSBO_XBE_SHA1:-cd46fd3bf40471823076ca795fec9b1feda4f984}"
 EVIDENCE="${SIMSBO_EVIDENCE_DIR:-out/evidence}"
+# The executable is 10.8 MB without the game's translated code and was 22.6 MB with it.
+MAX_EXE_BYTES=16000000
+# CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt
+WANT_MINOS="12.0"
 
 fail() { echo "FAIL: $*"; exit 1; }
 pass() { echo "PASS: $*"; }
@@ -53,6 +76,22 @@ need_binary() {
     [ -x "$BIN" ] || fail "$BIN is not executable"
     LC_ALL=C grep -a -q -F "$WANT_SHA1" "$BIN" || fail "$BIN was not built from the XBE with SHA-1 $WANT_SHA1"
     pass "$BIN was built from the XBE with SHA-1 $WANT_SHA1"
+    # Every function of the game's translated code is named sub_<address>. The names would show
+    # that the code is in the executable, and so would its size: the code adds about 12 MB.
+    local functions size
+    functions="$(nm "$BIN" 2>/dev/null | grep -c -E ' _(__imp__)?sub_[0-9A-Fa-f]{8}$')"
+    [ "$functions" -eq 0 ] || fail "$BIN holds $functions sub_ symbols of the game's translated code"
+    size="$(wc -c < "$BIN")"
+    [ "$size" -lt "$MAX_EXE_BYTES" ] || fail "$BIN is $size bytes, too large for an executable without the game's code"
+    pass "$BIN holds no sub_ symbols and is $size bytes"
+    if otool -L "$BIN" | grep -E '/opt/homebrew|/usr/local'; then
+        fail "$BIN loads a library from Homebrew (lines above)"
+    fi
+    pass "$BIN loads only libraries of macOS"
+    local minos
+    minos="$(otool -l "$BIN" | awk '/LC_BUILD_VERSION/{found=1} found && /minos/{print $2; exit}')"
+    [ "$minos" = "$WANT_MINOS" ] || fail "$BIN is built for macOS $minos, expected $WANT_MINOS"
+    pass "$BIN is built for macOS $minos and later"
 }
 
 check_build() {
@@ -82,13 +121,38 @@ run_driver() {
     pass "$mode"
 }
 
+# The zip as a player gets it: unpacked into out/check, then run from there.
+check_package() {
+    need_macos
+    need_xbe
+    ./release.sh macos || fail "./release.sh macos exited $?"
+    local zip="SimsBustinOut-macos-arm64.zip" unpacked="out/check/package"
+    rm -rf "$unpacked"
+    mkdir -p "$unpacked"
+    ditto -x -k "$zip" "$unpacked" || fail "$zip does not unpack"
+    if find "$unpacked" -name '*.dylib' -o -name '*.xbe' -o -name 'x86_recomp*' | grep .; then
+        fail "$zip holds game files or game code (lines above)"
+    fi
+    pass "$zip holds no game files and no game code"
+    BIN="$unpacked/SimsBustinOut-macos-arm64/SimsBustinOut"
+    EVIDENCE="$EVIDENCE/package"
+    run_driver quarantine
+    run_driver firststart
+    pass "package"
+}
+
 case "$MODE" in
     build) check_build ;;
     household) run_driver household ;;
     pad) run_driver pad ;;
+    firststart) run_driver firststart ;;
+    interrupt) run_driver interrupt ;;
+    tools) run_driver tools ;;
+    update) run_driver update ;;
+    package) check_package ;;
     all)
         rc=0
-        for m in build household pad; do
+        for m in build household pad firststart interrupt tools update package; do
             echo "=== tools/check_macos.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
@@ -96,5 +160,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_macos.sh [build|household|pad|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]" >&2; exit 2 ;;
 esac
