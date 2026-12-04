@@ -300,7 +300,9 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    executable builds it from the player's disc at first start. The script checks each package
    against the lists in `tools/release/` (file list, the XBE SHA-1 in the executable, the
    libraries it loads, no game files), and checks that the macOS and Linux executables hold no
-   `sub_` symbol and are below 16 MB. Then it tags, pushes the tag and publishes a GitHub release
+   `sub_` symbol and are below 16 MB. It also checks that no ELF file of the Linux tarball asks
+   for a newer glibc or libstdc++ than Ubuntu 22.04 has, so the tarball runs on Ubuntu 22.04,
+   Debian 12 and newer distributions. Then it tags, pushes the tag and publishes a GitHub release
    with the three packages and `SHA256SUMS.txt`. `--dry-run` prints the git and gh commands of that
    last step instead of running them, `package` in place of `publish` stops after the checks, and
    `--record` writes the lists from new packages for review.

@@ -1,11 +1,71 @@
-# The Linux x64 release build. It runs under emulation on the Mac's arm64 podman machine
-# (podman build --platform linux/amd64), and is never pushed to a registry.
-FROM registry.fedoraproject.org/fedora:43
-RUN dnf -y install --setopt=install_weak_deps=False \
-        clang lld cmake ninja-build git python3 file binutils zstd tar findutils \
-        glslang-devel spirv-tools-devel zlib-ng-compat-devel vulkan-loader-devel \
-        libX11-devel libXext-devel libXrandr-devel libXcursor-devel libXi-devel libXfixes-devel \
-        libXScrnSaver-devel libXtst-devel wayland-devel wayland-protocols-devel libxkbcommon-devel \
-        libdecor-devel mesa-libEGL-devel mesa-libGL-devel pipewire-devel pulseaudio-libs-devel \
-        alsa-lib-devel libusb1-devel dbus-devel systemd-devel \
-    && dnf clean all
+# The Linux x64 release build. Its base sets the floor of the Linux package: Ubuntu 22.04, with
+# glibc 2.35 and the libstdc++ of GCC 12. tools/release/README.md says why, and release.py refuses a
+# package that asks for more. The image is never pushed to a registry. On a Mac it runs under
+# emulation on the arm64 podman machine (podman build --platform linux/amd64).
+FROM docker.io/library/ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl git python3 ninja-build file binutils zstd tar \
+        libstdc++-12-dev libgcc-12-dev \
+        zlib1g-dev libvulkan-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+        libxfixes-dev libxss-dev libxtst-dev libwayland-dev wayland-protocols libxkbcommon-dev \
+        libdecor-0-dev libegl-dev libgl-dev libpipewire-0.3-dev libpulse-dev libasound2-dev \
+        libusb-1.0-0-dev libdbus-1-dev libudev-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# The build compiler is clang and ld.lld of LLVM 23.1.7, the version that
+# sdk/cmake/XbeLinuxCompiler.cmake puts in the compiler folder. The SDK needs CMake 3.25, and
+# Ubuntu 22.04 has 3.22.
+ARG LLVM=LLVM-23.1.7-Linux-X64
+ARG LLVM_SHA256=bfee2ae6c504a25959214f4af7bfaa7e29b4aaef54f98f59daa3385449c5baf0
+ARG CMAKE=cmake-3.31.11-linux-x86_64
+ARG CMAKE_SHA256=d815c10cf54e8e122088b3bb25ea6b4010fb96b7ad6e1ad3fdef75be3d996b0b
+RUN curl -fsSL -o /tmp/llvm.tar.zst \
+        https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/$LLVM.tar.zst \
+    && echo "$LLVM_SHA256  /tmp/llvm.tar.zst" | sha256sum -c - \
+    && mkdir -p /opt/llvm \
+    && zstd -d --long=31 -c /tmp/llvm.tar.zst | tar -x -f - -C /opt/llvm --strip-components=1 \
+        $LLVM/bin/clang-23 $LLVM/bin/lld $LLVM/bin/llvm-ar $LLVM/lib/clang \
+    && rm /tmp/llvm.tar.zst \
+    && cd /opt/llvm/bin && ln -s clang-23 clang && ln -s clang-23 clang++ && ln -s lld ld.lld \
+    && ln -s llvm-ar llvm-ranlib \
+    && curl -fsSL -o /tmp/cmake.tar.gz \
+        https://github.com/Kitware/CMake/releases/download/v3.31.11/$CMAKE.tar.gz \
+    && echo "$CMAKE_SHA256  /tmp/cmake.tar.gz" | sha256sum -c - \
+    && mkdir -p /opt/cmake && tar -xzf /tmp/cmake.tar.gz -C /opt/cmake --strip-components=1 \
+    && rm /tmp/cmake.tar.gz
+ENV PATH=/opt/llvm/bin:/opt/cmake/bin:$PATH
+
+# glslang and SPIRV-Tools at the versions of Fedora 43, which built the earlier packages, so the
+# shader compiler of the game does not change. As on Fedora, glslang is static and SPIRV-Tools is
+# shared, so release.sh puts libSPIRV-Tools.so and libSPIRV-Tools-opt.so in lib/ of the package.
+ARG GLSLANG=16.2.0
+ARG SPIRV_TOOLS=v2026.1
+ARG SPIRV_HEADERS=04f10f650d514df88b76d25e83db360142c7b174
+RUN git clone -q --depth 1 --branch "$SPIRV_TOOLS" \
+        https://github.com/KhronosGroup/SPIRV-Tools.git /src/spirv-tools \
+    && git init -q /src/spirv-tools/external/spirv-headers \
+    && cd /src/spirv-tools/external/spirv-headers \
+    && git fetch -q --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git "$SPIRV_HEADERS" \
+    && git checkout -q FETCH_HEAD \
+    && cmake -S /src/spirv-tools -B /src/spirv-tools/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_SHARED_LIBS=ON \
+        -DSPIRV_TOOLS_BUILD_STATIC=OFF -DSPIRV_SKIP_TESTS=ON -DSPIRV_SKIP_EXECUTABLES=ON \
+        -DSPIRV_WERROR=OFF -DCMAKE_INSTALL_PREFIX=/usr/local \
+    && cmake --build /src/spirv-tools/build && cmake --install /src/spirv-tools/build \
+    && git clone -q --depth 1 --branch "$GLSLANG" \
+        https://github.com/KhronosGroup/glslang.git /src/glslang \
+    && cmake -S /src/glslang -B /src/glslang/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_SHARED_LIBS=OFF \
+        -DBUILD_EXTERNAL=OFF -DALLOW_EXTERNAL_SPIRV_TOOLS=ON -DENABLE_OPT=ON -DGLSLANG_TESTS=OFF \
+        -DENABLE_GLSLANG_BINARIES=OFF -DGLSLANG_ENABLE_INSTALL=ON -DCMAKE_INSTALL_PREFIX=/usr/local \
+    && cmake --build /src/glslang/build && cmake --install /src/glslang/build \
+    && ldconfig && rm -rf /src
+
+# GCC 12's <vector> does not declare ::size_t, and sdk/runtime/xdk/dsp_image.h uses it without
+# including <cstddef>. Clang reads clang++.cfg for every clang++ command, so each C++ file of the
+# build includes size_t.h first. That header includes <cstddef> only when the file can find it, so
+# the game code, which is compiled with -nostdinc, stays freestanding. The libraries above are
+# built before the two files exist.
+RUN printf '#if __has_include(<cstddef>)\n#include <cstddef>\n#endif\n' > /opt/llvm/size_t.h \
+    && printf '%s\n' '-include /opt/llvm/size_t.h' > /opt/llvm/bin/clang++.cfg

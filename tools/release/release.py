@@ -43,7 +43,9 @@ missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/
 code library), an executable of the wrong kind, an executable made for another XBE than
 assets/default.xbe, a library or DLL import that is not in its list. Also refused, for macOS
 and Linux: an executable with a sub_ symbol, or of 16 MB and more. For macOS: a library from
-Homebrew, or a build for another macOS than 12.0.
+Homebrew, or a build for another macOS than 12.0. For Linux: an ELF file (the executable, lib/ or
+compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which is GLIBC_2.35,
+GLIBCXX_3.4.30 and CXXABI_1.3.13.
 
 Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which never
 leaves this machine. No package carries translated game code, because each executable builds
@@ -76,7 +78,7 @@ MACOS_PKG = f"{EXE}-macos-arm64.zip"
 LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
 WINDOWS_PKG = "SimsBustinOut-win64.zip"
 SUMS = "SHA256SUMS.txt"
-IMAGE = "localhost/recomp-release-linux:1"
+IMAGE = "localhost/recomp-release-linux:2"
 
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-jp\.[0-9]+")
 
@@ -103,6 +105,10 @@ GAME_FUNCTION = re.compile(r" _?(?:__imp__)?sub_[0-9A-Fa-f]{8}$", re.MULTILINE)
 MAX_EXE_BYTES = 16_000_000
 # CMakeLists.txt sets this version as CMAKE_OSX_DEPLOYMENT_TARGET.
 MACOS_MINOS = "12.0"
+# The oldest system that the Linux package starts on, and the newest version of glibc (GLIBC) and of
+# libstdc++ (GLIBCXX and CXXABI) that it has. tools/release/README.md says why this is the floor.
+LINUX_FLOOR = "Ubuntu 22.04"
+LINUX_FLOOR_VERSIONS = {"GLIBC": (2, 35), "GLIBCXX": (3, 4, 30), "CXXABI": (1, 3, 13)}
 
 
 def refuse(why: str) -> NoReturn:
@@ -249,6 +255,46 @@ def game_code(exe: bytes) -> list[str]:
     return refusals
 
 
+def linux_elf_files(package: Path) -> list[tuple[str, bytes]]:
+    """Returns the name and the content of each ELF file in a Linux package."""
+    files = []
+    try:
+        with tarfile.open(package, "r|zst") as tar:
+            for member in tar:
+                file = tar.extractfile(member) if member.isfile() else None
+                content = file.read() if file else b""
+                if content[:4] == b"\x7fELF":
+                    files.append((member.name, content))
+    except (OSError, EOFError, tarfile.TarError, ZstdError) as error:
+        refuse(f"{package} cannot be read: {error}")
+    return files
+
+
+def above_floor(name: str, headers: str) -> list[str]:
+    """Refuses each library version that an ELF file asks for and that the floor does not have."""
+    # llvm-objdump --private-headers lists the versions that an ELF file asks for under
+    # "Version References", one per line, such as "    0x09691a75 0x00 02 GLIBC_2.2.5". The section
+    # ends at an empty line.
+    section = headers.partition("Version References:")[2].split("\n\n")[0]
+    found = re.findall(
+        r"^ +0x[0-9a-f]+ 0x[0-9a-f]+ [0-9]+ ([A-Z]+)_([0-9.]+)$", section, re.MULTILINE
+    )
+    newest: dict[str, tuple[int, ...]] = {}
+    for family, version in found:
+        if family in LINUX_FLOOR_VERSIONS:
+            numbers = tuple(int(number) for number in version.split("."))
+            newest[family] = max(newest.get(family, numbers), numbers)
+    refusals = []
+    for family, version in sorted(newest.items()):
+        floor = LINUX_FLOOR_VERSIONS[family]
+        if version > floor:
+            asked, has = ".".join(map(str, version)), ".".join(map(str, floor))
+            refusals.append(
+                f"{name} asks for {family}_{asked}, and {LINUX_FLOOR} has {family}_{has}"
+            )
+    return refusals
+
+
 def homebrew_libraries(headers: str) -> list[str]:
     libraries = re.findall(r"^ +name (.+) \(offset", headers, re.MULTILINE)
     return [
@@ -291,6 +337,20 @@ def check_package(package: Path, xbe_sha1: str, record: bool) -> list[str]:
     print(f"== {package.name} ({system})")
     failed = verdict("no game files and no game code", game_files(names))
     failed += compare(names, f"{system}-files.txt", record)
+    if system == "linux":
+        elf_files = linux_elf_files(package)
+        refusals = [
+            line
+            for name, content in elf_files
+            for line in above_floor(name, objdump(content, "--private-headers"))
+        ]
+        versions = ", ".join(
+            f"{family}_{'.'.join(map(str, v))}" for family, v in LINUX_FLOOR_VERSIONS.items()
+        )
+        passed = (
+            f"the {len(elf_files)} ELF files ask for nothing newer than {versions} of {LINUX_FLOOR}"
+        )
+        failed += verdict(passed, refusals)
     kind = EXECUTABLE[system][1]
     found = "missing" if exe is None else kind_of(exe)
     failed += verdict(
@@ -352,7 +412,10 @@ def build_linux() -> None:
     command = ["podman", "run", "--rm", "--platform", "linux/amd64"]
     command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
     command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
-    build = "cmake --preset linux-release && cmake --build --preset linux-release && ./release.sh"
+    # A build folder that another image configured names the compilers and libraries of that image,
+    # so the configure starts fresh.
+    build = "cmake --preset linux-release --fresh && cmake --build --preset linux-release"
+    build += " && ./release.sh"
     command += [IMAGE, "bash", "-c", build]
     log = ROOT / "out" / "release-linux.log"
     log.parent.mkdir(exist_ok=True)
