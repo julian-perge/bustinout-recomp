@@ -1,7 +1,7 @@
+libSPIRV-Tools-opt.so
+libSPIRV-Tools.so
 libc.so.6
 libgcc_s.so.1
 libm.so.6
-libSPIRV-Tools-opt.so
-libSPIRV-Tools.so
 libstdc++.so.6
 libz.so.1

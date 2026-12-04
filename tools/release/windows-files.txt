@@ -1,5 +1,10 @@
+README.md
+SimsBustinOut.exe
+THIRD_PARTY.txt
 assets/
 compiler/
+compiler/LLVM-LICENSE.txt
+compiler/SimsBustinOut.lib
 compiler/clang.exe
 compiler/config/
 compiler/config/found-crt-xapi.toml
@@ -18,11 +23,9 @@ compiler/include/freestanding/cstring
 compiler/include/freestanding/limits
 compiler/include/freestanding/type_traits
 compiler/lld-link.exe
-compiler/LLVM-LICENSE.txt
 compiler/msvcp140.dll
-compiler/SimsBustinOut.lib
-compiler/vcruntime140_1.dll
 compiler/vcruntime140.dll
+compiler/vcruntime140_1.dll
 compiler/xbe_recomp.exe
 compiler/xdk/
 compiler/xdk/4831/
@@ -36,8 +39,5 @@ compiler/xdk/5849/layout.toml
 dxcompiler.dll
 dxil.dll
 msvcp140.dll
-README.md
-SimsBustinOut.exe
-THIRD_PARTY.txt
-vcruntime140_1.dll
 vcruntime140.dll
+vcruntime140_1.dll

@@ -1,7 +1,12 @@
 SimsBustinOut-linux-x64/
+SimsBustinOut-linux-x64/README.md
+SimsBustinOut-linux-x64/SimsBustinOut
+SimsBustinOut-linux-x64/THIRD_PARTY.txt
 SimsBustinOut-linux-x64/assets/
 SimsBustinOut-linux-x64/assets/PUT_YOUR_GAME_HERE.txt
 SimsBustinOut-linux-x64/compiler/
+SimsBustinOut-linux-x64/compiler/LLVM-LICENSE.txt
+SimsBustinOut-linux-x64/compiler/SimsBustinOut_host.cpp
 SimsBustinOut-linux-x64/compiler/clang
 SimsBustinOut-linux-x64/compiler/clang_compile.txt
 SimsBustinOut-linux-x64/compiler/clang_link.txt
@@ -23,8 +28,6 @@ SimsBustinOut-linux-x64/compiler/include/freestanding/cstring
 SimsBustinOut-linux-x64/compiler/include/freestanding/limits
 SimsBustinOut-linux-x64/compiler/include/freestanding/type_traits
 SimsBustinOut-linux-x64/compiler/ld.lld
-SimsBustinOut-linux-x64/compiler/LLVM-LICENSE.txt
-SimsBustinOut-linux-x64/compiler/SimsBustinOut_host.cpp
 SimsBustinOut-linux-x64/compiler/xbe_recomp
 SimsBustinOut-linux-x64/compiler/xdk/
 SimsBustinOut-linux-x64/compiler/xdk/4831/
@@ -38,6 +41,3 @@ SimsBustinOut-linux-x64/compiler/xdk/5849/layout.toml
 SimsBustinOut-linux-x64/lib/
 SimsBustinOut-linux-x64/lib/libSPIRV-Tools-opt.so
 SimsBustinOut-linux-x64/lib/libSPIRV-Tools.so
-SimsBustinOut-linux-x64/README.md
-SimsBustinOut-linux-x64/SimsBustinOut
-SimsBustinOut-linux-x64/THIRD_PARTY.txt
