@@ -1,0 +1,675 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = ["numpy", "pillow", "pycaw"]
+# ///
+"""Drive the native Windows build for tools/check_windows.sh and judge what it shows.
+
+  windows_drive.py household --bin EXE --stage DIR --evidence DIR --renderer vulkan|d3d12|d3d11
+                             [--env NAME=VALUE ...]
+  windows_drive.py perf      --bin EXE --stage DIR --evidence DIR --renderer R --save DIR
+                             [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
+                             [--env NAME=VALUE ...]
+  windows_drive.py frame FILE
+
+household walks a fresh game from the title into a loaded household with scripted pad pulses
+(SIMSBO_STEP) and tests the frame it presents there. The game is its own camera: XBE_CAPTURE_EVERY
+writes a folder for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw).
+The walk saves the family, and the hard disk with that save stays in the stage folder.
+
+perf starts the game on a copy of such a hard disk (--save), walks into the saved household and
+waits there for the first message of the game ("Hey Pat!"). The game waits behind that message:
+the camera does not move and the Sims keep their dance, so every run draws the same scene, with
+about 2080 draws per frame. perf leaves the message open and reads the perf lines the game logs
+once a second with XBE_PERF. The game takes no frame capture while it is measured, because a
+capture costs frame time: the file pause in the capture folder stops them.
+--draws N fails a run whose draw count per frame is more than 1 percent away from N. Two runs
+of thirty had 100 draws fewer, and such a run does not compare with the others.
+--env passes a switch to the game, to compare two code paths of one build.
+
+Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
+until the game's log shows that it read XBE_MUTE.
+"""
+import argparse
+import ctypes
+import ctypes.wintypes as wt
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+import _winapi
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+GAME_LOG = "simsbo.log"
+STEP_SWITCH = "SIMSBO_STEP"
+SCRUBBED = ("SIMSBO_AUTOSTART", "SIMSBO_STEP")
+
+# A frame counts as a picture, not a black or flat screen, when all three hold.
+MIN_LIT_FRACTION = 0.50   # share of pixels with luma above 24
+MIN_MEAN_LUMA = 20.0
+MIN_COLOURS = 1000
+# docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
+# Create-a-Sim 328 to 480 and a loaded household more than 2000.
+TITLE_MAX_DRAWS = 25
+MENU_MIN_DRAWS = 40
+HOUSE_MIN_DRAWS = 1000
+
+DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def load(path):
+    return np.asarray(Image.open(path).convert("RGB")).astype(int)
+
+
+def frame_stats(img):
+    luma = img[:, :, 0] * 0.299 + img[:, :, 1] * 0.587 + img[:, :, 2] * 0.114
+    packed = (img[::2, ::2, 0] << 16) | (img[::2, ::2, 1] << 8) | img[::2, ::2, 2]
+    return {
+        "lit": float((luma > 24).mean()),
+        "mean": float(luma.mean()),
+        "colours": int(len(np.unique(packed))),
+        "size": f"{img.shape[1]}x{img.shape[0]}",
+    }
+
+
+def picture_verdict(img):
+    """(True, text) when the frame is a picture, (False, reason) when it is black or flat."""
+    s = frame_stats(img)
+    text = f"{s['size']}, lit {s['lit']:.2f}, mean luma {s['mean']:.1f}, {s['colours']} colours"
+    if s["lit"] < MIN_LIT_FRACTION:
+        return False, f"black frame ({text}; lit must be at least {MIN_LIT_FRACTION})"
+    if s["mean"] < MIN_MEAN_LUMA:
+        return False, f"dark frame ({text}; mean luma must be at least {MIN_MEAN_LUMA})"
+    if s["colours"] < MIN_COLOURS:
+        return False, f"flat frame ({text}; needs at least {MIN_COLOURS} colours)"
+    return True, text
+
+
+def trim_bars(img):
+    """The game picture without the black bars the present leaves around it, or None."""
+    lit = img.sum(axis=2) > 60
+    cols = np.where(lit.mean(axis=0) > 0.08)[0]
+    rows = np.where(lit.mean(axis=1) > 0.08)[0]
+    if len(cols) < 50 or len(rows) < 50:
+        return None
+    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+
+
+def classify(img):
+    """One word for the screen: intro, blue, name, cas, question, house or dialogue.
+
+    The colour facts are the ones tools/classify_screen.py measured on the Linux build.
+    "intro" is any frame with no user interface: a movie, a black frame or a loading screen.
+    "blue" is the title, the main menu and Select Save.
+    """
+    pic = trim_bars(img)
+    if pic is None or pic.shape[0] < 50:
+        return "intro"
+    ph, pw, _ = pic.shape
+
+    def reg(fx0, fy0, fx1, fy1):
+        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+
+    def mean(r):
+        return r.reshape(-1, 3).mean(axis=0)
+
+    def bluefrac(r):
+        return float(((r[:, :, 2] > 140) & (r[:, :, 2] > r[:, :, 0] + 40)).mean())
+
+    def whitefrac(r):
+        return float((r.min(axis=2) > 180).mean())
+
+    centre = reg(0.35, 0.35, 0.65, 0.65)
+    lowmid = reg(0.30, 0.60, 0.70, 0.95)
+    clock = reg(0.84, 0.0, 0.99, 0.09)
+    cm, pm = mean(centre), float(pic.reshape(-1, 3).mean())
+    if cm[0] > cm[2] + 80 and cm[0] > 150:
+        return "intro"
+    left = mean(reg(0.02, 0.30, 0.20, 0.80))
+    if pm < 100 and bluefrac(clock) > 0.015:
+        return "dialogue" if bluefrac(centre) > 0.5 else "house"
+    if left[0] > left[2] + 25:
+        if bluefrac(centre) > 0.6:
+            return "name" if whitefrac(lowmid) > 0.04 else "question"
+        return "cas"
+    if bluefrac(centre) > 0.6:
+        return "dialogue" if pm < 100 else "blue"
+    if cm[0] > cm[2] + 25:
+        return "cas"
+    if bluefrac(lowmid) > 0.5:
+        return "blue"
+    return "intro"
+
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+EnumWindowsProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+WM_CLOSE = 0x0010
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+
+
+class Mute:
+    """Mutes the default output device and puts its mute state back."""
+
+    def __enter__(self):
+        self.volume = None
+        try:
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+            dev = AudioUtilities.GetSpeakers()
+            try:
+                self.volume = dev.EndpointVolume
+            except AttributeError:
+                from comtypes import CLSCTX_ALL
+                self.volume = ctypes.cast(dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
+                                          ctypes.POINTER(IAudioEndpointVolume))
+            self.was = self.volume.GetMute()
+            self.volume.SetMute(1, None)
+        except Exception as e:
+            # a PC with no output device plays no sound either
+            if self.volume is not None or ("0x80070490" not in repr(e) and "Element not found" not in repr(e)):
+                raise
+        return self
+
+    def __exit__(self, *_):
+        if self.volume is not None:
+            self.volume.SetMute(self.was, None)
+
+
+def junction(target, link):
+    _winapi.CreateJunction(str(target), str(link))
+
+
+def wipe(stage):
+    """Deletes a stage folder. Its links to the game files and the shader cache go first, as links."""
+    for name in ("assets", "shadercache"):
+        link = stage / name
+        if os.path.isjunction(link):
+            os.rmdir(link)
+    if (stage / "assets").exists() or (stage / "shadercache").exists():
+        raise SystemExit(f"refusing to delete {stage}: assets or shadercache in it is a real folder")
+    shutil.rmtree(stage, ignore_errors=True)
+
+
+class Game:
+    """One run of the built game in a stage folder.
+
+    hdd is a hard disk folder to start from, a copy of it. Without one the hard disk is empty, so
+    the game has no save. settings are lines for settings.toml after the renderer and the window size.
+    """
+
+    def __init__(self, binary, stage, renderer, extra_env, hdd=None,
+                 settings="fps_cap = 60\nvsync = true\n"):
+        self.binary = Path(binary).resolve()
+        self.stage = Path(stage).resolve()
+        repo = Path(__file__).resolve().parent.parent
+        allowed = (repo / "out" / "check").resolve()
+        if self.stage == allowed or not self.stage.is_relative_to(allowed):
+            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+        self.proc = None
+        self.exe = self.stage / self.binary.name
+        wipe(self.stage)
+        self.stage.mkdir(parents=True)
+        shutil.copy2(self.binary, self.exe)
+        code = self.binary.with_suffix(".dll")
+        if not code.exists():
+            raise SystemExit(f"FAIL: no game code at {code}: run build.bat")
+        for dll in self.binary.parent.glob("*.dll"):
+            if dll != code:
+                shutil.copy2(dll, self.stage)
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as current only when it
+        # is the newer of the two, and the stage has no compiler folder to build another.
+        shutil.copy(code, self.stage)
+        junction((repo / "assets").resolve(), self.stage / "assets")
+        cache = self.binary.parent / "shadercache"
+        cache.mkdir(exist_ok=True)
+        junction(cache, self.stage / "shadercache")
+        if hdd is not None:
+            shutil.copytree(hdd, self.stage / "hdd")
+        (self.stage / "settings.toml").write_text(
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}')
+        self.step = self.stage / "step.txt"
+        self.step.write_text("NONE")
+        self.cap = self.stage / "cap"
+        self.cap.mkdir()
+        self.log = self.stage / "logs" / GAME_LOG
+        # Switches from the caller's shell that would press buttons or change what the game draws and logs.
+        env = {k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")}
+        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60",
+                    STEP_SWITCH: str(self.step)})
+        env.update(extra_env)
+        # The owner can be away: keep the display awake so the game keeps presenting.
+        kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+        with Mute():
+            self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+            self.started = time.time()
+            say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
+            end = time.time() + 60
+            while time.time() < end and self.alive() and "XBE_MUTE" not in self.text():
+                time.sleep(0.2)
+            if "XBE_MUTE" not in self.text():
+                self.stop()
+                raise SystemExit("FAIL: the game did not log that its sound is off (XBE_MUTE)")
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def text(self):
+        try:
+            return self.log.read_text(errors="replace")
+        except OSError:
+            return ""
+
+    def lines(self):
+        return self.text().splitlines()
+
+    def trapped(self):
+        for line in self.lines():
+            if TRAP_RE.search(line):
+                return line
+        return None
+
+    def windows(self):
+        """The visible top-level windows of the game."""
+        found = []
+
+        def each(hwnd, _):
+            pid = wt.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == self.proc.pid and user32.IsWindowVisible(hwnd):
+                found.append(hwnd)
+            return True
+
+        user32.EnumWindows(EnumWindowsProc(each), 0)
+        return found
+
+    def captures(self):
+        """The capture folders that are completely written, oldest first. Old ones are deleted."""
+        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
+        # The game writes final.bmp last, so the newest folder can still be in writing.
+        done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
+        for old in done[:-12]:
+            shutil.rmtree(old, ignore_errors=True)
+        return done[-12:]
+
+    def draws(self, last=1):
+        """Draw calls of the newest captured frames, one number per frame."""
+        found = []
+        for d in self.captures()[-last:]:
+            try:
+                found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
+            except OSError:
+                pass
+        return found
+
+    def frame(self):
+        """The newest captured picture, or None."""
+        done = self.captures()
+        return done[-1] / "final.bmp" if done else None
+
+    def pause_captures(self, paused):
+        """The game takes no timed capture while its capture folder holds the file pause."""
+        if paused:
+            (self.cap / "pause").write_text("")
+        else:
+            (self.cap / "pause").unlink(missing_ok=True)
+
+    def press(self, token, hold=2.0):
+        self.write_step(token)
+        time.sleep(hold)
+        self.write_step("NONE")
+
+    def write_step(self, token):
+        # The game opens the file every 50 ms, and Windows refuses a write while it is open.
+        for _ in range(20):
+            try:
+                self.step.write_text(token)
+                return
+            except OSError:
+                time.sleep(0.02)
+
+    def stop(self):
+        if self.proc is not None and self.alive():
+            for hwnd in self.windows():
+                user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+            try:
+                self.proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        kernel32.SetThreadExecutionState(ES_CONTINUOUS)
+
+
+# The four icons of Create-a-Sim in a 640 by 480 frame. The last one confirms the Sim.
+CAS_ICONS_X = (165, 270, 372, 477)
+CAS_ICONS_Y = 123
+
+
+def cas_selected(img):
+    """The index of the selected Create-a-Sim icon, or None. The selected icon is larger: its blue disc reaches
+    the ring from 23 to 29 pixels around its centre, where the others show the room behind them."""
+    h, w, _ = img.shape
+    scale = w / 640
+    shares = []
+    for x in CAS_ICONS_X:
+        cx, cy = x * scale, CAS_ICONS_Y * h / 480
+        ys, xs = np.ogrid[:h, :w]
+        dist = np.hypot(xs - cx, ys - cy)
+        ring = img[(dist >= 23 * scale) & (dist < 29 * scale)]
+        blue = (ring[:, 2] > 170) & (ring[:, 2] > ring[:, 0] + 50)
+        shares.append(float(blue.mean()))
+    best = int(np.argmax(shares))
+    return best if shares[best] > 0.5 else None
+
+
+def save_png(bmp, png):
+    png.parent.mkdir(parents=True, exist_ok=True)
+    Image.open(bmp).convert("RGB").save(png)
+    return picture_verdict(load(png))
+
+
+def count_draws(folder):
+    try:
+        return len(DRAW_RE.findall((folder / "frame.txt").read_text(errors="replace")))
+    except OSError:
+        return 0
+
+
+def observe(game):
+    """(state, draws per frame, frame path). The state adds the draw count to the colour facts."""
+    path = game.frame()
+    draws = (game.draws() or [0])[-1]
+    if path is None:
+        return "noframe", draws, None
+    try:
+        state = classify(load(path))
+    except OSError:
+        return "noframe", draws, None
+    if state == "blue":
+        state = "title" if draws < TITLE_MAX_DRAWS else "menu"
+    return state, draws, path
+
+
+def walk_to_household(game, to_message=False):
+    """The frame of the loaded household, or None. The walk makes a family when the hard disk has no
+    save, and takes Continue when it has one.
+
+    to_message waits in the household for the first message of the game ("Hey Pat!") and leaves it
+    open. The game waits behind that message, so each frame from then on draws the same scene."""
+    deadline = time.time() + 480
+    last_press, last_state, changed = 0.0, None, time.time()
+    past_menus = False
+    house_since = None
+    while time.time() < deadline:
+        if not game.alive():
+            say(f"FAIL: the game exited with code {game.proc.returncode} during the walk")
+            return None
+        if line := game.trapped():
+            say(f"FAIL: the game log reports a crash: {line.strip()}")
+            return None
+        state, draws, path = observe(game)
+        if state != last_state:
+            say(f"  [{time.time() - game.started:6.1f} s] screen: {state}, {draws} draws per frame")
+            last_state, changed = state, time.time()
+            if path is not None:
+                shutil.copy2(path, game.stage / f"walk_{state}.bmp")
+        now = time.time()
+        if state in ("house", "dialogue") and draws >= HOUSE_MIN_DRAWS:
+            house_since = house_since or now
+            recent = game.draws(5)
+            loaded = len(recent) == 5 and min(recent) >= HOUSE_MIN_DRAWS
+            if to_message and state == "dialogue" and loaded:
+                say(f"PASS: loaded household with its first message open, {recent} draws in the last 5 captured frames")
+                return path
+            if not to_message and state == "house" and now - house_since >= 6 and loaded:
+                say(f"PASS: loaded household, {recent} draws in the last 5 captured frames")
+                return path
+            if to_message and now - house_since > 120:
+                say("FAIL: the household showed no message in 120 s")
+                return None
+            if to_message:
+                changed = now
+                time.sleep(0.5)
+                continue
+        else:
+            house_since = None
+        if now - changed > 90:
+            say(f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per frame)")
+            return None
+        if now - last_press < (2.0 if state == "cas" else 4.0):
+            time.sleep(0.5)
+            continue
+        if state in ("cas", "question", "name"):
+            past_menus = True
+        if state in ("intro", "title") and not past_menus:
+            game.press("START")
+        elif state in ("menu", "name", "question", "dialogue"):
+            game.press("A")
+        elif state == "cas":
+            # A press can be lost in a screen fade, so the walk reads the selected icon and does not count presses.
+            selected = cas_selected(load(path))
+            if selected == len(CAS_ICONS_X) - 1:
+                game.press("A")
+            elif selected is not None:
+                game.press("RIGHT", hold=1.0)
+            else:
+                time.sleep(0.5)
+                continue
+        else:
+            time.sleep(0.5)
+            continue
+        last_press = time.time()
+        game.last_press = last_press
+    say(f"FAIL: no loaded household after 480 s (last screen: {last_state})")
+    return None
+
+
+def switches(args):
+    """The --env switches as a dict."""
+    return dict(pair.partition("=")[::2] for pair in args.env or [])
+
+
+def household(args):
+    evidence = Path(args.evidence).resolve()
+    shot = evidence / f"household-{args.renderer}.png"
+    shot.unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, args.renderer, switches(args))
+    try:
+        path = walk_to_household(game)
+        if path is None:
+            return 1
+        ok, text = save_png(path, shot)
+        if not ok:
+            say(f"FAIL: the household frame is not a picture: {text}")
+            return 1
+        say(f"PASS: household frame is a picture ({text})")
+        say(f"PASS: wrote {shot}")
+        if not draws_with(game, args.renderer):
+            say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+            return 1
+        say(f"PASS: the game draws with {args.renderer}")
+        return 0
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"household-{args.renderer}.log")
+
+
+PERF_FRAME_RE = re.compile(
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
+    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
+    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)")
+PERF_TITLE_RE = re.compile(
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
+    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)")
+PERF_COUNT_RE = re.compile(
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second")
+
+
+def perf_samples(lines):
+    """One dict for each second the game logged: the three perf lines of that second together."""
+    samples, cur = [], None
+    for line in lines:
+        if m := PERF_FRAME_RE.search(line):
+            cur = {k: float(v) for k, v in m.groupdict().items()}
+        elif cur is not None and (m := PERF_TITLE_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+        elif cur is not None and "recording" in cur and (m := PERF_COUNT_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+            samples.append(cur)
+            cur = None
+    return samples
+
+
+CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to")
+PERF_COLUMNS = ("frame", "recording", "state", "waiting", "host", "draw", "assemble", "bind", "present", "draws")
+
+
+def perf(args):
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    save = Path(args.save).resolve()
+    if not (save / "hdd").is_dir():
+        say(f"FAIL: no hard disk with a save at {save / 'hdd'}: run the household check first")
+        return 1
+    extra = {"XBE_PERF": "1", **switches(args)}
+    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
+    game = Game(args.bin, args.stage, args.renderer, extra, hdd=save / "hdd", settings=settings)
+    game.last_press = 0.0
+    try:
+        if walk_to_household(game, to_message=True) is None:
+            return 1
+        game.pause_captures(True)
+        start = len(perf_samples(game.lines())) + args.settle
+        end = start + args.seconds
+        say(f"measuring perf seconds {start} to {end - 1}")
+        while len(perf_samples(game.lines())) < end:
+            if not game.alive() or game.trapped():
+                say("FAIL: the game stopped or crashed while it was measured")
+                return 1
+            time.sleep(1.0)
+        samples = perf_samples(game.lines())
+        window = samples[start:end]
+        pressed_at = game.last_press - game.started
+        old = set(game.captures())
+        game.pause_captures(False)
+        shown = time.time() + 30
+        while time.time() < shown and not set(game.captures()) - old:
+            time.sleep(0.5)
+        new = sorted(set(game.captures()) - old)
+        folder = new[-1] if new else None
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"perf-{args.label}.log")
+    if not draws_with(game, args.renderer):
+        say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+        return 1
+    result = {"label": args.label, "renderer": args.renderer, "uncapped": args.uncapped, "env": extra,
+              "first_second": start, "settle": args.settle, "seconds": args.seconds,
+              "frames": round(sum(s["fps"] for s in window)), "samples": window}
+    failed = False
+    if any(s["draws"] < HOUSE_MIN_DRAWS for s in window):
+        say("FAIL: a measured second is not in the household")
+        failed = True
+    counts = sorted(s["draws"] for s in window)
+    if counts[-1] - counts[0] > 0.02 * counts[0]:
+        say(f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        failed = True
+    middle = statistics.median(counts)
+    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames")
+        failed = True
+    built = sum(s["shaders"] + s["psos"] for s in window)
+    if built:
+        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle")
+        failed = True
+    if samples[start]["t"] <= pressed_at:
+        say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
+        failed = True
+    # A second holds the frames before its perf line, so a capture up to a second before the first line counts.
+    captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
+    if any(samples[start]["t"] - 1.5 <= t <= samples[end - 1]["t"] for t in captured):
+        say("FAIL: the game took a frame capture in the measured seconds: use a longer --settle")
+        failed = True
+    if folder is None:
+        say("FAIL: no frame capture after the measurement")
+        failed = True
+    else:
+        ok, text = save_png(folder / "final.bmp", evidence / f"perf-{args.label}.png")
+        draws = count_draws(folder)
+        result["end_frame_draws"] = draws
+        if not ok or classify(load(folder / "final.bmp")) != "dialogue" or draws < HOUSE_MIN_DRAWS:
+            say(f"FAIL: the frame after the measurement is not the household with its message ({text}, {draws} draws)")
+            failed = True
+    stats = {}
+    for name in sorted(window[0]):
+        values = [s[name] for s in window]
+        stats[name] = {"median": statistics.median(values), "mean": statistics.fmean(values),
+                       "min": min(values), "max": max(values)}
+    result["stats"] = stats
+    (evidence / f"perf-{args.label}.json").write_text(json.dumps(result, indent=1))
+    say(f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
+        f"{stats['fps']['median']:.1f} fps median")
+    say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
+    for row in ("median", "min", "max"):
+        say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
+    say(f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}")
+    return 1 if failed else 0
+
+
+# A line that only this renderer logs when it starts.
+RENDERER_LINES = {"vulkan": "Vulkan device:", "d3d12": "D3D12 adapter:", "d3d11": "D3D11 adapter:"}
+
+
+def draws_with(game, renderer):
+    """True when the log shows that this renderer started and that no other one took its place."""
+    text = game.text()
+    return RENDERER_LINES[renderer] in text and not re.search(r"\] (error: )?Renderer: ", text)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="mode", required=True)
+    for mode in ("household", "perf"):
+        p = sub.add_parser(mode)
+        p.add_argument("--bin", required=True)
+        p.add_argument("--stage", required=True)
+        p.add_argument("--evidence", required=True)
+        p.add_argument("--renderer", required=True, choices=sorted(RENDERER_LINES))
+        p.add_argument("--env", action="append")
+        if mode == "perf":
+            p.add_argument("--save", required=True)
+            p.add_argument("--label", default="run")
+            p.add_argument("--settle", type=int, default=5)
+            p.add_argument("--seconds", type=int, default=30)
+            p.add_argument("--uncapped", action="store_true")
+            p.add_argument("--draws", type=int, default=0)
+    f = sub.add_parser("frame")
+    f.add_argument("file")
+    args = ap.parse_args()
+    if args.mode == "frame":
+        img = load(args.file)
+        ok, text = picture_verdict(img)
+        say(f"{classify(img)}: {'picture' if ok else 'NOT a picture'} ({text})")
+        return 0 if ok else 1
+    Path(args.evidence).mkdir(parents=True, exist_ok=True)
+    return {"household": household, "perf": perf}[args.mode](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
