@@ -296,7 +296,9 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    PC, or from `./release.sh windows` on Linux after a build of the `windows-cross` preset
    (`docs/toolchain.md`). The script runs `tools/check_macos.sh all`, packs the macOS zip, and
    builds and packs the Linux tarball in an amd64 container on the podman machine
-   (`tools/release/Containerfile.linux`). No package carries translated game code: each
+   (`tools/release/Containerfile.linux`). With `--no-macos`, the script runs on a Linux x64
+   machine instead: it leaves the macOS zip out and builds the Windows zip and the Linux tarball
+   there. No package carries translated game code: each
    executable builds it from the player's disc at first start. The script checks each package
    against the lists in `tools/release/` (file list, the XBE SHA-1 in the executable, the
    libraries it loads, no game files), and checks that the macOS and Linux executables hold no

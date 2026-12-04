@@ -1,12 +1,14 @@
 # Releases
 
 `release.py` checks, packages and publishes a release of this fork: the macOS zip, the Linux
-tarball, the Windows zip and `SHA256SUMS.txt`. Run it with no argument for its usage text, which
+tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out. Run it with no argument for its usage text, which
 lists every option and every refusal.
 
-The script needs `uv`, `git`, `gh` and `assets/default.xbe`, and a podman machine when no
-`--linux-tar` is given. `package`, and a `publish` that builds, run on a Mac. `check` runs on
-Linux too, where it needs `llvm-objdump` to read the macOS and Windows executables.
+The script needs `uv`, `git`, `gh` and `assets/default.xbe`. `package`, and a `publish` that
+builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
+the Windows zip on Linux only. The Linux tarball builds on a Linux x64 machine itself, and
+elsewhere in a podman container. `check` runs on macOS and on Linux, where it needs
+`llvm-objdump` to read the macOS and Windows executables.
 
 ## One release
 
@@ -47,6 +49,21 @@ podman run --rm -v "$PWD:$PWD" -w "$PWD" localhost/recomp-release-linux:2 bash -
     'cmake --preset linux-release --fresh && cmake --build --preset linux-release && ./release.sh'
 ```
 
+## A release on Linux
+
+With `--no-macos`, `package` and `publish` run on a Linux x64 machine. They build the Linux
+tarball and the Windows zip there, so that machine needs the tools of `Containerfile.linux` and of
+`sdk/tools/windows-cross/Containerfile`, on Ubuntu 22.04 (see the floor below). The self-hosted
+runner of the release workflow is such a machine. Until julian-perge/XboxXBERecomp#22 is done,
+releases come from there with no macOS zip:
+
+```
+uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --dry-run
+```
+
+`--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
+passed there, so a release made on Linux can carry the macOS zip too.
+
 ## The floor of the Linux package
 
 The Linux package starts on Ubuntu 22.04, Debian 12 and newer distributions. That is glibc 2.35 and
@@ -83,8 +100,8 @@ To move the floor, change these together: the base image of `Containerfile.linux
 
 ## Other commands
 
-- `package <tag> --windows-zip <zip>` builds and checks like step 3, on any branch and with
-  changes in the work tree. `publish` builds again unless the packages were made from the commit
+- `package <tag>` builds and checks like step 3, on any branch and with changes in the work
+  tree. `publish` builds again unless the packages were made from the commit
   that it tags.
 - `check <package>...` checks packages that exist.
 - `check --record <package>...` writes the lists below from the packages. Use it when a file, a

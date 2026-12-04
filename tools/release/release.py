@@ -3,11 +3,13 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
-"""Check, package and publish a release of this fork: three packages and SHA256SUMS.txt.
+"""Check, package and publish a release of this fork: its packages and SHA256SUMS.txt.
 
     release.py check <package>... [--record]
-    release.py package <tag> --windows-zip <zip> [--linux-tar <tar>] [--record]
-    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--dry-run]
+    release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>]
+                       [--macos-zip <zip> | --no-macos] [--record]
+    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>]
+                       [--macos-zip <zip> | --no-macos] [--dry-run]
 
 Run it with uv. One release is one command:
 
@@ -18,22 +20,29 @@ Run it with uv. One release is one command:
 check    Checks packages that exist, on macOS or on Linux. The name of a package says which
          system it is for: SimsBustinOut-macos-arm64.zip, SimsBustinOut-linux-x64.tar.zst, and
          any other .zip is the Windows package.
-package  Builds and checks the packages, and publishes nothing. It runs on a Mac. It runs
-         tools/check_macos.sh all (builds the macOS build, plays it and runs its first start),
-         packs the macOS zip, and builds and packs the Linux tarball in an amd64 container on
-         the podman machine. It copies the three packages to out/dist/<tag>/, checks them
-         there and writes SHA256SUMS.txt beside them.
-         --windows-zip  the zip that release.bat makes on a Windows PC, and that
+package  Builds and checks the packages, and publishes nothing. It builds each package that is
+         not given as a file:
+           macOS    on a Mac only. It runs tools/check_macos.sh all (builds the macOS build,
+                    plays it and runs its first start) and packs the macOS zip.
+           Linux    on a Linux x64 machine, it builds the linux-release preset there. Elsewhere
+                    it builds in an amd64 container of Containerfile.linux on the podman
+                    machine, which is slow on a Mac.
+           Windows  on Linux only. It builds the windows-cross preset and packs the zip.
+         It copies the packages to out/dist/<tag>/, checks them there and writes
+         SHA256SUMS.txt beside them. With --no-macos, package and publish run on Linux.
+         --windows-zip  the zip that release.bat makes on a Windows PC, or that
                         "./release.sh windows" makes on Linux after a build of the
                         windows-cross preset
-         --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine. With it,
-                        package does not build in the container, which is slow on a Mac.
+         --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine
+         --macos-zip    a zip that "./release.sh macos" made on a Mac after
+                        tools/check_macos.sh all passed there
+         --no-macos     leaves the macOS package out of the release
 publish  Refuses a work tree with changes, a HEAD that is not origin/master and a tag that
-         exists. Then it runs package, unless out/dist/<tag>/ holds the packages that package
-         made from HEAD and from the given zip and tarball. It checks the packages again, tags
-         HEAD, pushes the tag and publishes a GitHub release with the three packages and
-         SHA256SUMS.txt. --dry-run does all of that except the last step: it prints the git
-         and gh commands instead of running them.
+         exists here or on origin. Then it runs package, unless out/dist/<tag>/ holds the
+         packages that package made from HEAD and from the given files, and no other packages.
+         It checks the packages again, tags HEAD, pushes the tag and publishes a GitHub release
+         with the packages and SHA256SUMS.txt. --dry-run does all of that except the last step:
+         it prints the git and gh commands instead of running them.
 
 --record writes the expected file and library lists (tools/release/*.txt) from the packages
 instead of comparing against them. Review the diff of those lists before committing.
@@ -47,14 +56,16 @@ Homebrew, or a build for another macOS than 12.0. For Linux: an ELF file (the ex
 compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which is GLIBC_2.35,
 GLIBCXX_3.4.30 and CXXABI_1.3.13.
 
-Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which never
-leaves this machine. No package carries translated game code, because each executable builds
+Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which stays on
+the owner's own machines. A release workflow runs publish --no-macos on the owner's self-hosted
+Linux runner. No package carries translated game code, because each executable builds
 that code from the player's own disc at first start. The checks prove it for every package.
 """
 
 import argparse
 import filecmp
 import hashlib
+import platform
 import re
 import shlex
 import shutil
@@ -62,6 +73,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 import zlib
 from collections import Counter
@@ -393,14 +405,41 @@ def check_packages(packages: list[Path], record: bool) -> None:
     print("all checks passed")
 
 
-def build_macos() -> None:
+def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
+    """Runs a command in the repo root with its output in out/<log_name>, and prints the time."""
+    log = ROOT / "out" / log_name
+    log.parent.mkdir(exist_ok=True)
+    started = time.monotonic()
+    with log.open("w") as output:
+        built = subprocess.run(
+            command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, check=False
+        )
+    lines = log.read_text(errors="replace").splitlines()
+    if built.returncode != 0:
+        print("\n".join(lines[-40:]))
+        refuse(f"{what} failed, see out/{log_name}")
+    print("\n".join(lines[-3:]))
+    minutes, seconds = divmod(round(time.monotonic() - started), 60)
+    print(f"{what} took {minutes} min {seconds} s")
+
+
+def build_macos() -> Path:
     print("== macOS build, play check and first-start check")
     run("tools/check_macos.sh", "all")
     print("== macOS package")
     run("./release.sh", "macos")
+    return ROOT / MACOS_PKG
 
 
-def build_linux() -> None:
+def build_linux() -> Path:
+    # A build folder that another image configured names the compilers and libraries of that image,
+    # so the configure starts fresh.
+    build = "cmake --preset linux-release --fresh && cmake --build --preset linux-release"
+    build += " && ./release.sh"
+    if sys.platform == "linux" and platform.machine() == "x86_64":
+        print("== Linux build and package (this machine)", flush=True)
+        run_logged(["bash", "-c", build], "release-linux.log", "the Linux build")
+        return ROOT / LINUX_PKG
     print("== Linux build and package (amd64 container, emulated on Apple Silicon)", flush=True)
     need("podman")
     if subprocess.run(["podman", "image", "exists", IMAGE], check=False).returncode != 0:
@@ -412,20 +451,17 @@ def build_linux() -> None:
     command = ["podman", "run", "--rm", "--platform", "linux/amd64"]
     command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
     command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
-    # A build folder that another image configured names the compilers and libraries of that image,
-    # so the configure starts fresh.
-    build = "cmake --preset linux-release --fresh && cmake --build --preset linux-release"
-    build += " && ./release.sh"
     command += [IMAGE, "bash", "-c", build]
-    log = ROOT / "out" / "release-linux.log"
-    log.parent.mkdir(exist_ok=True)
-    with log.open("w") as output:
-        built = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, check=False)
-    lines = log.read_text(errors="replace").splitlines()
-    if built.returncode != 0:
-        print("\n".join(lines[-40:]))
-        refuse("the Linux build failed, see out/release-linux.log")
-    print("\n".join(lines[-3:]))
+    run_logged(command, "release-linux.log", "the Linux build")
+    return ROOT / LINUX_PKG
+
+
+def build_windows() -> Path:
+    print("== Windows build and package (windows-cross preset)", flush=True)
+    build = "cmake --preset windows-cross && cmake --build --preset windows-cross"
+    build += " && ./release.sh windows"
+    run_logged(["bash", "-c", build], "release-windows.log", "the Windows build")
+    return ROOT / f"{EXE}.zip"
 
 
 def sha256sums(packages: list[Path]) -> str:
@@ -437,14 +473,29 @@ def sha256sums(packages: list[Path]) -> str:
     return "".join(lines)
 
 
-def package(tag: str, windows_zip: Path, linux_tar: Path | None, record: bool) -> None:
+def package_names(no_macos: bool) -> list[str]:
+    """Returns the names of the packages of a release, in the order of SHA256SUMS.txt."""
+    return [LINUX_PKG, WINDOWS_PKG] if no_macos else [MACOS_PKG, LINUX_PKG, WINDOWS_PKG]
+
+
+def package(
+    tag: str,
+    windows_zip: Path | None,
+    linux_tar: Path | None,
+    macos_zip: Path | None,
+    no_macos: bool,
+    record: bool,
+) -> None:
     if not TAG.fullmatch(tag):
         refuse(f"tag {tag} is not v<x>.<y>.<z>-jp.<n>")
-    if sys.platform != "darwin":
-        refuse("package builds the macOS package, so it runs on a Mac")
+    # These refusals come before any build, so that a long build does not end in one.
+    if not no_macos and macos_zip is None and sys.platform != "darwin":
+        refuse("the macOS package builds on a Mac only: give --macos-zip, or --no-macos")
+    if windows_zip is None and sys.platform != "linux":
+        refuse("the windows-cross preset builds on Linux only: give --windows-zip")
     need("git")
     folder = DIST / tag
-    for given in (windows_zip, linux_tar):
+    for given in (windows_zip, linux_tar, macos_zip):
         if given and not given.is_file():
             refuse(f"{given} is not a file")
         if given and folder in given.resolve().parents:
@@ -454,14 +505,11 @@ def package(tag: str, windows_zip: Path, linux_tar: Path | None, record: bool) -
     if git("status", "--porcelain", "--untracked-files=no"):
         commit += " with changes"
 
-    build_macos()
-    if linux_tar is None:
-        build_linux()
-    sources = {
-        MACOS_PKG: ROOT / MACOS_PKG,
-        LINUX_PKG: linux_tar or ROOT / LINUX_PKG,
-        WINDOWS_PKG: windows_zip,
-    }
+    sources = {}
+    if not no_macos:
+        sources[MACOS_PKG] = macos_zip or build_macos()
+    sources[LINUX_PKG] = linux_tar or build_linux()
+    sources[WINDOWS_PKG] = windows_zip or build_windows()
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     for name, source in sources.items():
@@ -488,39 +536,51 @@ def release_commit(tag: str) -> str:
     head = git("rev-parse", "HEAD")
     if head != git("rev-parse", "origin/master"):
         refuse("HEAD is not origin/master")
-    if git("tag", "--list", tag):
+    # A clone without every tag of origin can miss the tag, so origin is asked too.
+    if git("tag", "--list", tag) or git("ls-remote", "--tags", "origin", f"refs/tags/{tag}"):
         refuse(f"tag {tag} already exists")
     return head
 
 
-def already_packaged(tag: str, head: str, windows_zip: Path | None, linux_tar: Path | None) -> bool:
+def already_packaged(tag: str, head: str, given: dict[str, Path | None]) -> bool:
     """Says whether out/dist/<tag>/ holds the packages that package made from HEAD.
 
-    A given zip or tarball must also be the one that package copied there.
+    SHA256SUMS.txt must name the packages of given and no others, and a given file must also be the
+    one that package copied there.
     """
     folder = DIST / tag
     made_from = folder / "commit.txt"
     if not made_from.is_file() or made_from.read_text().strip() != head:
         return False
-    for given, name in ((windows_zip, WINDOWS_PKG), (linux_tar, LINUX_PKG)):
+    sums = folder / SUMS
+    if not sums.is_file() or sums.read_text().split()[1::2] != list(given):
+        return False
+    for name, file in given.items():
         copy = folder / name
-        if given and not (given.is_file() and copy.is_file()):
+        if file and not (file.is_file() and copy.is_file()):
             return False
-        if given and not filecmp.cmp(given, copy, shallow=False):
+        if file and not filecmp.cmp(file, copy, shallow=False):
             return False
     return True
 
 
-def publish(tag: str, windows_zip: Path | None, linux_tar: Path | None, dry_run: bool) -> None:
+def publish(
+    tag: str,
+    windows_zip: Path | None,
+    linux_tar: Path | None,
+    macos_zip: Path | None,
+    no_macos: bool,
+    dry_run: bool,
+) -> None:
     head = release_commit(tag)
     folder = DIST / tag
-    if already_packaged(tag, head, windows_zip, linux_tar):
+    files = {MACOS_PKG: macos_zip, LINUX_PKG: linux_tar, WINDOWS_PKG: windows_zip}
+    given = {name: files[name] for name in package_names(no_macos)}
+    if already_packaged(tag, head, given):
         print(f"== the packages of out/dist/{tag}/ were made from HEAD, so nothing is built")
-    elif windows_zip is None:
-        refuse(f"out/dist/{tag}/ holds no packages made from HEAD: give --windows-zip to build")
     else:
-        package(tag, windows_zip, linux_tar, record=False)
-    packages = [folder / MACOS_PKG, folder / LINUX_PKG, folder / WINDOWS_PKG]
+        package(tag, windows_zip, linux_tar, macos_zip, no_macos, record=False)
+    packages = [folder / name for name in given]
     for file in [*packages, folder / SUMS]:
         if not file.is_file():
             refuse(f"no {file.relative_to(ROOT)}: run package {tag} again")
@@ -560,22 +620,25 @@ def main() -> None:
     check.add_argument("packages", nargs="+", type=Path)
     check.add_argument("--record", action="store_true")
     pack = commands.add_parser("package")
-    pack.add_argument("tag")
-    pack.add_argument("--windows-zip", required=True, type=Path)
-    pack.add_argument("--linux-tar", type=Path)
-    pack.add_argument("--record", action="store_true")
     pub = commands.add_parser("publish")
-    pub.add_argument("tag")
-    pub.add_argument("--windows-zip", type=Path)
-    pub.add_argument("--linux-tar", type=Path)
+    for command in (pack, pub):
+        command.add_argument("tag")
+        command.add_argument("--windows-zip", type=Path)
+        command.add_argument("--linux-tar", type=Path)
+        macos = command.add_mutually_exclusive_group()
+        macos.add_argument("--macos-zip", type=Path)
+        macos.add_argument("--no-macos", action="store_true")
+    pack.add_argument("--record", action="store_true")
     pub.add_argument("--dry-run", action="store_true")
     arguments = parser.parse_args()
     if arguments.command == "check":
         check_packages(arguments.packages, arguments.record)
-    elif arguments.command == "package":
-        package(arguments.tag, arguments.windows_zip, arguments.linux_tar, arguments.record)
+        return
+    given = (arguments.windows_zip, arguments.linux_tar, arguments.macos_zip, arguments.no_macos)
+    if arguments.command == "package":
+        package(arguments.tag, *given, arguments.record)
     else:
-        publish(arguments.tag, arguments.windows_zip, arguments.linux_tar, arguments.dry_run)
+        publish(arguments.tag, *given, arguments.dry_run)
 
 
 if __name__ == "__main__":
