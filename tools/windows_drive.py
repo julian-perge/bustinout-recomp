@@ -11,7 +11,7 @@
                              [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
                              [--env NAME=VALUE ...]
   windows_drive.py ab        --bin EXE --stage DIR --evidence DIR --renderer R --save DIR
-                             [--label NAME] [--seconds S] [--windows N] [--still]
+                             [--label NAME] [--seconds S] [--windows N] [--still] [--uncapped]
                              [--switch no_state_dirty|no_draw_reuse ...]
   windows_drive.py frame FILE
 
@@ -36,8 +36,9 @@ them, on the same frames. It starts as perf does. Then a file in the capture fol
 code on and off while the game runs (no_state_dirty, no_draw_reuse), for --seconds each time and
 --windows times each way, and ab gives the median of each code. Without --switch it is both
 files in Vulkan and no_state_dirty alone in the other renderers, which reused the state of the
-draw before already. It takes a frame capture before and after. --still fails the run when the two captures differ in more than 2 percent of their
-pixels or in one line of their draw lists.
+draw before already. --uncapped runs the game without frame cap and vsync, to read frames per
+second. It takes a frame capture before and after. --still fails the run when the two captures
+differ in more than 2 percent of their pixels or in one line of their draw lists.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -680,7 +681,8 @@ def ab(args):
     if not (save / "hdd").is_dir():
         say(f"FAIL: no hard disk with a save at {save / 'hdd'}: run the household check first")
         return 1
-    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, hdd=save / "hdd")
+    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
+    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, hdd=save / "hdd", settings=settings)
     game.last_press = 0.0
     windows = []
     first = last = None
@@ -736,7 +738,7 @@ def ab(args):
         say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
         failed = True
     result = {"label": args.label, "renderer": args.renderer, "switches": args.switch, "seconds": args.seconds,
-              "draws": [counts[0], counts[-1]],
+              "uncapped": args.uncapped, "draws": [counts[0], counts[-1]],
               "windows": [{"code": code, "samples": samples} for code, samples in windows]}
     if last is None:
         say("FAIL: no frame capture after the measurement")
@@ -767,6 +769,7 @@ def ab(args):
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
     for code in ("old", "new"):
         say(f"  {code + ' code, median':<16} " + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS))
+    say(f"  frames per second, median: old code {stats['old']['fps']:.1f}, new code {stats['new']['fps']:.1f}")
     say(f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}")
     return 1 if failed else 0
 
@@ -809,6 +812,7 @@ def main():
     a.add_argument("--seconds", type=int, default=15)
     a.add_argument("--windows", type=int, default=2)
     a.add_argument("--still", action="store_true")
+    a.add_argument("--uncapped", action="store_true")
     f = sub.add_parser("frame")
     f.add_argument("file")
     args = ap.parse_args()
