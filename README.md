@@ -191,6 +191,7 @@ The F1 panel's **Cheats** section enters the game's own pad codes the game's own
 | `XBE_CAPTURE_DIR=<dir>` | where F3 frame captures and periodic front-buffer dumps are written (`sdk/runtime/core/diag.h`) |
 | `XBE_VK_CAPTURE_EVERY=<n>` | dump the guest front buffer every *n* presents into `XBE_CAPTURE_DIR` (`sdk/runtime/gpu/vulkan.cpp`) |
 | `XBE_MUTE=1` | silence SDL audio output for capture/benchmark runs (`sdk/runtime/audio/sdl_audio.cpp`) |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the binary, so every start compiles its shaders and pipelines again (`sdk/runtime/core/diag.h`) |
 | `SIMSBO_NO_STEP=1` | disable the frame-step fix in `src/game/hooks.cpp`: the stock 1/60 s quantiser runs untouched, so game speed is tied to frame rate as on the console at high fps |
 | `XBE_VK_DEBUG_DRAW=1` | full per-draw Vulkan dump (`sdk/runtime/gpu/vulkan.cpp`) |
 | `XBE_CAPTURE_PROBE=<x>,<y>` | F3 capture probe point, as fractions of the presented picture's width and height: the capture lists clears/draws that changed that pixel (`sdk/runtime/core/diag.h`) |
