@@ -6,9 +6,9 @@
 """Check, package and publish a release of this fork: its packages and SHA256SUMS.txt.
 
     release.py check <package>... [--record]
-    release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>]
+    release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
                        [--macos-zip <zip> | --no-macos] [--record]
-    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>]
+    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
                        [--macos-zip <zip> | --no-macos] [--dry-run]
 
 Run it with uv. One release is one command:
@@ -17,9 +17,10 @@ Run it with uv. One release is one command:
 
 <tag> is v<major>.<minor>.<patch>-jp.<n>.
 
-check    Checks packages that exist, on macOS or on Linux. The name of a package says which
-         system it is for: SimsBustinOut-macos-arm64.zip, SimsBustinOut-linux-x64.tar.zst, and
-         any other .zip is the Windows package.
+check    Checks packages that exist, on macOS, on Linux or in the MSYS2 UCRT64 shell. The
+         name of a package says which system it is for: SimsBustinOut-macos-arm64.zip,
+         SimsBustinOut-linux-x64.tar.zst, SimsBustinOut-win64-mingw.zip, and any other .zip is the
+         Windows package.
 package  Builds and checks the packages, and publishes nothing. It builds each package that is
          not given as a file:
            macOS    on a Mac only. It runs tools/check_macos.sh all (builds the macOS build,
@@ -36,6 +37,9 @@ package  Builds and checks the packages, and publishes nothing. It builds each p
          --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine
          --macos-zip    a zip that "./release.sh macos" made on a Mac after
                         tools/check_macos.sh all passed there
+         --mingw-zip    a zip that "./release.sh mingw" made in the MSYS2 UCRT64 shell on a
+                        Windows PC. The release then has the MinGW package too, beside the
+                        Windows package. package never builds it.
          --no-macos     leaves the macOS package out of the release
 publish  Refuses a work tree with changes, a HEAD that is not origin/master and a tag that
          exists here or on origin. Then it runs package, unless out/dist/<tag>/ holds the
@@ -89,6 +93,7 @@ EXE = "SimsBustinOut"
 MACOS_PKG = f"{EXE}-macos-arm64.zip"
 LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
 WINDOWS_PKG = "SimsBustinOut-win64.zip"
+MINGW_PKG = f"{EXE}-win64-mingw.zip"
 SUMS = "SHA256SUMS.txt"
 IMAGE = "localhost/recomp-release-linux:2"
 
@@ -99,6 +104,7 @@ EXECUTABLE = {
     "macos": (rf"{EXE}-macos-arm64/{EXE}", "a Mach-O arm64 executable"),
     "linux": (rf"{EXE}-linux-x64/{EXE}", "an ELF x86-64 executable"),
     "windows": (rf"(.*/)?{EXE}\.exe", "a PE32+ x86-64 executable"),
+    "mingw": (rf"(.*/)?{EXE}\.exe", "a PE32+ x86-64 executable"),
 }
 
 # The game's files, its translated code and the library built from that code never go in a
@@ -159,6 +165,8 @@ def system_of(package: Path) -> str:
         return "macos"
     if package.name.endswith(".tar.zst"):
         return "linux"
+    if package.name.endswith("-mingw.zip"):
+        return "mingw"
     if package.name.endswith(".zip"):
         return "windows"
     refuse(f"{package} is not a .zip or a .tar.zst package")
@@ -225,9 +233,10 @@ def objdump(exe: bytes, *flags: str) -> str:
     tool = shutil.which("llvm-objdump") or newest or shutil.which("objdump")
     if not tool:
         refuse("no llvm-objdump and no objdump to read the executables")
-    with tempfile.NamedTemporaryFile() as file:
+    # On Windows another program can open the file only after this one closed it.
+    with tempfile.NamedTemporaryFile(delete_on_close=False) as file:
         file.write(exe)
-        file.flush()
+        file.close()
         result = subprocess.run(
             [tool, *flags, file.name],
             capture_output=True,
@@ -377,7 +386,7 @@ def check_package(package: Path, xbe_sha1: str, record: bool) -> list[str]:
         [] if xbe_sha1.encode() in exe else [f"the executable was not {made_for}"],
     )
     headers = objdump(exe, "--private-headers")
-    if system != "windows":
+    if system not in ("windows", "mingw"):
         passed = f"the executable holds no sub_ symbols and is {len(exe)} bytes"
         failed += verdict(passed, game_code(exe))
     if system == "macos":
@@ -388,9 +397,9 @@ def check_package(package: Path, xbe_sha1: str, record: bool) -> list[str]:
     if system == "linux":
         needed = set(re.findall(r"^ +NEEDED +(\S+)", headers, re.MULTILINE))
         failed += compare(sorted(needed), "linux-needed.txt", record)
-    if system == "windows":
+    if system in ("windows", "mingw"):
         imports = set(re.findall(r"^ +DLL Name: +(\S+)", headers, re.MULTILINE))
-        failed += compare(sorted(imports), "windows-imports.txt", record)
+        failed += compare(sorted(imports), f"{system}-imports.txt", record)
     return failed
 
 
@@ -473,9 +482,10 @@ def sha256sums(packages: list[Path]) -> str:
     return "".join(lines)
 
 
-def package_names(no_macos: bool) -> list[str]:
+def package_names(no_macos: bool, mingw: bool) -> list[str]:
     """Returns the names of the packages of a release, in the order of SHA256SUMS.txt."""
-    return [LINUX_PKG, WINDOWS_PKG] if no_macos else [MACOS_PKG, LINUX_PKG, WINDOWS_PKG]
+    names = [LINUX_PKG, WINDOWS_PKG] if no_macos else [MACOS_PKG, LINUX_PKG, WINDOWS_PKG]
+    return [*names, MINGW_PKG] if mingw else names
 
 
 def package(
@@ -484,6 +494,7 @@ def package(
     linux_tar: Path | None,
     macos_zip: Path | None,
     no_macos: bool,
+    mingw_zip: Path | None,
     record: bool,
 ) -> None:
     if not TAG.fullmatch(tag):
@@ -495,7 +506,7 @@ def package(
         refuse("the windows-cross preset builds on Linux only: give --windows-zip")
     need("git")
     folder = DIST / tag
-    for given in (windows_zip, linux_tar, macos_zip):
+    for given in (windows_zip, linux_tar, macos_zip, mingw_zip):
         if given and not given.is_file():
             refuse(f"{given} is not a file")
         if given and folder in given.resolve().parents:
@@ -510,6 +521,8 @@ def package(
         sources[MACOS_PKG] = macos_zip or build_macos()
     sources[LINUX_PKG] = linux_tar or build_linux()
     sources[WINDOWS_PKG] = windows_zip or build_windows()
+    if mingw_zip:
+        sources[MINGW_PKG] = mingw_zip
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     for name, source in sources.items():
@@ -570,16 +583,18 @@ def publish(
     linux_tar: Path | None,
     macos_zip: Path | None,
     no_macos: bool,
+    mingw_zip: Path | None,
     dry_run: bool,
 ) -> None:
     head = release_commit(tag)
     folder = DIST / tag
     files = {MACOS_PKG: macos_zip, LINUX_PKG: linux_tar, WINDOWS_PKG: windows_zip}
-    given = {name: files[name] for name in package_names(no_macos)}
+    files[MINGW_PKG] = mingw_zip
+    given = {name: files[name] for name in package_names(no_macos, mingw_zip is not None)}
     if already_packaged(tag, head, given):
         print(f"== the packages of out/dist/{tag}/ were made from HEAD, so nothing is built")
     else:
-        package(tag, windows_zip, linux_tar, macos_zip, no_macos, record=False)
+        package(tag, windows_zip, linux_tar, macos_zip, no_macos, mingw_zip, record=False)
     packages = [folder / name for name in given]
     for file in [*packages, folder / SUMS]:
         if not file.is_file():
@@ -625,6 +640,7 @@ def main() -> None:
         command.add_argument("tag")
         command.add_argument("--windows-zip", type=Path)
         command.add_argument("--linux-tar", type=Path)
+        command.add_argument("--mingw-zip", type=Path)
         macos = command.add_mutually_exclusive_group()
         macos.add_argument("--macos-zip", type=Path)
         macos.add_argument("--no-macos", action="store_true")
@@ -634,7 +650,13 @@ def main() -> None:
     if arguments.command == "check":
         check_packages(arguments.packages, arguments.record)
         return
-    given = (arguments.windows_zip, arguments.linux_tar, arguments.macos_zip, arguments.no_macos)
+    given = (
+        arguments.windows_zip,
+        arguments.linux_tar,
+        arguments.macos_zip,
+        arguments.no_macos,
+        arguments.mingw_zip,
+    )
     if arguments.command == "package":
         package(arguments.tag, *given, arguments.record)
     else:

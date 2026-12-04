@@ -67,6 +67,23 @@
          "inherits": "macos-base",
          "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "XBE_HOST_TOOLS_ONLY": "ON"}},
         {
+            "name": "mingw-base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++",
+                "CMAKE_C_FLAGS": "-march=x86-64-v2",
+                "CMAKE_CXX_FLAGS": "-march=x86-64-v2"
+            },
+            "condition": {"type": "equals", "lhs": "$env{MSYSTEM}", "rhs": "UCRT64"}
+        },
+        {"name": "mingw-debug", "displayName": "Windows x64 Debug with MinGW (MSYS2 UCRT64 shell)", "inherits": "mingw-base",
+         "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
+        {"name": "mingw-release", "displayName": "Windows x64 Release with MinGW (MSYS2 UCRT64 shell)", "inherits": "mingw-base",
+         "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+        {
             "name": "windows-cross",
             "displayName": "Windows x64 Release, cross-compiled (clang + lld-link + xwin; cmake/windows-cross.cmake)",
             "generator": "Ninja",
@@ -88,6 +105,8 @@
         {"name": "macos-release", "configurePreset": "macos-release"},
         {"name": "macos-relwithdebinfo", "configurePreset": "macos-relwithdebinfo"},
         {"name": "macos-host-tools", "configurePreset": "macos-host-tools"},
+        {"name": "mingw-debug", "configurePreset": "mingw-debug"},
+        {"name": "mingw-release", "configurePreset": "mingw-release"},
         {"name": "windows-cross", "configurePreset": "windows-cross"}
     ]
 }
