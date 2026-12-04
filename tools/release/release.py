@@ -1,0 +1,519 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
+"""Check, package and publish a release of this fork: three packages and SHA256SUMS.txt.
+
+    release.py check <package>... [--record]
+    release.py package <tag> --windows-zip <zip> [--linux-tar <tar>] [--record]
+    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--dry-run]
+
+Run it with uv. One release is one command:
+
+    uv run tools/release/release.py publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip
+
+<tag> is v<major>.<minor>.<patch>-jp.<n>.
+
+check    Checks packages that exist, on macOS or on Linux. The name of a package says which
+         system it is for: SimsBustinOut-macos-arm64.zip, SimsBustinOut-linux-x64.tar.zst, and
+         any other .zip is the Windows package.
+package  Builds and checks the packages, and publishes nothing. It runs on a Mac. It runs
+         tools/check_macos.sh all (builds the macOS build, plays it and runs its first start),
+         packs the macOS zip, and builds and packs the Linux tarball in an amd64 container on
+         the podman machine. It copies the three packages to out/dist/<tag>/, checks them
+         there and writes SHA256SUMS.txt beside them.
+         --windows-zip  the zip that release.bat makes on a Windows PC, and that
+                        "./release.sh windows" makes on Linux after a build of the
+                        windows-cross preset
+         --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine. With it,
+                        package does not build in the container, which is slow on a Mac.
+publish  Refuses a work tree with changes, a HEAD that is not origin/master and a tag that
+         exists. Then it runs package, unless out/dist/<tag>/ holds the packages that package
+         made from HEAD and from the given zip and tarball. It checks the packages again, tags
+         HEAD, pushes the tag and publishes a GitHub release with the three packages and
+         SHA256SUMS.txt. --dry-run does all of that except the last step: it prints the git
+         and gh commands instead of running them.
+
+--record writes the expected file and library lists (tools/release/*.txt) from the packages
+instead of comparing against them. Review the diff of those lists before committing.
+
+Refused in a package: a file that is not in the list of its system, a listed file that is
+missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/, the game
+code library), an executable of the wrong kind, an executable made for another XBE than
+assets/default.xbe, a library or DLL import that is not in its list. Also refused, for macOS
+and Linux: an executable with a sub_ symbol, or of 16 MB and more. For macOS: a library from
+Homebrew, or a build for another macOS than 12.0.
+
+Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which never
+leaves this machine. No package carries translated game code, because each executable builds
+that code from the player's own disc at first start. The checks prove it for every package.
+"""
+
+import argparse
+import filecmp
+import hashlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+import zlib
+from collections import Counter
+from compression.zstd import ZstdError
+from pathlib import Path
+from typing import NoReturn
+
+ROOT = Path(__file__).resolve().parents[2]
+LISTS = ROOT / "tools" / "release"
+DIST = ROOT / "out" / "dist"
+
+EXE = "SimsBustinOut"
+MACOS_PKG = f"{EXE}-macos-arm64.zip"
+LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
+WINDOWS_PKG = "SimsBustinOut-win64.zip"
+SUMS = "SHA256SUMS.txt"
+IMAGE = "localhost/recomp-release-linux:1"
+
+TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-jp\.[0-9]+")
+
+# For each system: where the executable is in the package, and the kind its header must name.
+EXECUTABLE = {
+    "macos": (rf"{EXE}-macos-arm64/{EXE}", "a Mach-O arm64 executable"),
+    "linux": (rf"{EXE}-linux-x64/{EXE}", "an ELF x86-64 executable"),
+    "windows": (rf"(.*/)?{EXE}\.exe", "a PE32+ x86-64 executable"),
+}
+
+# The game's files, its translated code and the library built from that code never go in a
+# release, whatever the lists say.
+GAME_FILE = re.compile(
+    rf"\.(xbe|iso)$|(^|/)generated/|x86_recomp|(^|/)work/|(^|/){EXE}\.(dll|so|dylib)$",
+    re.IGNORECASE,
+)
+
+# Every function of the game's translated code is named sub_<address>, with or without the
+# __imp__ prefix. An executable that held the code would show the names in its symbol table,
+# and a stripped one would still show the size of the code. The Windows exe is not checked
+# this way: it exports its own replacements of game functions by those names for the DLL.
+GAME_FUNCTION = re.compile(r" _?(?:__imp__)?sub_[0-9A-Fa-f]{8}$", re.MULTILINE)
+# An executable without the game's translated code is 8 to 11 MB. The code adds about 12 MB.
+MAX_EXE_BYTES = 16_000_000
+# CMakeLists.txt sets this version as CMAKE_OSX_DEPLOYMENT_TARGET.
+MACOS_MINOS = "12.0"
+
+
+def refuse(why: str) -> NoReturn:
+    sys.exit(f"refused: {why}")
+
+
+def need(*tools: str) -> None:
+    for tool in tools:
+        if not shutil.which(tool):
+            refuse(f"{tool} is not installed")
+
+
+def run(*command: str | Path) -> None:
+    """Runs a command in the repo root and refuses when it fails."""
+    # Without this, a log file shows the lines printed so far after the output of the command.
+    sys.stdout.flush()
+    try:
+        code = subprocess.run(command, cwd=ROOT, check=False).returncode
+    except OSError as error:
+        refuse(f"{command[0]} cannot run: {error}")
+    if code != 0:
+        refuse(f"{shlex.join(map(str, command))} failed")
+
+
+def git(*arguments: str) -> str:
+    result = subprocess.run(
+        ["git", *arguments], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        refuse(f"git {shlex.join(arguments)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def system_of(package: Path) -> str:
+    if package.name.endswith("-macos-arm64.zip"):
+        return "macos"
+    if package.name.endswith(".tar.zst"):
+        return "linux"
+    if package.name.endswith(".zip"):
+        return "windows"
+    refuse(f"{package} is not a .zip or a .tar.zst package")
+
+
+def read_package(package: Path, system: str) -> tuple[list[str], bytes | None]:
+    """Returns the names in a package, folders with a slash at the end, and its executable."""
+    wanted = re.compile(EXECUTABLE[system][0])
+    try:
+        if system == "linux":
+            with tarfile.open(package, "r:zst") as tar:
+                members = tar.getmembers()
+                names = [f"{m.name}/" if m.isdir() else m.name for m in members]
+                found = next((m for m in members if m.isfile() and wanted.fullmatch(m.name)), None)
+                file = tar.extractfile(found) if found else None
+                return names, file.read() if file else None
+        with zipfile.ZipFile(package) as zipped:
+            names = zipped.namelist()
+            found = next((name for name in names if wanted.fullmatch(name)), None)
+            return names, zipped.read(found) if found else None
+    except (
+        OSError,
+        EOFError,
+        RuntimeError,
+        tarfile.TarError,
+        zipfile.BadZipFile,
+        zlib.error,
+        ZstdError,
+    ) as error:
+        refuse(f"{package} cannot be read: {error}")
+
+
+def kind_of(exe: bytes) -> str:
+    """Names the format and the processor in the header of an executable."""
+    # A 64-bit Mach-O file starts with CF FA ED FE. Then come the processor, where 0x0100000C
+    # is arm64, and at byte 12 the file type, where 2 is an executable.
+    if exe[:8] == b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01" and exe[12:13] == b"\x02":
+        return "a Mach-O arm64 executable"
+    # An ELF file names 64 bits and the byte order in bytes 4 and 5. Bytes 16 and 17 are the file
+    # type, where 2 and 3 are executables. Bytes 18 and 19 are the processor, where 0x3E is x86-64.
+    if exe[:6] == b"\x7fELF\x02\x01" and exe[16:20] in (b"\x02\x00\x3e\x00", b"\x03\x00\x3e\x00"):
+        return "an ELF x86-64 executable"
+    # A Windows exe holds the offset of its PE header at byte 60. The header names the
+    # processor, where 0x8664 is x86-64, and 24 bytes in the format, where 0x20B is PE32+.
+    if exe[:2] == b"MZ":
+        pe = int.from_bytes(exe[60:64], "little")
+        if exe[pe : pe + 6] == b"PE\0\0\x64\x86" and exe[pe + 24 : pe + 26] == b"\x0b\x02":
+            return "a PE32+ x86-64 executable"
+    return "a file of another kind"
+
+
+def objdump(exe: bytes, *flags: str) -> str:
+    """Returns what llvm-objdump prints for an executable.
+
+    On macOS objdump is llvm-objdump, which reads ELF and PE files too. Elsewhere llvm-objdump
+    can be off PATH, in /usr/lib/llvm-<version>/bin, where Ubuntu installs it. The objdump of
+    GNU is the last choice: it reads no Mach-O file, and not every build of it reads a PE file.
+    """
+    ubuntu = sorted(
+        Path("/usr/lib").glob("llvm-*/bin/llvm-objdump"),
+        key=lambda path: [int(number) for number in re.findall(r"[0-9]+", str(path))],
+    )
+    newest = str(ubuntu[-1]) if ubuntu else None
+    tool = shutil.which("llvm-objdump") or newest or shutil.which("objdump")
+    if not tool:
+        refuse("no llvm-objdump and no objdump to read the executables")
+    with tempfile.NamedTemporaryFile() as file:
+        file.write(exe)
+        file.flush()
+        result = subprocess.run(
+            [tool, *flags, file.name],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+    if result.returncode != 0:
+        refuse(f"{tool} cannot read an executable, install llvm-objdump: {result.stderr.strip()}")
+    return result.stdout
+
+
+# Each check below returns its refusals, one line each.
+
+
+def game_files(names: list[str]) -> list[str]:
+    return [f"{name} is a game file or game code" for name in names if GAME_FILE.search(name)]
+
+
+def differences(names: list[str], list_name: str) -> list[str]:
+    committed = LISTS / list_name
+    if not committed.is_file():
+        return [f"no tools/release/{list_name} yet: run with --record, review it and commit it"]
+    got, want = Counter(names), Counter(committed.read_text().splitlines())
+    return [f"{name} is not in tools/release/{list_name}" for name in sorted(got - want)] + [
+        f"{name} of tools/release/{list_name} is missing" for name in sorted(want - got)
+    ]
+
+
+def game_code(exe: bytes) -> list[str]:
+    functions = len(GAME_FUNCTION.findall(objdump(exe, "--syms", "--dynamic-syms")))
+    refusals = []
+    if functions:
+        refusals.append(f"the executable holds {functions} sub_ symbols of the game's code")
+    if len(exe) >= MAX_EXE_BYTES:
+        refusals.append(f"the executable is {len(exe)} bytes, too large to be without game code")
+    return refusals
+
+
+def homebrew_libraries(headers: str) -> list[str]:
+    libraries = re.findall(r"^ +name (.+) \(offset", headers, re.MULTILINE)
+    return [
+        f"the executable loads {library} from Homebrew"
+        for library in libraries
+        if "/opt/homebrew" in library or "/usr/local" in library
+    ]
+
+
+def macos_version(headers: str) -> list[str]:
+    found = re.search(r"^ +minos (\S+)", headers, re.MULTILINE)
+    minos = found.group(1) if found else "an unknown version"
+    if minos == MACOS_MINOS:
+        return []
+    return [f"the executable is built for macOS {minos}, expected {MACOS_MINOS}"]
+
+
+def verdict(passed: str, refusals: list[str]) -> list[str]:
+    """Prints PASS for a check that refused nothing, or a FAIL line for each refusal."""
+    for refusal in refusals:
+        print(f"FAIL: {refusal}")
+    if not refusals:
+        print(f"PASS: {passed}")
+    return refusals
+
+
+def compare(names: list[str], list_name: str, record: bool) -> list[str]:
+    """Compares names with a committed list, or writes the list with --record."""
+    if record:
+        (LISTS / list_name).write_text("".join(f"{name}\n" for name in sorted(names)))
+        print(f"recorded tools/release/{list_name}")
+        return []
+    return verdict(f"the {len(names)} names match {list_name}", differences(names, list_name))
+
+
+def check_package(package: Path, xbe_sha1: str, record: bool) -> list[str]:
+    """Runs every check on one package and returns the FAIL lines."""
+    system = system_of(package)
+    names, exe = read_package(package, system)
+    print(f"== {package.name} ({system})")
+    failed = verdict("no game files and no game code", game_files(names))
+    failed += compare(names, f"{system}-files.txt", record)
+    kind = EXECUTABLE[system][1]
+    found = "missing" if exe is None else kind_of(exe)
+    failed += verdict(
+        f"the executable is {kind}",
+        [] if found == kind else [f"the executable is {found}, expected {kind}"],
+    )
+    if exe is None or found != kind:
+        return failed
+    made_for = f"made for the XBE with SHA-1 {xbe_sha1}"
+    failed += verdict(
+        f"the executable was {made_for}",
+        [] if xbe_sha1.encode() in exe else [f"the executable was not {made_for}"],
+    )
+    headers = objdump(exe, "--private-headers")
+    if system != "windows":
+        passed = f"the executable holds no sub_ symbols and is {len(exe)} bytes"
+        failed += verdict(passed, game_code(exe))
+    if system == "macos":
+        passed = "the executable loads only libraries of macOS"
+        failed += verdict(passed, homebrew_libraries(headers))
+        passed = f"the executable is built for macOS {MACOS_MINOS} and later"
+        failed += verdict(passed, macos_version(headers))
+    if system == "linux":
+        needed = set(re.findall(r"^ +NEEDED +(\S+)", headers, re.MULTILINE))
+        failed += compare(sorted(needed), "linux-needed.txt", record)
+    if system == "windows":
+        imports = set(re.findall(r"^ +DLL Name: +(\S+)", headers, re.MULTILINE))
+        failed += compare(sorted(imports), "windows-imports.txt", record)
+    return failed
+
+
+def check_packages(packages: list[Path], record: bool) -> None:
+    xbe = ROOT / "assets" / "default.xbe"
+    if not xbe.is_file():
+        refuse("assets/default.xbe is missing")
+    xbe_sha1 = hashlib.sha1(xbe.read_bytes()).hexdigest()
+    failed = [line for package in packages for line in check_package(package, xbe_sha1, record)]
+    if failed:
+        refuse("see the FAIL lines above")
+    print("all checks passed")
+
+
+def build_macos() -> None:
+    print("== macOS build, play check and first-start check")
+    run("tools/check_macos.sh", "all")
+    print("== macOS package")
+    run("./release.sh", "macos")
+
+
+def build_linux() -> None:
+    print("== Linux build and package (amd64 container, emulated on Apple Silicon)", flush=True)
+    need("podman")
+    if subprocess.run(["podman", "image", "exists", IMAGE], check=False).returncode != 0:
+        containerfile = LISTS / "Containerfile.linux"
+        run("podman", "build", "--platform", "linux/amd64", "-t", IMAGE, "-f", containerfile, LISTS)
+    # The game files and the SDK are mounted too when assets or sdk is a link to a folder
+    # outside this one.
+    assets, sdk = (ROOT / "assets").resolve(), (ROOT / "sdk").resolve()
+    command = ["podman", "run", "--rm", "--platform", "linux/amd64"]
+    command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
+    command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
+    build = "cmake --preset linux-release && cmake --build --preset linux-release && ./release.sh"
+    command += [IMAGE, "bash", "-c", build]
+    log = ROOT / "out" / "release-linux.log"
+    log.parent.mkdir(exist_ok=True)
+    with log.open("w") as output:
+        built = subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, check=False)
+    lines = log.read_text(errors="replace").splitlines()
+    if built.returncode != 0:
+        print("\n".join(lines[-40:]))
+        refuse("the Linux build failed, see out/release-linux.log")
+    print("\n".join(lines[-3:]))
+
+
+def sha256sums(packages: list[Path]) -> str:
+    """Returns the text of SHA256SUMS.txt, which "shasum -a 256 -c" and "sha256sum -c" read."""
+    lines = []
+    for package in packages:
+        with package.open("rb") as file:
+            lines.append(f"{hashlib.file_digest(file, 'sha256').hexdigest()}  {package.name}\n")
+    return "".join(lines)
+
+
+def package(tag: str, windows_zip: Path, linux_tar: Path | None, record: bool) -> None:
+    if not TAG.fullmatch(tag):
+        refuse(f"tag {tag} is not v<x>.<y>.<z>-jp.<n>")
+    if sys.platform != "darwin":
+        refuse("package builds the macOS package, so it runs on a Mac")
+    need("git")
+    folder = DIST / tag
+    for given in (windows_zip, linux_tar):
+        if given and not given.is_file():
+            refuse(f"{given} is not a file")
+        if given and folder in given.resolve().parents:
+            refuse(f"{given} is in out/dist/{tag}/, which package deletes: copy it elsewhere")
+    # publish compares this with HEAD, so that it tags the commit the packages were made from.
+    commit = git("rev-parse", "HEAD")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        commit += " with changes"
+
+    build_macos()
+    if linux_tar is None:
+        build_linux()
+    sources = {
+        MACOS_PKG: ROOT / MACOS_PKG,
+        LINUX_PKG: linux_tar or ROOT / LINUX_PKG,
+        WINDOWS_PKG: windows_zip,
+    }
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    for name, source in sources.items():
+        shutil.copyfile(source, folder / name)
+    packages = [folder / name for name in sources]
+    check_packages(packages, record)
+    if record:
+        print("review the diff of tools/release/*.txt, commit it and run package again")
+        return
+    (folder / SUMS).write_text(sha256sums(packages))
+    (folder / "commit.txt").write_text(f"{commit}\n")
+    print(f"wrote {folder.relative_to(ROOT)}/ from commit {commit}:")
+    print((folder / SUMS).read_text(), end="")
+
+
+def release_commit(tag: str) -> str:
+    """Returns HEAD, after the checks that it is the commit to tag."""
+    if not TAG.fullmatch(tag):
+        refuse(f"tag {tag} is not v<x>.<y>.<z>-jp.<n>")
+    need("git", "gh")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        refuse("the work tree has changes")
+    git("fetch", "-q", "origin")
+    head = git("rev-parse", "HEAD")
+    if head != git("rev-parse", "origin/master"):
+        refuse("HEAD is not origin/master")
+    if git("tag", "--list", tag):
+        refuse(f"tag {tag} already exists")
+    return head
+
+
+def already_packaged(tag: str, head: str, windows_zip: Path | None, linux_tar: Path | None) -> bool:
+    """Says whether out/dist/<tag>/ holds the packages that package made from HEAD.
+
+    A given zip or tarball must also be the one that package copied there.
+    """
+    folder = DIST / tag
+    made_from = folder / "commit.txt"
+    if not made_from.is_file() or made_from.read_text().strip() != head:
+        return False
+    for given, name in ((windows_zip, WINDOWS_PKG), (linux_tar, LINUX_PKG)):
+        copy = folder / name
+        if given and not (given.is_file() and copy.is_file()):
+            return False
+        if given and not filecmp.cmp(given, copy, shallow=False):
+            return False
+    return True
+
+
+def publish(tag: str, windows_zip: Path | None, linux_tar: Path | None, dry_run: bool) -> None:
+    head = release_commit(tag)
+    folder = DIST / tag
+    if already_packaged(tag, head, windows_zip, linux_tar):
+        print(f"== the packages of out/dist/{tag}/ were made from HEAD, so nothing is built")
+    elif windows_zip is None:
+        refuse(f"out/dist/{tag}/ holds no packages made from HEAD: give --windows-zip to build")
+    else:
+        package(tag, windows_zip, linux_tar, record=False)
+    packages = [folder / MACOS_PKG, folder / LINUX_PKG, folder / WINDOWS_PKG]
+    for file in [*packages, folder / SUMS]:
+        if not file.is_file():
+            refuse(f"no {file.relative_to(ROOT)}: run package {tag} again")
+    if (folder / SUMS).read_text() != sha256sums(packages):
+        refuse(f"{SUMS} does not match the packages: run package {tag} again")
+    check_packages(packages, record=False)
+
+    origin = git("remote", "get-url", "origin")
+    repo = re.sub(r"^(git@github\.com:|https://github\.com/)|\.git$", "", origin)
+    create = ["gh", "release", "create", tag, "--repo", repo, "--draft", "--verify-tag"]
+    create += ["--generate-notes", "--title", tag, *map(str, packages), str(folder / SUMS)]
+    commands = [
+        ["git", "tag", "-a", tag, "-m", tag],
+        ["git", "push", "-q", "origin", tag],
+        create,
+        ["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"],
+    ]
+    print(f"== publish {tag}")
+    for command in commands:
+        print(("would run: " if dry_run else "$ ") + shlex.join(command))
+        if not dry_run:
+            run(*command)
+    if dry_run:
+        print("dry run: no tag, no push and no release")
+    else:
+        print(f"published https://github.com/{repo}/releases/tag/{tag}")
+
+
+def main() -> None:
+    if len(sys.argv) == 1:
+        sys.exit(__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check")
+    check.add_argument("packages", nargs="+", type=Path)
+    check.add_argument("--record", action="store_true")
+    pack = commands.add_parser("package")
+    pack.add_argument("tag")
+    pack.add_argument("--windows-zip", required=True, type=Path)
+    pack.add_argument("--linux-tar", type=Path)
+    pack.add_argument("--record", action="store_true")
+    pub = commands.add_parser("publish")
+    pub.add_argument("tag")
+    pub.add_argument("--windows-zip", type=Path)
+    pub.add_argument("--linux-tar", type=Path)
+    pub.add_argument("--dry-run", action="store_true")
+    arguments = parser.parse_args()
+    if arguments.command == "check":
+        check_packages(arguments.packages, arguments.record)
+    elif arguments.command == "package":
+        package(arguments.tag, arguments.windows_zip, arguments.linux_tar, arguments.record)
+    else:
+        publish(arguments.tag, arguments.windows_zip, arguments.linux_tar, arguments.dry_run)
+
+
+if __name__ == "__main__":
+    main()

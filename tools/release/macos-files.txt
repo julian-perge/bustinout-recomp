@@ -1,7 +1,12 @@
 SimsBustinOut-macos-arm64/
+SimsBustinOut-macos-arm64/README.md
+SimsBustinOut-macos-arm64/READ_ME_FIRST.txt
+SimsBustinOut-macos-arm64/SimsBustinOut
+SimsBustinOut-macos-arm64/THIRD_PARTY.txt
 SimsBustinOut-macos-arm64/assets/
 SimsBustinOut-macos-arm64/assets/PUT_YOUR_GAME_HERE.txt
 SimsBustinOut-macos-arm64/compiler/
+SimsBustinOut-macos-arm64/compiler/SimsBustinOut_host.cpp
 SimsBustinOut-macos-arm64/compiler/clang_compile.txt
 SimsBustinOut-macos-arm64/compiler/clang_link.txt
 SimsBustinOut-macos-arm64/compiler/config/
@@ -21,7 +26,6 @@ SimsBustinOut-macos-arm64/compiler/include/freestanding/cstdint
 SimsBustinOut-macos-arm64/compiler/include/freestanding/cstring
 SimsBustinOut-macos-arm64/compiler/include/freestanding/limits
 SimsBustinOut-macos-arm64/compiler/include/freestanding/type_traits
-SimsBustinOut-macos-arm64/compiler/SimsBustinOut_host.cpp
 SimsBustinOut-macos-arm64/compiler/xbe_recomp
 SimsBustinOut-macos-arm64/compiler/xdk/
 SimsBustinOut-macos-arm64/compiler/xdk/4831/
@@ -32,7 +36,3 @@ SimsBustinOut-macos-arm64/compiler/xdk/5659/
 SimsBustinOut-macos-arm64/compiler/xdk/5659/layout.toml
 SimsBustinOut-macos-arm64/compiler/xdk/5849/
 SimsBustinOut-macos-arm64/compiler/xdk/5849/layout.toml
-SimsBustinOut-macos-arm64/READ_ME_FIRST.txt
-SimsBustinOut-macos-arm64/README.md
-SimsBustinOut-macos-arm64/SimsBustinOut
-SimsBustinOut-macos-arm64/THIRD_PARTY.txt

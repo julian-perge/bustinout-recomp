@@ -291,17 +291,19 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    written and committed for this XBE, so step 4 does not need to regenerate it.
 
 5. Publish a release of this fork with
-   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`, on a Mac. The zip
-   comes from `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build
-   of the `windows-cross` preset (`docs/toolchain.md`). The script runs `tools/check_macos.sh all`,
-   packs the macOS zip, and builds and packs the Linux tarball in an amd64 container on the podman
-   machine (`tools/release/Containerfile.linux`). No package carries translated game code: each
+   `uv run tools/release/release.py publish <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`, on a
+   Mac. `tools/release/README.md` has the steps. The zip comes from `release.bat` on a Windows
+   PC, or from `./release.sh windows` on Linux after a build of the `windows-cross` preset
+   (`docs/toolchain.md`). The script runs `tools/check_macos.sh all`, packs the macOS zip, and
+   builds and packs the Linux tarball in an amd64 container on the podman machine
+   (`tools/release/Containerfile.linux`). No package carries translated game code: each
    executable builds it from the player's disc at first start. The script checks each package
    against the lists in `tools/release/` (file list, the XBE SHA-1 in the executable, the
    libraries it loads, no game files), and checks that the macOS and Linux executables hold no
    `sub_` symbol and are below 16 MB. Then it tags, pushes the tag and publishes a GitHub release
-   with the three packages. `--no-publish` stops after the checks, and `--record` writes the lists
-   from new packages for review.
+   with the three packages and `SHA256SUMS.txt`. `--dry-run` prints the git and gh commands of that
+   last step instead of running them, `package` in place of `publish` stops after the checks, and
+   `--record` writes the lists from new packages for review.
 
 ## Working on the port
 
