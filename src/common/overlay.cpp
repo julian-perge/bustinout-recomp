@@ -50,27 +50,26 @@ std::atomic<bool> g_settings_up{false};
 
 // the settings panel edits a copy and only writes it back on Apply, so a half typed resolution
 // never reaches the renderer
+constexpr int kDisplayMaximum = 0;
 struct Draft {
     app::DisplayMode mode = app::DisplayMode::Borderless;
     uint32_t width = 0, height = 0;
-    int aspect = 0;  // app::Aspect
+    int aspect = 0;
     bool ultrawide = true;
     bool vsync = true;
     uint32_t fps_cap = 60;
     int render_percent = 100;
     uint32_t aniso = 0;
-    int hdr = 0;            // app::HdrMode
-    int paper_white = 200;  // nits
-    int peak = 0;           // nits, 0 is the display's own maximum
+    int hdr = 0;
+    int paper_white_nits = 200;
+    int peak_nits = kDisplayMaximum;
 };
 Draft g_draft;
-// The SDK has HDR output in its Direct3D 12 renderer on Windows only, so the HDR rows are drawn on Windows alone.
 #ifdef _WIN32
 constexpr bool kHdrRows = true;
 #else
 constexpr bool kHdrRows = false;
 #endif
-// The row labels of the panel are logged once each time it opens, so a check can read which rows a platform draws.
 bool g_log_rows = false;
 char g_rows[512] = "";
 app::Mode g_desktop{0, 0};   // read when the panel opens: the mode lookup is a syscall
@@ -86,8 +85,7 @@ constexpr uint32_t kFpsCaps[] = {0, 30, 60, 72, 120, 144, 165, 240};
 constexpr uint32_t kAniso[] = {0, 2, 4, 8, 16};
 const char* const kAnisoNames[] = {"As the game asks", "2x", "4x", "8x", "16x"};
 const char* const kModeNames[] = {"Fullscreen", "Borderless", "Windowed"};
-const char* const kHdrLabels[] = {"Off", "Auto", "On"};  // by app::HdrMode
-// The peak slider offers 0 (the display's own maximum) and 100 to 2000 nits in steps of 50.
+const char* const kHdrLabels[] = {"Off", "Auto", "On"};
 constexpr int kPeakMin = 100, kPeakMax = 2000, kNitStep = 50;
 
 // the dark style this overlay wears, built once at scale 1 and rescaled from it
@@ -293,8 +291,8 @@ void SyncDraft() {
     g_draft.render_percent = int(s.render_percent);
     g_draft.aniso = s.aniso;
     g_draft.hdr = int(s.hdr);
-    g_draft.paper_white = int(app::PaperWhiteNits());
-    g_draft.peak = int(app::PeakNits());
+    g_draft.paper_white_nits = int(app::PaperWhiteNits());
+    g_draft.peak_nits = int(app::PeakNits());
     g_desktop = app::Desktop();
     g_status[0] = '\0';
     g_status_left = 0.0f;
@@ -319,11 +317,10 @@ void Apply() {
     s.fps_cap = g_draft.fps_cap;
     s.render_percent = uint32_t(std::max(g_draft.render_percent, 1));
     s.aniso = g_draft.aniso;
-    // Without the HDR rows the three HDR keys of settings.toml stay as the file has them.
     if (kHdrRows) {
         s.hdr = app::HdrMode(g_draft.hdr);
-        s.hdr_paper_white = uint32_t(g_draft.paper_white);
-        s.hdr_peak = uint32_t(g_draft.peak);
+        s.hdr_paper_white = uint32_t(g_draft.paper_white_nits);
+        s.hdr_peak = uint32_t(g_draft.peak_nits);
     }
     if (relayout) app::ApplyDisplay();
 }
@@ -421,14 +418,13 @@ void DrawDisplay() {
 void DrawHdr() {
     Row("HDR");
     ImGui::Combo("##hdr", &g_draft.hdr, kHdrLabels, int(std::size(kHdrLabels)));
-    // The status is what the renderer made of the applied setting, not of the draft.
-    const app::HdrStatus hdr = app::Hdr();
+    const app::HdrStatus applied = app::Hdr();
     char status[200];
-    if (hdr.active && *hdr.why) std::snprintf(status, sizeof status, "HDR is on: %s.", hdr.why);
-    else if (hdr.active && hdr.display_max_nits)
-        std::snprintf(status, sizeof status, "HDR is on: this display peaks at %u nits.", hdr.display_max_nits);
-    else if (hdr.active) std::snprintf(status, sizeof status, "HDR is on: this display does not report its peak.");
-    else if (*hdr.why) std::snprintf(status, sizeof status, "HDR is off: %s.", hdr.why);
+    if (applied.active && *applied.why) std::snprintf(status, sizeof status, "HDR is on: %s.", applied.why);
+    else if (applied.active && applied.display_max_nits)
+        std::snprintf(status, sizeof status, "HDR is on: this display peaks at %u nits.", applied.display_max_nits);
+    else if (applied.active) std::snprintf(status, sizeof status, "HDR is on: this display does not report its peak.");
+    else if (*applied.why) std::snprintf(status, sizeof status, "HDR is off: %s.", applied.why);
     else std::snprintf(status, sizeof status, "HDR is off.");
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(status);
@@ -436,20 +432,23 @@ void DrawHdr() {
     Note("Auto uses HDR while Windows runs the display of the window in HDR. On asks for it on any display. "
          "It needs the Direct3D 12 renderer.");
 
-    ImGui::BeginDisabled(!hdr.active);
+    ImGui::BeginDisabled(!applied.active);
     Row("Paper white");
-    if (ImGui::SliderInt("##paperwhite", &g_draft.paper_white, 80, 480, "%d nits", ImGuiSliderFlags_AlwaysClamp))
-        g_draft.paper_white = (g_draft.paper_white + 5) / 10 * 10;
+    if (ImGui::SliderInt("##paperwhite", &g_draft.paper_white_nits, 80, 480, "%d nits", ImGuiSliderFlags_AlwaysClamp))
+        g_draft.paper_white_nits = (g_draft.paper_white_nits + 5) / 10 * 10;
     Note("How bright the game's white is shown in HDR.");
 
     Row("Peak brightness");
     char text[48];
-    if (g_draft.peak) std::snprintf(text, sizeof text, "%%d nits");
-    else if (hdr.display_max_nits) std::snprintf(text, sizeof text, "Display maximum (%u nits)", hdr.display_max_nits);
+    if (g_draft.peak_nits != kDisplayMaximum) std::snprintf(text, sizeof text, "%%d nits");
+    else if (applied.display_max_nits)
+        std::snprintf(text, sizeof text, "Display maximum (%u nits)", applied.display_max_nits);
     else std::snprintf(text, sizeof text, "Display maximum");
-    if (ImGui::SliderInt("##peak", &g_draft.peak, 0, kPeakMax, text, ImGuiSliderFlags_AlwaysClamp)) {
-        if (g_draft.peak < kPeakMin) g_draft.peak = g_draft.peak < kPeakMin / 2 ? 0 : kPeakMin;
-        else g_draft.peak = (g_draft.peak + kNitStep / 2) / kNitStep * kNitStep;
+    if (ImGui::SliderInt("##peak", &g_draft.peak_nits, kDisplayMaximum, kPeakMax, text,
+                         ImGuiSliderFlags_AlwaysClamp)) {
+        if (g_draft.peak_nits < kPeakMin)
+            g_draft.peak_nits = g_draft.peak_nits < kPeakMin / 2 ? kDisplayMaximum : kPeakMin;
+        else g_draft.peak_nits = (g_draft.peak_nits + kNitStep / 2) / kNitStep * kNitStep;
     }
     Note("The brightest the picture gets in HDR. The far left is the display's own maximum.");
     ImGui::EndDisabled();
@@ -634,10 +633,6 @@ void PanelCommand(const char* command) {
     }
 }
 
-// SIMSBO_PANEL=<file>: a check works the settings panel on a machine that gives it no keyboard and no mouse. Each new
-// line of the file is one command: open, close, aspect_ratio=<name>, ultrawide=<0 or 1>, resolution=<width>x<height>,
-// apply or save. A value goes into the draft of the panel, which is where a click on its row puts it. apply and save
-// do what the two buttons do.
 void ReadPanelCommands() {
     static const char* path = std::getenv("SIMSBO_PANEL");
     if (!path || !path[0]) return;
@@ -645,13 +640,14 @@ void ReadPanelCommands() {
     if (++frames % 15) return;
     FILE* f = std::fopen(path, "r");
     if (!f) return;
-    static int done = 0;  // lines already carried out
+    static int lines_done = 0;
     char line[64];
     for (int n = 1; std::fgets(line, sizeof line, f); n++) {
         size_t length = std::strlen(line);
-        if (!length || line[length - 1] != '\n') break;  // the writer has not finished this line
-        if (n <= done) continue;
-        done = n;
+        bool line_complete = length && line[length - 1] == '\n';
+        if (!line_complete) break;
+        if (n <= lines_done) continue;
+        lines_done = n;
         line[length - 1] = '\0';
         PanelCommand(line);
     }
