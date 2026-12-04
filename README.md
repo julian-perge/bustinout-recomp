@@ -273,8 +273,7 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB unpacked,
    most of it libLLVM), and the first start builds the game code with them. The zip needs no
    Visual C++ redistributable. Its first start takes longer than the one of the `windows-cross`
-   zip, and the game runs at the same speed (the numbers are in the MinGW issue,
-   julian-perge/bustinout-recomp#15 and julian-perge/urbz-recomp#11).
+   zip, and the game runs at the same speed (the numbers are on julian-perge/bustinout-recomp#15).
 
    **Linux** (native Vulkan + SDL3, no Wine):
    ```

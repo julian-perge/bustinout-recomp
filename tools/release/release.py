@@ -17,9 +17,10 @@ Run it with uv. One release is one command:
 
 <tag> is v<major>.<minor>.<patch>-jp.<n>.
 
-check    Checks packages that exist, on macOS or on Linux. The name of a package says which
-         system it is for: SimsBustinOut-macos-arm64.zip, SimsBustinOut-linux-x64.tar.zst,
-         SimsBustinOut-win64-mingw.zip, and any other .zip is the Windows package.
+check    Checks packages that exist, on macOS, on Linux or in the MSYS2 UCRT64 shell. The
+         name of a package says which system it is for: SimsBustinOut-macos-arm64.zip,
+         SimsBustinOut-linux-x64.tar.zst, SimsBustinOut-win64-mingw.zip, and any other .zip is the
+         Windows package.
 package  Builds and checks the packages, and publishes nothing. It builds each package that is
          not given as a file:
            macOS    on a Mac only. It runs tools/check_macos.sh all (builds the macOS build,
@@ -649,8 +650,13 @@ def main() -> None:
     if arguments.command == "check":
         check_packages(arguments.packages, arguments.record)
         return
-    given = (arguments.windows_zip, arguments.linux_tar, arguments.macos_zip, arguments.no_macos)
-    given += (arguments.mingw_zip,)
+    given = (
+        arguments.windows_zip,
+        arguments.linux_tar,
+        arguments.macos_zip,
+        arguments.no_macos,
+        arguments.mingw_zip,
+    )
     if arguments.command == "package":
         package(arguments.tag, *given, arguments.record)
     else:
