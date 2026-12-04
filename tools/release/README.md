@@ -1,14 +1,15 @@
 # Releases
 
 `release.py` checks, packages and publishes a release of this fork: the macOS zip, the Linux
-tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out. Run it
+tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out, and
+`--mingw-zip` adds the MinGW zip. Run it
 with no argument for its usage text, which lists every option and every refusal.
 
 The script needs `uv`, `git`, `gh` and `assets/default.xbe`. `package`, and a `publish` that
 builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
 the Windows zip on Linux only. The Linux tarball builds on a Linux x64 machine itself, and
-elsewhere in a podman container. `check` runs on macOS and on Linux, where it needs
-`llvm-objdump` to read the macOS and Windows executables.
+elsewhere in a podman container. `check` runs on macOS, on Linux and in the MSYS2 UCRT64
+shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the executables.
 
 ## One release
 
@@ -64,6 +65,24 @@ uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --dry-run
 `--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
 passed there, so a release made on Linux can carry the macOS zip too.
 
+## The MinGW zip
+
+The MinGW zip is a second Windows package, beside the Windows zip. It is built in the MSYS2 UCRT64
+shell of a Windows PC, with MinGW and nothing from Visual Studio, and it needs no Visual C++
+runtime. The runner on Linux cannot build it, so a release has it only when `--mingw-zip` gives it:
+
+```
+./build.sh             # the mingw-release preset in the UCRT64 shell
+./release.sh mingw     # SimsBustinOut-win64-mingw.zip
+uv run tools/release/release.py check SimsBustinOut-win64-mingw.zip
+```
+
+Copy the zip to the machine that publishes, and add `--mingw-zip SimsBustinOut-win64-mingw.zip` to
+`package` or `publish`. `check` compares the zip with `mingw-files.txt` and `mingw-imports.txt`.
+The exe links libstdc++, libgcc and winpthread statically, so it imports only DLLs of Windows.
+`compiler/` holds `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load. A new
+major version of MSYS2's LLVM changes the name `libLLVM-23.dll`, and then `mingw-files.txt` too.
+
 ## The floor of the Linux package
 
 The Linux package starts on Ubuntu 22.04, Debian 12 and newer distributions. That is glibc 2.35 and
@@ -111,7 +130,7 @@ To move the floor, change these together: the base image of `Containerfile.linux
 
 | File | Content |
 |---|---|
-| `macos-files.txt`, `linux-files.txt`, `windows-files.txt` | the names in each package |
+| `macos-files.txt`, `linux-files.txt`, `windows-files.txt`, `mingw-files.txt` | the names in each package |
 | `linux-needed.txt` | the libraries that the Linux executable loads |
-| `windows-imports.txt` | the DLLs that the Windows exe imports |
+| `windows-imports.txt`, `mingw-imports.txt` | the DLLs that the exe of each Windows package imports |
 | `Containerfile.linux` | the image of the Linux x64 build, at the floor of the Linux package |

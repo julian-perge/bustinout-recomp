@@ -258,6 +258,24 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    builds `SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
    README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
 
+   **Windows with MinGW** (the same Direct3D 12 / XAudio2 game, built with nothing from Visual
+   Studio). In the MSYS2 UCRT64 shell:
+   ```
+   pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
+       mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-7zip
+   ./build.sh
+   ```
+   In that shell `build.sh` takes the `mingw-release` preset and builds `SimsBustinOut.exe` into
+   `out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
+   the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
+   `SimsBustinOut-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+   `assets/` folder and the `compiler` folder, without `SimsBustinOut.dll`. The compiler folder holds
+   `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB unpacked,
+   most of it libLLVM), and the first start builds the game code with them. The zip needs no
+   Visual C++ redistributable. Its first start takes longer than the one of the `windows-cross`
+   zip, and the game runs at the same speed (the numbers are in the MinGW issue,
+   julian-perge/bustinout-recomp#15 and julian-perge/urbz-recomp#11).
+
    **Linux** (native Vulkan + SDL3, no Wine):
    ```
    ./build.sh
@@ -299,7 +317,8 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    builds and packs the Linux tarball in an amd64 container on the podman machine
    (`tools/release/Containerfile.linux`). With `--no-macos`, the script runs on a Linux x64
    machine instead: it leaves the macOS zip out and builds the Windows zip and the Linux tarball
-   there. No package carries translated game code: each
+   there. `--mingw-zip <zip>` adds the zip of `./release.sh mingw` as one more package. No package
+   carries translated game code: each
    executable builds it from the player's disc at first start. The script checks each package
    against the lists in `tools/release/` (file list, the XBE SHA-1 in the executable, the
    libraries it loads, no game files), and checks that the macOS and Linux executables hold no
