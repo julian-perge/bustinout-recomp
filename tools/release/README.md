@@ -24,7 +24,7 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    ```
 
 3. See what the release does, with no tag and no release. This run builds and checks the three
-   packages, and prints the git and gh commands of the last step:
+   packages, and prints the gh commands of the last step:
 
    ```
    uv run tools/release/release.py publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip --dry-run
@@ -35,6 +35,11 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    ```
    uv run tools/release/release.py publish v0.1.0-jp.2
    ```
+
+   `publish` pushes no tag. It makes a draft release of HEAD and publishes it, and GitHub makes
+   the tag at HEAD then. With `--draft` it stops at the draft: the tag appears when you click
+   **Publish release** on GitHub. A draft that you delete leaves no tag, so the next run can use
+   the same tag. `publish` refuses a tag that has a release already, a draft too.
 
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
@@ -60,6 +65,17 @@ releases come from there with no macOS zip:
 
 ```
 uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --dry-run
+```
+
+The release workflow builds the two packages at the same time, in one job each, with
+`--only`. A third job gives the two files to `publish`, which checks them again and builds
+nothing:
+
+```
+uv run tools/release/release.py package v0.1.0-jp.2 --only linux
+uv run tools/release/release.py package v0.1.0-jp.2 --only windows
+uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --draft \
+    --linux-tar SimsBustinOut-linux-x64.tar.zst --windows-zip SimsBustinOut-win64.zip
 ```
 
 `--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
@@ -121,7 +137,10 @@ To move the floor, change these together: the base image of `Containerfile.linux
 
 - `package <tag>` builds and checks like step 3, on any branch and with changes in the work
   tree. `publish` builds again unless the packages were made from the commit
-  that it tags.
+  that it releases.
+- `package <tag> --only linux` or `--only windows` builds and checks that one package into
+  `out/dist/<tag>/`. It writes no `SHA256SUMS.txt`, so `publish` takes the package only as a
+  file that is given with `--linux-tar` or `--windows-zip`.
 - `check <package>...` checks packages that exist.
 - `check --record <package>...` writes the lists below from the packages. Use it when a file, a
   library or a DLL import of a package changed on purpose. Review the diff and commit it.
