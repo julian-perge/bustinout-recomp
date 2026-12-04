@@ -1,0 +1,1 @@
+This branch checks that a pull request starts no job on a self-hosted runner. It gets closed without a merge.
