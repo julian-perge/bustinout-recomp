@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Package the native Linux build for release, the native macOS build, and the Windows build
-# of the windows-cross preset. The Windows counterpart is release.bat. No package holds the
+# Package the native Linux build for release, the native macOS build, the Windows build
+# of the windows-cross preset, and the Windows build of the mingw-release preset. The Windows
+# counterpart of the windows-cross package is release.bat. No package holds the
 # game's translated code: each has the compiler folder, and the first start builds the code
 # from the player's own game files.
 #
@@ -10,8 +11,10 @@
 #   ./release.sh windows   SimsBustinOut.zip alone, on a machine that built only the
 #                          windows-cross preset
 #   ./release.sh macos     SimsBustinOut-macos-arm64.zip from out/build/macos-release
+#   ./release.sh mingw     SimsBustinOut-win64-mingw.zip from out/build/mingw-release, in the
+#                          MSYS2 UCRT64 shell; the same as "./release.sh" there
 #
-#   tools: 7z for the Windows zip; nothing else beyond the build itself; run from the repo root
+#   tools: 7z for the Windows zips; nothing else beyond the build itself; run from the repo root
 #
 # The binary needs a shader compiler at run time: the Vulkan backend translates the
 # title's shaders to SPIR-V through glslang (sdk/runtime/gpu/spirv.cpp), so glslang,
@@ -45,6 +48,26 @@ package_windows() {
     rm -f "$EXE.zip"
     (cd "$stage" && 7z a -tzip -bso0 -bsp0 "../../../$EXE.zip" ./* >/dev/null)
     echo "wrote $EXE.zip ($(du -h "$EXE.zip" | cut -f1))"
+}
+
+# The MinGW zip from the mingw-release preset. Its exe links the C++ runtime statically, so the
+# zip has no runtime DLLs. The compiler folder holds clang.exe and ld.lld.exe of MSYS2 and the
+# MSYS2 DLLs that they load.
+package_mingw() {
+    local build="out/build/mingw-release" stage="out/package/mingw" zip="$EXE-win64-mingw.zip"
+    command -v 7z >/dev/null || { echo "7z not found - install it (UCRT64: pacman -S mingw-w64-ucrt-x86_64-7zip)"; exit 1; }
+    [ -f "$build/$EXE.exe" ] && [ -f "$build/compiler/ld.lld.exe" ] ||
+        { echo "no MinGW build in $build - build first: ./build.sh"; exit 1; }
+    rm -rf "$stage"
+    mkdir -p "$stage/assets"
+    cp "$build/$EXE.exe" "$build/dxcompiler.dll" "$build/dxil.dll" README.md "$stage/"
+    cp "$(cat "$build/sdk_dir.txt")/THIRD_PARTY.txt" "$stage/"
+    # the compiler folder without its work folder: no game code goes in the zip
+    cp -r "$build/compiler" "$stage/"
+    rm -rf "$stage/compiler/work"
+    rm -f "$zip"
+    (cd "$stage" && 7z a -tzip -bso0 -bsp0 "../../../$zip" ./* >/dev/null)
+    echo "wrote $zip ($(du -h "$zip" | cut -f1))"
 }
 
 # The macOS zip from the macos-release preset. Its compiler folder holds no compiler: the
@@ -90,13 +113,17 @@ if [ "${1:-}" = "macos" ] || { [ $# -eq 0 ] && [ "$(uname -s)" = "Darwin" ]; }; 
     package_macos
     exit 0
 fi
+if [ "${1:-}" = "mingw" ] || { [ $# -eq 0 ] && [ "${MSYSTEM:-}" = "UCRT64" ]; }; then
+    package_mingw
+    exit 0
+fi
 if [ "${1:-}" = "windows" ]; then
     [ -f "$WINEXE" ] || { echo "no $WINEXE - build first: cmake --preset windows-cross && cmake --build --preset windows-cross"; exit 1; }
     package_windows
     exit 0
 fi
 if [ $# -gt 0 ] && [ ! -d "$1" ]; then
-    echo "usage: ./release.sh [windows | macos | <folder of a linux-release build>]"
+    echo "usage: ./release.sh [windows | mingw | macos | <folder of a linux-release build>]"
     exit 1
 fi
 
