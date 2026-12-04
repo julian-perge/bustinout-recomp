@@ -14,9 +14,10 @@ macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh househol
 `docs/` still describe the old SDK. On this branch:
 
 - `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys again
-  (julian-perge/XboxXBERecomp#26), and the F1 panel has no rows for them yet (#26). The picture is 16:9,
-  or 4:3 for `aspect_ratio = "4:3"`, with black bars where the window has another shape. `hdr` works in
-  the Direct3D 12 renderer on Windows.
+  (julian-perge/XboxXBERecomp#26), and the F1 panel has the aspect ratio and ultrawide rows again. The
+  HDR rows are drawn on Windows only. The picture is 16:9, or 4:3 for `aspect_ratio = "4:3"`, with black
+  bars where the window has another shape. `hdr` works in the Direct3D 12 renderer on Windows.
+  `tools/check_macos.sh display` checks the rows and the picture on macOS.
 - The Hor+ hook in `src/game/hooks.cpp` and its `SIMSBO_NO_WIDE` switch are gone.
 - Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
   `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
@@ -61,6 +62,9 @@ runs on:
   draws per frame. The check saves the frame that reached the screen as `household.png`.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive
   in the XINPUT state that the game reads, and START from that gamepad opens the main menu.
+- `display`: in a loaded household the aspect ratio, ultrawide and resolution rows of the F1 panel
+  are changed, and after each change the picture in the window has the place and size that the
+  settings give it. The panel has no HDR row, and Save writes the rows to `settings.toml`.
 - `firststart`: the executable with the `compiler` folder and no library builds the library
   behind its progress window, starts on A from the gamepad, reaches a loaded household, and
   builds nothing on the second start.
@@ -306,7 +310,7 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    `SimsBustinOut.dylib` into `out/build/macos-release`. clang comes from the Xcode command
    line tools. CMake downloads and builds SDL3 and glslang itself, and links both statically.
    Start the game with `./out/build/macos-release/SimsBustinOut`.
-   `tools/check_macos.sh` (modes `build`, `household`, `pad`, `firststart`, `interrupt`,
+   `tools/check_macos.sh` (modes `build`, `household`, `pad`, `display`, `firststart`, `interrupt`,
    `tools`, `package`) checks the result; every mode but `build` needs `uv` and starts the
    game for some minutes. `./release.sh macos` packs `SimsBustinOut-macos-arm64.zip`: the
    executable and the `compiler` folder, without the library.

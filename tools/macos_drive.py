@@ -12,6 +12,7 @@
   macos_drive.py quarantine --bin BIN --stage DIR --evidence DIR
   macos_drive.py tools      --bin BIN --stage DIR --evidence DIR
   macos_drive.py update     --bin BIN --stage DIR --evidence DIR
+  macos_drive.py display    --bin BIN --stage DIR --evidence DIR
   macos_drive.py frame FILE
 
 household and pad run the game with the game code library that build.sh made. firststart,
@@ -20,7 +21,14 @@ no library, so the first start builds the game code from the disc files. quarant
 those files as a browser download does. tools hides the compiler of the Mac from the game at
 first, as on a Mac without Apple's Command Line Tools, and then has the game delete its compiler
 folder from the ready page. update changes files of the compiler folder after a first start, as
-a newer release does when it is unpacked over the game.
+a newer release does when it is unpacked over the game. display walks into a loaded household
+and changes the aspect ratio, ultrawide and resolution rows of the F1 panel there (SIMSBO_PANEL).
+It checks the place and size of the picture in the window after each change (XBE_CAPTURE_PRESENT),
+that the panel has no HDR row, that an hdr setting is logged as without effect, and that Save
+writes the rows to settings.toml and keeps the HDR keys.
+
+SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
+example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
 
 The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
 for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), SIMSBO_STEP
@@ -60,6 +68,9 @@ TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
+
+
+WINDOW_SETTINGS = 'display_mode = "windowed"\nwidth = {width}\nheight = {height}\nfps_cap = 60\nvsync = true\n'
 
 
 def say(text):
@@ -170,7 +181,7 @@ class Game:
     """
 
     def __init__(self, binary, stage, extra_env, code="library", keep=False, log="run.log", xbe=None,
-                 quarantined=False):
+                 quarantined=False, settings=None):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
@@ -182,7 +193,7 @@ class Game:
         self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / self.exe.name
         if not keep:
-            self.fill(code, xbe)
+            self.fill(code, xbe, settings)
         if quarantined:
             subprocess.run(["xattr", "-rw", "com.apple.quarantine", "0083;00000000;Safari;",
                             str(self.exe), str(self.stage / "compiler")], check=True)
@@ -209,7 +220,7 @@ class Game:
         self.started = time.time()
         say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
-    def fill(self, code, xbe):
+    def fill(self, code, xbe, settings):
         """A fresh stage folder: the game looks for its hard disk, logs and settings beside the executable."""
         shutil.rmtree(self.stage, ignore_errors=True)
         self.stage.mkdir(parents=True)
@@ -233,8 +244,9 @@ class Game:
         cache = self.binary.parent / "shadercache"
         cache.mkdir(exist_ok=True)
         (self.stage / "shadercache").symlink_to(cache)
-        (self.stage / "settings.toml").write_text(
-            'display_mode = "windowed"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n')
+        if settings is None:
+            settings = WINDOW_SETTINGS.format(width=1280, height=960) + os.environ.get("SIMSBO_SETTINGS", "") + "\n"
+        (self.stage / "settings.toml").write_text(settings)
 
     def alive(self):
         return self.proc.poll() is None
@@ -960,10 +972,188 @@ def interrupt(args):
     return 0
 
 
+def picture_box(setting, width, height):
+    """(x, y, width, height) of the picture in a window for an aspect_ratio setting.
+
+    The SDK presents a 16:9 picture, or a 4:3 one for the setting 4:3 and for auto in a window narrower than 3:2.
+    The picture is as large as the window allows and is in its middle. The game has no wider view in this build.
+    """
+    wide = width * 2 >= height * 3 if setting == "auto" else setting != "4:3"
+    aspect = 16 / 9 if wide else 4 / 3
+    w = min(width, height * aspect)
+    h = w / aspect
+    return round((width - w) / 2), round((height - h) / 2), round(w), round(h)
+
+
+def lit_box(bmp):
+    """(x, y, width, height) of the part of a picture that is not black, or None for a black one."""
+    box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+    return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
+
+
+class Panel:
+    """The F1 settings panel, worked through the file that SIMSBO_PANEL names."""
+
+    def __init__(self, game):
+        self.game = game
+        self.path = game.stage / "panel.txt"
+        self.sent = 0
+
+    def send(self, *commands):
+        """True when the game has logged each command."""
+        with open(self.path, "a") as f:
+            for c in commands:
+                f.write(c + "\n")
+        self.sent += len(commands)
+        end = time.time() + 10
+        while time.time() < end:
+            if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
+                return True
+            time.sleep(0.1)
+        return False
+
+
+def fresh_present(game, timeout=15):
+    """The window picture of a capture that started after this call, or None."""
+    seen = set(game.captures())
+    end = time.time() + timeout
+    while time.time() < end and game.alive():
+        # The first new capture can hold a frame from before the call.
+        new = [d for d in game.captures() if d not in seen]
+        if len(new) >= 2 and (new[1] / "present.bmp").exists():
+            return new[1] / "present.bmp"
+        time.sleep(0.2)
+    return None
+
+
+def measure(game, setting, width, height, png):
+    """True when the picture in the window is where picture_box says. The window picture is saved as png."""
+    want = picture_box(setting, width, height)
+    got = None
+    for _ in range(4):
+        bmp = fresh_present(game)
+        if bmp is None:
+            break
+        img = Image.open(bmp)
+        img.convert("RGB").save(png)
+        if img.size != (width, height):
+            say(f"FAIL: the window picture is {img.size[0]}x{img.size[1]}, the window was set to {width}x{height}")
+            return False
+        got = lit_box(bmp)
+        # A picture can have a dark line at an edge, so each side may be 2 pixels inside.
+        if got and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2])) and \
+                all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:])):
+            say(f"PASS: {width}x{height} window, aspect_ratio {setting}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
+                f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})")
+            return True
+    say(f"FAIL: {width}x{height} window, aspect_ratio {setting}: picture {got}, expected {want} (x, y, width, height)")
+    return False
+
+
+OLD_KEYS = 'aspect_ratio = "21:9"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
+# The commands for the panel, in order. Each one is applied, and then the picture in the window is measured.
+DISPLAY_CHANGES = [
+    "aspect_ratio=4:3", "aspect_ratio=16:10", "aspect_ratio=16:9", "aspect_ratio=32:9", "ultrawide=1",
+    "aspect_ratio=auto",
+    "resolution=1680x720", "ultrawide=0", "aspect_ratio=4:3", "aspect_ratio=21:9",
+    "resolution=1280x960", "aspect_ratio=auto", "aspect_ratio=16:9", "aspect_ratio=4:3",
+]
+
+
+def display_rows(game, panel, evidence):
+    """True when the rows of the panel, each change of them and Save do what they must."""
+    width, height, setting, ultrawide = 1280, 720, "21:9", "false"
+    for line in OLD_KEYS.splitlines():
+        logged = line.replace('"', "'")
+        if logged not in game.text():
+            say(f"FAIL: the log does not show the loaded setting {logged}")
+            return False
+    say(f"PASS: the game loaded {', '.join(OLD_KEYS.splitlines())}")
+    if not (m := re.search(r"vulkan: hdr = on has no effect.*", game.text())):
+        say("FAIL: the log does not say that hdr = on has no effect")
+        return False
+    say(f"PASS: log line: {m.group(0)}")
+    if not measure(game, setting, width, height, evidence / "01-start.png"):
+        return False
+
+    if not panel.send("open"):
+        say("FAIL: the game did not open the settings panel")
+        return False
+    rows = None
+    end = time.time() + 5
+    while rows is None and time.time() < end:
+        rows = re.search(r"overlay: the settings panel draws the rows (.*)", game.text())
+        time.sleep(0.2)
+    labels = rows.group(1).split(", ") if rows else []
+    if "Aspect ratio" not in labels or "Ultrawide" not in labels:
+        say(f"FAIL: the settings panel has no Aspect ratio or no Ultrawide row: {labels}")
+        return False
+    if hdr := [label for label in labels if "HDR" in label or label in ("Paper white", "Peak brightness")]:
+        say(f"FAIL: the settings panel draws HDR rows on macOS: {hdr}")
+        return False
+    say(f"PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row: {', '.join(labels)}")
+    if (shot := fresh_present(game)) is None:
+        say("FAIL: no capture of the window with the settings panel")
+        return False
+    Image.open(shot).convert("RGB").save(evidence / "02-panel.png")
+    say(f"PASS: wrote {evidence / '02-panel.png'}")
+
+    for number, command in enumerate(DISPLAY_CHANGES, 3):
+        key, value = command.split("=")
+        if key == "aspect_ratio":
+            setting = value
+        elif key == "ultrawide":
+            ultrawide = "true" if value == "1" else "false"
+        else:
+            width, height = (int(n) for n in value.split("x"))
+        if not panel.send("open", command, "apply", "close"):
+            say(f"FAIL: the game did not take the panel command {command}")
+            return False
+        say(f"  panel: {command}, Apply")
+        label = command.replace("=", "-").replace(":", "x")
+        if not measure(game, setting, width, height, evidence / f"{number:02d}-{label}.png"):
+            return False
+
+    if not panel.send("open", "save", "close"):
+        say("FAIL: the game did not save the settings")
+        return False
+    time.sleep(0.5)
+    saved = (game.stage / "settings.toml").read_text().splitlines()
+    want = [f"aspect_ratio = '{setting}'", f"ultrawide = {ultrawide}", f"width = {width}", f"height = {height}",
+            "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+    if missing := [line for line in want if line not in saved]:
+        say(f"FAIL: settings.toml after Save has no line {missing}")
+        return False
+    say(f"PASS: Save wrote {', '.join(want)}")
+    if not game.alive() or game.trapped():
+        say("FAIL: the game stopped or its log reports a crash")
+        return False
+    return True
+
+
+def display(args):
+    evidence = Path(args.evidence).resolve() / "display"
+    evidence.mkdir(parents=True, exist_ok=True)
+    env = {"SIMSBO_STEP": "step.txt", "SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1"}
+    for attempt in (1, 2, 3):
+        say(f"--- household walk, attempt {attempt} of 3 ---")
+        game = Game(args.bin, args.stage, env, settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS)
+        try:
+            # The title and the menus have dark edges. A loaded household is lit to the edges of the picture.
+            walked = walk_to_household(game, evidence, attempt)
+            ok = walked and display_rows(game, Panel(game), evidence)
+        finally:
+            game.stop()
+        shutil.copy2(game.log, evidence / "display.log")
+        if walked:
+            return 0 if ok else 1
+    return 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
-    for mode in ("household", "pad", "firststart", "interrupt", "quarantine", "tools", "update"):
+    for mode in ("household", "pad", "firststart", "interrupt", "quarantine", "tools", "update", "display"):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
@@ -980,7 +1170,7 @@ def main():
         say(f"{classify(img)}: {'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
     modes = {"household": household, "pad": pad, "firststart": firststart, "interrupt": interrupt, "quarantine": quarantine,
-             "tools": tools, "update": update}
+             "tools": tools, "update": update, "display": display}
     return modes[args.mode](args)
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]     (default: all)
 #
 # build      ./build.sh with no argument exits 0, and the built SimsBustinOut is a Mach-O
 #            executable that was made from assets/default.xbe. It holds none of the game's
@@ -12,6 +12,11 @@
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu.
+# display    The game is walked into a loaded household, and the aspect ratio, ultrawide and
+#            resolution rows of the F1 panel are changed there (SIMSBO_PANEL). After each change the
+#            picture in the window (XBE_CAPTURE_PRESENT) must have the place and size that the
+#            settings give it. The panel must have no HDR row, an hdr setting must be logged as
+#            without effect, and Save must write the rows to settings.toml and keep the HDR keys.
 # firststart The game as a player gets it: the executable and the compiler folder, with no
 #            game code library. It must build the library from assets/ behind its progress
 #            window, start on A from the gamepad, reach a loaded household, and build nothing
@@ -30,6 +35,9 @@
 #            must pass the checks of build. With the download mark of macOS on its files the game
 #            must name the command that clears it. Without the mark it must pass firststart:
 #            build its code and reach a loaded household.
+#
+# SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
+# for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.
@@ -145,6 +153,7 @@ case "$MODE" in
     build) check_build ;;
     household) run_driver household ;;
     pad) run_driver pad ;;
+    display) run_driver display ;;
     firststart) run_driver firststart ;;
     interrupt) run_driver interrupt ;;
     tools) run_driver tools ;;
@@ -152,7 +161,7 @@ case "$MODE" in
     package) check_package ;;
     all)
         rc=0
-        for m in build household pad firststart interrupt tools update package; do
+        for m in build household pad display firststart interrupt tools update package; do
             echo "=== tools/check_macos.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
@@ -160,5 +169,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]" >&2; exit 2 ;;
 esac
