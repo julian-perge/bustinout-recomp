@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Proof that the native Windows build runs the owner's disc into a loaded household, and the
+# frame times the game has there. Run it from MSYS2 or Git Bash after build.bat.
+#
+#   tools/check_windows.sh [build|household|perf|all]     (default: all)
+#
+# build      out/build/release/SimsBustinOut.exe exists, was made from assets/default.xbe and
+#            has its game code DLL beside it. The check does not build: run build.bat first.
+# household  household [vulkan|d3d12|d3d11]. The built game boots that XBE in the named renderer
+#            (without a name: vulkan, then d3d12), is walked from the title into a loaded
+#            household with scripted pad pulses (SIMSBO_STEP), and the frame it presents there
+#            is not black. The frame is written to <evidence>/household-<renderer>.png. The
+#            walk saves the family, and that save stays in out/check/household-<renderer>.
+# perf       perf <renderer> <label> [options]. The game starts on a copy of the save that
+#            "household vulkan" left, goes into the household and waits for its first message.
+#            The game waits behind that message, so every run draws the same scene. The check
+#            reads the lines the game logs once a second with XBE_PERF and writes their median,
+#            lowest and highest value to <evidence>/perf-<label>.json.
+#            Options: --seconds N (default 30), --uncapped (no frame cap and no vsync),
+#            --draws N (fail when the scene does not have about N draws per frame, 2080 here),
+#            --env NAME=VALUE (a switch for the game, can be given more than once).
+#            $SIMSBO_SAVE_DIR names another stage folder with a save.
+# all        build, then household in vulkan and in d3d12.
+#
+# Each run mutes the sound (XBE_MUTE). Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence
+# when that is unset. Each mode prints PASS or FAIL lines and exits 0 only when every
+# criterion of the mode passed.
+set -uo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+cd "$(dirname "$0")/.."
+
+MODE="${1:-all}"
+BIN="out/build/release/SimsBustinOut.exe"
+XBE="assets/default.xbe"
+# The redump USA disc. docs/xbe-redump.md explains why this is not the upstream hash.
+WANT_SHA1="${SIMSBO_XBE_SHA1:-cd46fd3bf40471823076ca795fec9b1feda4f984}"
+EVIDENCE="${SIMSBO_EVIDENCE_DIR:-out/evidence}"
+SAVE="${SIMSBO_SAVE_DIR:-out/check/household-vulkan}"
+
+fail() { echo "FAIL: $*"; exit 1; }
+pass() { echo "PASS: $*"; }
+
+need_xbe() {
+    [ -f "$XBE" ] || fail "$XBE is missing"
+    local got
+    got="$(sha1sum "$XBE" | cut -d' ' -f1)"
+    [ "$got" = "$WANT_SHA1" ] || fail "$XBE has SHA-1 $got, expected $WANT_SHA1"
+    pass "$XBE has SHA-1 $got"
+}
+
+need_binary() {
+    [ -f "$BIN" ] || fail "no built game at $BIN: run build.bat"
+    LC_ALL=C grep -a -q -F "$WANT_SHA1" "$BIN" || fail "$BIN was not built from the XBE with SHA-1 $WANT_SHA1"
+    pass "$BIN was built from the XBE with SHA-1 $WANT_SHA1"
+    [ -f "${BIN%.exe}.dll" ] || fail "no game code at ${BIN%.exe}.dll: run build.bat"
+    pass "${BIN%.exe}.dll is there"
+}
+
+check_build() {
+    need_xbe
+    need_binary
+}
+
+drive() {
+    command -v uv >/dev/null || fail "uv is not on PATH"
+    uv run --quiet tools/windows_drive.py "$@"
+}
+
+check_household() {
+    local renderer="$1"
+    need_xbe
+    need_binary
+    drive household --bin "$BIN" --stage "out/check/household-$renderer" --evidence "$EVIDENCE" --renderer "$renderer"
+}
+
+check_perf() {
+    [ "$#" -ge 2 ] || { echo "usage: tools/check_windows.sh perf <renderer> <label> [options]" >&2; exit 2; }
+    local renderer="$1" label="$2"
+    shift 2
+    need_xbe
+    need_binary
+    drive perf --bin "$BIN" --stage out/check/perf --evidence "$EVIDENCE" --renderer "$renderer" \
+        --save "$SAVE" --label "$label" "$@"
+}
+
+case "$MODE" in
+    build) check_build ;;
+    household)
+        if [ "$#" -ge 2 ]; then
+            check_household "$2"
+        else
+            rc=0
+            for r in vulkan d3d12; do ( check_household "$r" ) || rc=1; done
+            exit "$rc"
+        fi
+        ;;
+    perf) shift; check_perf "$@" ;;
+    all)
+        rc=0
+        for m in build "household vulkan" "household d3d12"; do
+            echo "=== tools/check_windows.sh $m ==="
+            # shellcheck disable=SC2086
+            ( "$SELF" $m ) || rc=1
+            echo
+        done
+        if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
+        exit "$rc"
+        ;;
+    *) echo "usage: tools/check_windows.sh [build|household|perf|all]" >&2; exit 2 ;;
+esac

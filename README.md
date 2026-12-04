@@ -198,6 +198,7 @@ The F1 panel's **Cheats** section enters the game's own pad codes the game's own
 | `XBE_NO_UVRECT=1` | disable the UV-rect clamp for 2-D sprite quads, for bisecting a texture seam (both backends: `sdk/runtime/gpu/vulkan.cpp`, `sdk/runtime/gpu/d3d12.cpp`) |
 | `XBE_STATE_VERIFY=1` | render-thread state tracking compares every state piece each frame and logs changes no dirty mark covered (`sdk/runtime/gpu/render_thread.cpp`) |
 | `XBE_NO_STATE_DIRTY=1` | render-thread state tracking compares every state piece each frame, as before the dirty marks (`sdk/runtime/gpu/render_thread.cpp`) |
+| `XBE_NO_DRAW_REUSE=1` | the Vulkan and Direct3D 12 renderers set all the state of every draw again, as before a draw reused what the last one set (`sdk/runtime/core/diag.h`) |
 | `SIMSBO_AUTOSTART=1` | scripted pad self-test on port 0 (blind Start/Up/A cycle; `src/common/game_info.cpp`) — it never finishes name entry, so it cannot reach a household unattended |
 | `SIMSBO_STEP=<file>` | step mode: each token written to the file is one burst of pad-0 pulses (`src/common/game_info.cpp`) |
 
@@ -257,6 +258,10 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    `config/game.toml` from the XBE and the SDK's XDK signatures, then recompiles the XBE and
    builds `SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
    README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
+   `tools/check_windows.sh`, run from MSYS2 or Git Bash, proves the build on that PC: `build`
+   tests that the exe was made from your XBE, `household vulkan` and `household d3d12` walk a
+   new game into a loaded household and test the frame it presents, and `perf` reads the frame
+   times there.
 
    **Windows with MinGW** (the same Direct3D 12 / XAudio2 game, built with nothing from Visual
    Studio). In the MSYS2 UCRT64 shell:
