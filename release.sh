@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Package the native Linux build for release, and the Windows build of the
-# windows-cross preset. The Windows counterpart is release.bat.
+# Package the native Linux build for release, the native macOS build, and the Windows build
+# of the windows-cross preset. The Windows counterpart is release.bat. No package holds the
+# game's translated code: each has the compiler folder, and the first start builds the code
+# from the player's own game files.
 #
-#   ./release.sh           SimsBustinOut-linux-x64.tar.zst, and SimsBustinOut.zip too when
-#                          out/build/windows-cross holds a build
+#   ./release.sh           on Linux: SimsBustinOut-linux-x64.tar.zst, and SimsBustinOut.zip
+#                          too when out/build/windows-cross holds a build
+#                          on macOS: the same as "./release.sh macos"
 #   ./release.sh windows   SimsBustinOut.zip alone, on a machine that built only the
 #                          windows-cross preset
+#   ./release.sh macos     SimsBustinOut-macos-arm64.zip from out/build/macos-release
 #
-#   tools: 7z for the zip; nothing else beyond the build itself; run from the repo root
+#   tools: 7z for the Windows zip; nothing else beyond the build itself; run from the repo root
 #
 # The binary needs a shader compiler at run time: the Vulkan backend translates the
 # title's shaders to SPIR-V through glslang (sdk/runtime/gpu/spirv.cpp), so glslang,
@@ -43,13 +47,56 @@ package_windows() {
     echo "wrote $EXE.zip ($(du -h "$EXE.zip" | cut -f1))"
 }
 
+# The macOS zip from the macos-release preset. Its compiler folder holds no compiler: the
+# first start uses Apple's Command Line Tools.
+package_macos() {
+    local build="out/build/macos-release" name="$EXE-macos-arm64"
+    local stage="out/package/macos/$name"
+    [ -x "$build/$EXE" ] || { echo "no $build/$EXE - build first: ./build.sh"; exit 1; }
+    rm -rf out/package/macos
+    mkdir -p "$stage/assets"
+    cp "$build/$EXE" README.md "$stage/"
+    cp "$(cat "$build/sdk_dir.txt")/THIRD_PARTY.txt" "$stage/"
+    # the compiler folder without its work folder: no game code goes in the zip
+    cp -R "$build/compiler" "$stage/"
+    rm -rf "$stage/compiler/work"
+    cat > "$stage/assets/PUT_YOUR_GAME_HERE.txt" <<'EOF'
+Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)
+in this folder: either the extracted disc files (including default.xbe) or the
+disc image itself as a .iso. The game ships no data of its own.
+EOF
+    cat > "$stage/READ_ME_FIRST.txt" <<'EOF'
+Needs an Apple Silicon Mac. The game is built for macOS 12 and later, and was tested on
+macOS 27. It needs these Homebrew packages:
+
+    brew install vulkan-loader molten-vk
+
+The build is not signed. After unpacking, clear the download flag once:
+
+    xattr -dr com.apple.quarantine <this folder>
+
+Put your own copy of the game in assets/ - see assets/PUT_YOUR_GAME_HERE.txt.
+
+The first start prepares the game for this Mac. It translates the game's code from your
+copy and compiles it, behind a progress window. This needs Apple's Command Line Tools.
+When they are missing, macOS offers to install them, and the game waits for the install.
+EOF
+    rm -f "$name.zip"
+    ditto -c -k --norsrc --noextattr --keepParent "$stage" "$name.zip"
+    echo "wrote $name.zip ($(du -h "$name.zip" | cut -f1))"
+}
+
+if [ "${1:-}" = "macos" ] || { [ $# -eq 0 ] && [ "$(uname -s)" = "Darwin" ]; }; then
+    package_macos
+    exit 0
+fi
 if [ "${1:-}" = "windows" ]; then
     [ -f "$WINEXE" ] || { echo "no $WINEXE - build first: cmake --preset windows-cross && cmake --build --preset windows-cross"; exit 1; }
     package_windows
     exit 0
 fi
 if [ $# -gt 0 ] && [ ! -d "$1" ]; then
-    echo "usage: ./release.sh [windows | <folder of a linux-release build>]"
+    echo "usage: ./release.sh [windows | macos | <folder of a linux-release build>]"
     exit 1
 fi
 
@@ -81,6 +128,10 @@ cmake --build --preset linux-release >/dev/null
 rm -rf "$STAGE"
 mkdir -p "$STAGE/lib" "$STAGE/assets"
 cp "$BUILD/$EXE" "$STAGE/"
+# the compiler folder without its work folder: no game code goes in the tarball, the first
+# start builds it with the clang and ld.lld in that folder
+cp -r "$BUILD/compiler" "$STAGE/"
+rm -rf "$STAGE/compiler/work"
 
 # every non-system shared object the binary resolves, by what it actually links
 ldd "$BUILD/$EXE" | awk '/=> \//{print $3}' |
@@ -103,5 +154,9 @@ tar --zstd -tf "$TARBALL" | sed 's/^/  /'
 
 # compiler/xbe_recomp.exe tells this SDK's cross build from one of an older SDK, which has no compiler folder to pack
 if [ -f "$WINEXE" ] && [ -f "out/build/windows-cross/compiler/xbe_recomp.exe" ]; then
-    package_windows
+    if command -v 7z >/dev/null; then
+        package_windows
+    else
+        echo "7z not found: $EXE.zip is not packed (./release.sh windows packs it)"
+    fi
 fi

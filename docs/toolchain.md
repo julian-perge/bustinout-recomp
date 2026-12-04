@@ -65,15 +65,16 @@ cmake version 4.5.1
 $ ninja --version
 1.13.2
 
-$ brew list --versions vulkan-loader vulkan-headers molten-vk glslang
-glslang 16.6.0
+$ brew list --versions vulkan-loader vulkan-headers molten-vk
 molten-vk 1.4.2
 vulkan-headers 1.4.363.0
 vulkan-loader 1.4.363.0
 ```
 
-clang is the one of the Xcode command line tools (`/usr/bin/clang`). SDL3 3.4.16 is downloaded and built
-as a static library by CMake. DirectX Shader Compiler is not used on macOS.
+clang is the one of the Xcode command line tools (`/usr/bin/clang`). SDL3 3.4.16 and glslang 16.7.0 are
+downloaded and built as static libraries by CMake, so the executable loads no library from Homebrew. DirectX
+Shader Compiler is not used on macOS. The first start of a release compiles the game's code with the clang
+of Apple's Command Line Tools on the player's Mac.
 
 ## Windows target
 

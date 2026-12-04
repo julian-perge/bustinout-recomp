@@ -20,8 +20,10 @@ macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh househol
   `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
   of a release build do not exist.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
-- The SDK of this branch compiles and links for Linux with The Urbz in a Fedora arm64 container. This
-  game's Linux build and both Windows builds are not compiled.
+- The Linux build of this branch builds its game code at first start and reaches the title screen
+  in a Fedora container with a software Vulkan driver (arm64, and the x64 release tarball under
+  emulation). Play on Linux is not tested on this branch. The Windows build is compiled only as the
+  `windows-cross` build.
 
 **Status: playable on Linux.** The native Linux build boots, plays the intro movie whole and
 correctly proportioned with SDL3 audio, and drives title → main menu → save select → name
@@ -45,13 +47,28 @@ cheat rows and the per-call frame-rate consumers in `docs/frame-rate.md` are unp
 Full, evidence-cited state: `docs/status.md`.
 
 **macOS (Apple Silicon): boots to a loaded household.** `./build.sh` on macOS builds a Mach-O
-arm64 `SimsBustinOut`. `tools/check_macos.sh` proves three things on the machine it runs on:
+arm64 `SimsBustinOut`, and the game's translated code as `SimsBustinOut.dylib` beside it. A release
+has no such library: the first start builds it from the player's disc with Apple's Command Line
+Tools, behind a progress window. `tools/check_macos.sh` proves these things on the machine it
+runs on:
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in `assets/`.
+  It holds no `sub_` symbol of the translated code, loads no library from Homebrew and is built
+  for macOS 12.
 - `household`: the game walks from the title to a loaded household and holds 1000 or more
   draws per frame. The check saves the frame that reached the screen as `household.png`.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive
   in the XINPUT state that the game reads, and START from that gamepad opens the main menu.
+- `firststart`: the executable with the `compiler` folder and no library builds the library
+  behind its progress window, starts on A from the gamepad, reaches a loaded household, and
+  builds nothing on the second start.
+- `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
+  the next start carries on. A `default.xbe` of another release makes the game ask and build
+  nothing.
+- `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
+  Tools, waits in its window, and builds once they are there.
+- `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
+  names the `xattr` command while macOS still marks it as a download, and passes `firststart`.
 
 Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
 60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
@@ -250,33 +267,41 @@ You supply the game: the USA Xbox release, in one of two supported shapes:
    Vulkan headers and loader for your distribution. Run it from beside the binary with the
    `assets/` rule above satisfied, e.g. `XBE_PERF=1 ./out/build/linux-release/SimsBustinOut`.
    `./release.sh` packs that binary with the README, the SDK's `THIRD_PARTY.txt` and an
-   empty `assets/` folder into `SimsBustinOut-linux.tar.gz`; it refuses to package anything
-   from `assets/`, `generated/` or `out/` other than the executable.
+   empty `assets/` folder into `SimsBustinOut-linux-x64.tar.zst`. The build also makes
+   `SimsBustinOut.so`, the game's translated code. The tarball leaves it out and carries the
+   `compiler` folder, with `clang` and `ld.lld` of LLVM's Linux release, and the first start
+   builds the library from the player's disc.
 
    **macOS** (Apple Silicon, native arm64, Vulkan on Metal through MoltenVK + SDL3):
    ```
-   brew install cmake ninja vulkan-loader vulkan-headers molten-vk glslang
+   brew install cmake ninja vulkan-loader vulkan-headers molten-vk
    ./build.sh
    ```
-   On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` into
-   `out/build/macos-release`. clang comes from the Xcode command line tools. CMake downloads
-   and builds SDL3 itself. Start the game with `./out/build/macos-release/SimsBustinOut`.
-   `tools/check_macos.sh` (modes `build`, `household`, `pad`) checks the result; the
-   `household` and `pad` modes need `uv` and start the game for some minutes.
+   On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` and
+   `SimsBustinOut.dylib` into `out/build/macos-release`. clang comes from the Xcode command
+   line tools. CMake downloads and builds SDL3 and glslang itself, and links both statically.
+   Start the game with `./out/build/macos-release/SimsBustinOut`.
+   `tools/check_macos.sh` (modes `build`, `household`, `pad`, `firststart`, `interrupt`,
+   `tools`, `package`) checks the result; every mode but `build` needs `uv` and starts the
+   game for some minutes. `./release.sh macos` packs `SimsBustinOut-macos-arm64.zip`: the
+   executable and the `compiler` folder, without the library.
 
    Either way, the first build is long: it compiles one C++ function per guest function
    (27,492 of them from the pinned XBE and 27,491 from the unmodified retail XBE, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is already
    written and committed for this XBE, so step 4 does not need to regenerate it.
 
 5. Publish a release of this fork with
-   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`. The zip comes from
-   `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build of the
-   `windows-cross` preset (`docs/toolchain.md`). It carries no translated game code: the exe
-   builds it from the player's disc at first start. The script checks the zip against the lists in
-   `tools/release/` (file list, the XBE SHA-1 in the exe, DLL imports, no game files), then tags,
-   pushes the tag and publishes a GitHub release with only that zip. `--no-publish` stops after the
-   checks, and `--record` writes the lists from a new zip for review. The macOS and Linux builds
-   link the translated code into the executable, so they are not released (TGP482/XboxXBERecomp#39).
+   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.1.0-jp.1`, on a Mac. The zip
+   comes from `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build
+   of the `windows-cross` preset (`docs/toolchain.md`). The script runs `tools/check_macos.sh all`,
+   packs the macOS zip, and builds and packs the Linux tarball in an amd64 container on the podman
+   machine (`tools/release/Containerfile.linux`). No package carries translated game code: each
+   executable builds it from the player's disc at first start. The script checks each package
+   against the lists in `tools/release/` (file list, the XBE SHA-1 in the executable, the
+   libraries it loads, no game files), and checks that the macOS and Linux executables hold no
+   `sub_` symbol and are below 16 MB. Then it tags, pushes the tag and publishes a GitHub release
+   with the three packages. `--no-publish` stops after the checks, and `--record` writes the lists
+   from new packages for review.
 
 ## Working on the port
 
