@@ -24,13 +24,14 @@
 # ab         ab <renderer> <label> [options]. The same start as perf. Then the code from before
 #            the two speed-ups of XboxXBERecomp#28 and the code with them run in turns in that
 #            one game, so both draw the same frames. The medians of both go to
-#            <evidence>/ab-<label>.json, with the frame before and the frame after as pictures.
-#            Options: --still (fail when the frame after the measurement is not the frame
-#            before it), --uncapped (no frame cap and no vsync), --seconds N (the length of a
-#            turn, default 15), --windows N (turns for each code, default 2), --switch
-#            no_state_dirty or --switch no_draw_reuse (only that speed-up changes. The default
-#            is both in vulkan and no_state_dirty in d3d12, which reused the state of the draw
-#            before already).
+#            <evidence>/ab-<label>.json, with the first and the last captured frame as pictures.
+#            The game captures a frame before the measurement and after each turn.
+#            Options: --still (fail when a frame captured after a turn is not the frame from
+#            before the measurement), --draws N (as in perf), --uncapped (no frame cap and no
+#            vsync, prints frames per second), --seconds N (the length of a turn, default 15),
+#            --windows N (turns for each code, default 2), --switch no_state_dirty or --switch
+#            no_draw_reuse (only that speed-up changes. The default is both in vulkan and
+#            no_state_dirty in d3d12, which reused the state of the draw before already).
 # all        build, then household in vulkan and in d3d12.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence
