@@ -7,7 +7,7 @@
 
     release.py check <package>... [--record]
     release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
-                       [--macos-zip <zip> | --no-macos] [--record]
+                       [--macos-zip <zip> | --no-macos] [--only linux|windows] [--record]
     release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
                        [--macos-zip <zip> | --no-macos] [--dry-run] [--draft]
 
@@ -41,13 +41,18 @@ package  Builds and checks the packages, and publishes nothing. It builds each p
                         Windows PC. The release then has the MinGW package too, beside the
                         Windows package. package never builds it.
          --no-macos     leaves the macOS package out of the release
+         --only         builds and checks the Linux or the Windows package only, copies it to
+                        out/dist/<tag>/ and writes no SHA256SUMS.txt. The release workflow
+                        builds the two packages this way in two jobs at the same time, and
+                        gives them to publish as files.
 publish  Refuses a work tree with changes, a HEAD that is not origin/master and a tag that
          exists here or on origin. Then it runs package, unless out/dist/<tag>/ holds the
          packages that package made from HEAD and from the given files, and no other packages.
-         It checks the packages again, tags HEAD, pushes the tag and publishes a GitHub release
-         with the packages and SHA256SUMS.txt. --dry-run does all of that except the last step:
-         it prints the git and gh commands instead of running them. --draft leaves the release
-         a draft, to be published on GitHub after a review.
+         It checks the packages again, makes a draft GitHub release of HEAD with the packages
+         and SHA256SUMS.txt, and publishes it. It pushes no tag: GitHub makes the tag at HEAD
+         when the release is published. --dry-run does all of that except the last step: it
+         prints the gh commands instead of running them. --draft leaves the release a draft,
+         to be published on GitHub after a review. Until then the tag does not exist.
 
 --record writes the expected file and library lists (tools/release/*.txt) from the packages
 instead of comparing against them. Review the diff of those lists before committing.
@@ -62,8 +67,8 @@ compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which
 GLIBCXX_3.4.30 and CXXABI_1.3.13.
 
 Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which stays on
-the owner's own machines. A release workflow runs publish --no-macos on the owner's self-hosted
-Linux runner. No package carries translated game code, because each executable builds
+the owner's own machines. A release workflow runs package --only on the owner's self-hosted
+Linux runners, one job for each package, and then publish --no-macos with the two packages. No package carries translated game code, because each executable builds
 that code from the player's own disc at first start. The checks prove it for every package.
 """
 
@@ -497,13 +502,16 @@ def package(
     no_macos: bool,
     mingw_zip: Path | None,
     record: bool,
+    only: str | None = None,
 ) -> None:
     if not TAG.fullmatch(tag):
         refuse(f"tag {tag} is not v<x>.<y>.<z>-jp.<n>")
+    if only and (macos_zip or mingw_zip):
+        refuse(f"--only {only} makes one package: leave out --macos-zip and --mingw-zip")
     # These refusals come before any build, so that a long build does not end in one.
-    if not no_macos and macos_zip is None and sys.platform != "darwin":
+    if only is None and not no_macos and macos_zip is None and sys.platform != "darwin":
         refuse("the macOS package builds on a Mac only: give --macos-zip, or --no-macos")
-    if windows_zip is None and sys.platform != "linux":
+    if only in (None, "windows") and windows_zip is None and sys.platform != "linux":
         refuse("the windows-cross preset builds on Linux only: give --windows-zip")
     need("git")
     folder = DIST / tag
@@ -512,26 +520,39 @@ def package(
             refuse(f"{given} is not a file")
         if given and folder in given.resolve().parents:
             refuse(f"{given} is in out/dist/{tag}/, which package deletes: copy it elsewhere")
-    # publish compares this with HEAD, so that it tags the commit the packages were made from.
+    # publish compares this with HEAD, so that the release is of the commit the packages were made
+    # from.
     commit = git("rev-parse", "HEAD")
     if git("status", "--porcelain", "--untracked-files=no"):
         commit += " with changes"
 
     sources = {}
-    if not no_macos:
+    if only is None and not no_macos:
         sources[MACOS_PKG] = macos_zip or build_macos()
-    sources[LINUX_PKG] = linux_tar or build_linux()
-    sources[WINDOWS_PKG] = windows_zip or build_windows()
+    if only in (None, "linux"):
+        sources[LINUX_PKG] = linux_tar or build_linux()
+    if only in (None, "windows"):
+        sources[WINDOWS_PKG] = windows_zip or build_windows()
     if mingw_zip:
         sources[MINGW_PKG] = mingw_zip
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
+    if only:
+        # The folder can hold the other package of the tag, which stays. SHA256SUMS.txt and
+        # commit.txt go, so that publish does not take the folder for a whole set from one commit.
+        folder.mkdir(parents=True, exist_ok=True)
+        for stale in (folder / SUMS, folder / "commit.txt"):
+            stale.unlink(missing_ok=True)
+    else:
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
     for name, source in sources.items():
         shutil.copyfile(source, folder / name)
     packages = [folder / name for name in sources]
     check_packages(packages, record)
     if record:
         print("review the diff of tools/release/*.txt, commit it and run package again")
+        return
+    if only:
+        print(f"wrote {packages[0].relative_to(ROOT)} from commit {commit}")
         return
     (folder / SUMS).write_text(sha256sums(packages))
     (folder / "commit.txt").write_text(f"{commit}\n")
@@ -589,6 +610,16 @@ def publish(
     draft: bool,
 ) -> None:
     head = release_commit(tag)
+    origin = git("remote", "get-url", "origin")
+    repo = re.sub(r"^(git@github\.com:|https://github\.com/)|\.git$", "", origin)
+    # A draft release has no tag yet, so the tag check of release_commit does not see it.
+    found = subprocess.run(
+        ["gh", "release", "view", tag, "--repo", repo], capture_output=True, text=True, check=False
+    )
+    if found.returncode == 0:
+        refuse(f"a release {tag} exists, maybe a draft: delete it on GitHub or take the next tag")
+    if "not found" not in found.stderr:
+        refuse(f"gh release view {tag} failed: {found.stderr.strip()}")
     folder = DIST / tag
     files = {MACOS_PKG: macos_zip, LINUX_PKG: linux_tar, WINDOWS_PKG: windows_zip}
     files[MINGW_PKG] = mingw_zip
@@ -605,15 +636,11 @@ def publish(
         refuse(f"{SUMS} does not match the packages: run package {tag} again")
     check_packages(packages, record=False)
 
-    origin = git("remote", "get-url", "origin")
-    repo = re.sub(r"^(git@github\.com:|https://github\.com/)|\.git$", "", origin)
-    create = ["gh", "release", "create", tag, "--repo", repo, "--draft", "--verify-tag"]
+    # A draft release with --target makes no tag. GitHub makes the tag at that commit when the
+    # release is published, so a draft that is deleted leaves no tag behind.
+    create = ["gh", "release", "create", tag, "--repo", repo, "--draft", "--target", head]
     create += ["--generate-notes", "--title", tag, *map(str, packages), str(folder / SUMS)]
-    commands = [
-        ["git", "tag", "-a", tag, "-m", tag],
-        ["git", "push", "-q", "origin", tag],
-        create,
-    ]
+    commands = [create]
     if not draft:
         commands.append(["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"])
     print(f"== publish {tag}")
@@ -622,9 +649,10 @@ def publish(
         if not dry_run:
             run(*command)
     if dry_run:
-        print("dry run: no tag, no push and no release")
+        print("dry run: no release and no tag")
     elif draft:
-        print(f"draft release https://github.com/{repo}/releases/tag/{tag}: publish it on GitHub")
+        print(f"draft release {tag} of {head}: review it at https://github.com/{repo}/releases")
+        print("and click Publish release there. GitHub makes the tag then.")
     else:
         print(f"published https://github.com/{repo}/releases/tag/{tag}")
 
@@ -651,6 +679,7 @@ def main() -> None:
         macos = command.add_mutually_exclusive_group()
         macos.add_argument("--macos-zip", type=Path)
         macos.add_argument("--no-macos", action="store_true")
+    pack.add_argument("--only", choices=("linux", "windows"))
     pack.add_argument("--record", action="store_true")
     pub.add_argument("--dry-run", action="store_true")
     pub.add_argument("--draft", action="store_true")
@@ -666,7 +695,7 @@ def main() -> None:
         arguments.mingw_zip,
     )
     if arguments.command == "package":
-        package(arguments.tag, *given, arguments.record)
+        package(arguments.tag, *given, arguments.record, arguments.only)
     else:
         publish(arguments.tag, *given, arguments.dry_run, arguments.draft)
 
