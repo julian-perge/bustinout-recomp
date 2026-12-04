@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Check an XBE against its own header: the SHA-1 digest of every section and
@@ -11,16 +11,16 @@ the RSA-2048 signature of the header. Stdlib only.
 The method and the public key come from XboxDev/xbedump (xboxlib.c: shax,
 VerifySignaturex, Verifyhash, xboxPublicKeyData). Exit code 0 means that every
 section digest matches and the signature verifies with the Microsoft retail key.
-"""
+"""  # noqa: D205
 
 from __future__ import annotations
 
 import hashlib
-import os
 import struct
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from xbe_info import Xbe, XbeError
 
 # The modulus of the Microsoft retail public key, in the byte order of the key
@@ -97,7 +97,9 @@ def check_signature(xbe: Xbe) -> dict:
 
 def uncovered_ranges(xbe: Xbe) -> list[tuple[int, int, int]]:
     """File ranges that neither the signature nor a section digest covers.
-    Each row is (start, end, count of non-zero bytes)."""
+
+    Each row is (start, end, count of non-zero bytes).
+    """
     covered = [(0, xbe.size_of_headers)]
     covered += [
         (s["raw_addr"], s["raw_addr"] + s["raw_size"]) for s in xbe.sections if s["raw_size"]
@@ -142,7 +144,8 @@ def main(argv: list[str]) -> int:
             result = f"MISMATCH (computed {row['with_length']})"
         all_ok &= result == "match"
         print(
-            f"  {row['name']:<10} 0x{row['raw_addr']:08X} {row['raw_size']:>9}  {row['header']}  {result}"
+            f"  {row['name']:<10} 0x{row['raw_addr']:08X} {row['raw_size']:>9}  "
+            f"{row['header']}  {result}"
         )
     print()
     sig = check_signature(xbe)
@@ -153,7 +156,8 @@ def main(argv: list[str]) -> int:
     print(f"  padding           {'valid' if sig['padding_ok'] else 'INVALID'}")
     print(f"  decrypted block   {sig['decrypted_block'][:80]}...{sig['decrypted_block'][-8:]}")
     print(
-        f"  result            {'VERIFIED with the Microsoft retail key' if sig['ok'] else 'NOT VERIFIED'}"
+        "  result            "
+        f"{'VERIFIED with the Microsoft retail key' if sig['ok'] else 'NOT VERIFIED'}"
     )
     print()
     print("file ranges outside the headers and every section (not covered by any digest)")

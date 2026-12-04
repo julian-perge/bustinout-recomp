@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Cross-check the XBE's kernel imports against the exports the SDK runtime registers.
@@ -19,13 +19,13 @@ This reports exactly which of *this* game's imports are covered.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from xbe_info import Xbe, XbeError, load_ordinal_names  # noqa: E402
+from xbe_info import Xbe, XbeError, load_ordinal_names
 
 REGISTRATION = re.compile(
     r"\bKERNEL_(EXPORT|FASTCALL|DATA)\s*\(\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*([A-Za-z_][A-Za-z0-9_]*)"
@@ -38,15 +38,15 @@ DIRECT_REGISTRATION = re.compile(
 
 
 def sdk_exports(sdk_dir: str) -> dict[int, tuple[str, str]]:
-    """ordinal -> (kind, name) for every export the runtime registers."""
-    root = os.path.join(sdk_dir, "runtime", "kernel")
+    """Ordinal -> (kind, name) for every export the runtime registers."""
+    root = Path(sdk_dir) / "runtime" / "kernel"
     found: dict[int, tuple[str, str]] = {}
-    if not os.path.isdir(root):
+    if not root.is_dir():
         return found
-    for name in sorted(os.listdir(root)):
-        if not name.endswith((".cpp", ".h")):
+    for path in sorted(root.iterdir(), key=lambda p: p.name):
+        if not path.name.endswith((".cpp", ".h")):
             continue
-        with open(os.path.join(root, name), "r", encoding="utf-8", errors="replace") as fh:
+        with path.open(encoding="utf-8", errors="replace") as fh:
             text = fh.read()
         for kind, ordinal, symbol in REGISTRATION.findall(text):
             if symbol in ("ord", "name"):  # the macro definitions themselves
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     covered = [r for r in rows if r[2] != "MISSING"]
     missing = [r for r in rows if r[2] == "MISSING"]
 
-    print(f"{os.path.basename(args.xbe)}: {len(rows)} kernel imports")
+    print(f"{Path(args.xbe).name}: {len(rows)} kernel imports")
     print(f"  implemented by the SDK runtime: {len(covered)}")
     print(f"  not implemented (traps if called): {len(missing)}")
     for ordinal, name, _, _ in missing:
@@ -100,11 +100,16 @@ def main(argv: list[str] | None = None) -> int:
         lines = [
             "# Kernel import coverage",
             "",
-            f"`{os.path.basename(args.xbe)}` imports {len(rows)} xboxkrnl ordinals. "
-            f"The SDK runtime registers {len(exports)} exports; "
-            f"{len(covered)} of this game's imports are covered, {len(missing)} are not.",
+            (
+                f"`{Path(args.xbe).name}` imports {len(rows)} xboxkrnl ordinals. "
+                f"The SDK runtime registers {len(exports)} exports; "
+                f"{len(covered)} of this game's imports are covered, {len(missing)} are not."
+            ),
             "",
-            "An uncovered import logs `boot: kernel import <n> (<name>) has no implementation` at boot",
+            (
+                "An uncovered import logs "
+                "`boot: kernel import <n> (<name>) has no implementation` at boot"
+            ),
             "and traps the first time the game calls it.",
             "",
             "| Ordinal | Export | SDK |",
@@ -114,8 +119,8 @@ def main(argv: list[str] | None = None) -> int:
             cell = "not implemented" if kind == "MISSING" else f"`{kind}` {symbol}"
             lines.append(f"| {ordinal} | `{name}` | {cell} |")
         lines.append("")
-        os.makedirs(os.path.dirname(os.path.abspath(args.markdown)), exist_ok=True)
-        with open(args.markdown, "w", encoding="utf-8", newline="\n") as fh:
+        Path(args.markdown).resolve().parent.mkdir(parents=True, exist_ok=True)
+        with Path(args.markdown).open("w", encoding="utf-8", newline="\n") as fh:
             fh.write("\n".join(lines))
 
     return 0

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["numpy", "pillow", "pycaw"]
 # ///
 """Drive the native Windows build for tools/check_windows.sh and judge what it shows.
@@ -36,14 +36,17 @@ them, on the same frames. It starts as perf does. Then a file in the capture fol
 code on and off while the game runs (no_state_dirty, no_draw_reuse), for --seconds each time and
 --windows times each way, and ab gives the median of each code. Without --switch it is both
 files in Vulkan and no_state_dirty alone in the other renderers, which reused the state of the
-draw before already. It takes a frame capture before and after. --still fails the run when the two captures differ in more than 2 percent of their
+draw before already. It takes a frame capture before and after. --still fails the run when the
+two captures differ in more than 2 percent of their
 pixels or in one line of their draw lists.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
 """
 
+import _winapi
 import argparse
+import contextlib
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -54,7 +57,6 @@ import statistics
 import subprocess
 import sys
 import time
-import _winapi
 from pathlib import Path
 
 import numpy as np
@@ -74,7 +76,7 @@ TITLE_MAX_DRAWS = 25
 MENU_MIN_DRAWS = 40
 HOUSE_MIN_DRAWS = 1000
 
-DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
 
 
@@ -92,7 +94,7 @@ def frame_stats(img):
     return {
         "lit": float((luma > 24).mean()),
         "mean": float(luma.mean()),
-        "colours": int(len(np.unique(packed))),
+        "colours": len(np.unique(packed)),
         "size": f"{img.shape[1]}x{img.shape[0]}",
     }
 
@@ -180,13 +182,13 @@ class Mute:
     def __enter__(self):
         self.volume = None
         try:
-            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume  # noqa: PLC0415
 
             dev = AudioUtilities.GetSpeakers()
             try:
                 self.volume = dev.EndpointVolume
             except AttributeError:
-                from comtypes import CLSCTX_ALL
+                from comtypes import CLSCTX_ALL  # noqa: PLC0415
 
                 self.volume = ctypes.cast(
                     dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
@@ -212,11 +214,14 @@ def junction(target, link):
 
 
 def wipe(stage):
-    """Deletes a stage folder. Its links to the game files and the shader cache go first, as links."""
+    """Deletes a stage folder.
+
+    Its links to the game files and the shader cache go first, as links.
+    """
     for name in ("assets", "shadercache"):
         link = stage / name
         if os.path.isjunction(link):
-            os.rmdir(link)
+            link.rmdir()
     if (stage / "assets").exists() or (stage / "shadercache").exists():
         raise SystemExit(
             f"refusing to delete {stage}: assets or shadercache in it is a real folder"
@@ -228,7 +233,8 @@ class Game:
     """One run of the built game in a stage folder.
 
     hdd is a hard disk folder to start from, a copy of it. Without one the hard disk is empty, so
-    the game has no save. settings are lines for settings.toml after the renderer and the window size.
+    the game has no save. settings are lines for settings.toml after the renderer and the window
+    size.
     """
 
     def __init__(
@@ -253,8 +259,9 @@ class Game:
         for dll in self.binary.parent.glob("*.dll"):
             if dll != code:
                 shutil.copy2(dll, self.stage)
-        # After the executable, with the time of the copy: the game takes build.bat's DLL as current only when it
-        # is the newer of the two, and the stage has no compiler folder to build another.
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as current
+        # only when it is the newer of the two, and the stage has no compiler folder to build
+        # another.
         shutil.copy(code, self.stage)
         junction((repo / "assets").resolve(), self.stage / "assets")
         cache = self.binary.parent / "shadercache"
@@ -263,14 +270,16 @@ class Game:
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
         (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}'
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\n'
+            f"width = 1280\nheight = 960\n{settings}"
         )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.cap = self.stage / "cap"
         self.cap.mkdir()
         self.log = self.stage / "logs" / GAME_LOG
-        # Switches from the caller's shell that would press buttons or change what the game draws and logs.
+        # Switches from the caller's shell that would press buttons or change what the game draws
+        # and logs.
         env = {
             k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")
         }
@@ -347,10 +356,8 @@ class Game:
         """Draw calls of the newest captured frames, one number per frame."""
         found = []
         for d in self.captures()[-last:]:
-            try:
+            with contextlib.suppress(OSError):
                 found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
-            except OSError:
-                pass
         return found
 
     def frame(self):
@@ -408,8 +415,11 @@ CAS_ICONS_Y = 123
 
 
 def cas_selected(img):
-    """The index of the selected Create-a-Sim icon, or None. The selected icon is larger: its blue disc reaches
-    the ring from 23 to 29 pixels around its centre, where the others show the room behind them."""
+    """The index of the selected Create-a-Sim icon, or None.
+
+    The selected icon is larger: its blue disc reaches the ring from 23 to 29 pixels around its
+    centre, where the others show the room behind them.
+    """
     h, w, _ = img.shape
     scale = w / 640
     shares = []
@@ -453,11 +463,13 @@ def observe(game):
 
 
 def walk_to_household(game, to_message=False):
-    """The frame of the loaded household, or None. The walk makes a family when the hard disk has no
-    save, and takes Continue when it has one.
+    """The frame of the loaded household, or None.
+
+    The walk makes a family when the hard disk has no save, and takes Continue when it has one.
 
     to_message waits in the household for the first message of the game ("Hey Pat!") and leaves it
-    open. The game waits behind that message, so each frame from then on draws the same scene."""
+    open. The game waits behind that message, so each frame from then on draws the same scene.
+    """
     deadline = time.time() + 480
     last_press, last_state, changed = 0.0, None, time.time()
     past_menus = False
@@ -482,7 +494,8 @@ def walk_to_household(game, to_message=False):
             loaded = len(recent) == 5 and min(recent) >= HOUSE_MIN_DRAWS
             if to_message and state == "dialogue" and loaded:
                 say(
-                    f"PASS: loaded household with its first message open, {recent} draws in the last 5 captured frames"
+                    f"PASS: loaded household with its first message open, {recent} draws in the "
+                    "last 5 captured frames"
                 )
                 return path
             if not to_message and state == "house" and now - house_since >= 6 and loaded:
@@ -499,7 +512,8 @@ def walk_to_household(game, to_message=False):
             house_since = None
         if now - changed > 90:
             say(
-                f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per frame)"
+                f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per "
+                "frame)"
             )
             return None
         if now - last_press < (2.0 if state == "cas" else 4.0):
@@ -512,7 +526,8 @@ def walk_to_household(game, to_message=False):
         elif state in ("menu", "name", "question", "dialogue"):
             game.press("A")
         elif state == "cas":
-            # A press can be lost in a screen fade, so the walk reads the selected icon and does not count presses.
+            # A press can be lost in a screen fade, so the walk reads the selected icon and does not
+            # count presses.
             selected = cas_selected(load(path))
             if selected == len(CAS_ICONS_X) - 1:
                 game.press("A")
@@ -562,17 +577,23 @@ def household(args):
 
 
 PERF_FRAME_RE = re.compile(
-    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
-    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
-    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
-    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)"
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame "
+    r"\| host (?P<host>[\d.]+) "
+    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) "
+    r"\[check (?P<check>[\d.]+), "
+    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) "
+    r"copy (?P<copy>[\d.]+) "
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) "
+    r"\[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)"
 )
 PERF_TITLE_RE = re.compile(
-    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms "
+    r"\(state (?P<state>[\d.]+)\), "
     r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)"
 )
 PERF_COUNT_RE = re.compile(
-    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second"
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders "
+    r"(?P<psos>\d+) psos this second"
 )
 
 
@@ -664,25 +685,29 @@ def perf(args):
     counts = sorted(s["draws"] for s in window)
     if counts[-1] - counts[0] > 0.02 * counts[0]:
         say(
-            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame"
+            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per "
+            "frame"
         )
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
+            "compare with drew other frames"
         )
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
         say(
-            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle"
+            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use "
+            "a longer --settle"
         )
         failed = True
     if samples[start]["t"] <= pressed_at:
         say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
         failed = True
-    # A second holds the frames before its perf line, so a capture up to a second before the first line counts.
+    # A second holds the frames before its perf line, so a capture up to a second before the first
+    # line counts.
     captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
     if any(samples[start]["t"] - 1.5 <= t <= samples[end - 1]["t"] for t in captured):
         say("FAIL: the game took a frame capture in the measured seconds: use a longer --settle")
@@ -696,7 +721,8 @@ def perf(args):
         result["end_frame_draws"] = draws
         if not ok or classify(load(folder / "final.bmp")) != "dialogue" or draws < HOUSE_MIN_DRAWS:
             say(
-                f"FAIL: the frame after the measurement is not the household with its message ({text}, {draws} draws)"
+                "FAIL: the frame after the measurement is not the household with its message "
+                f"({text}, {draws} draws)"
             )
             failed = True
     stats = {}
@@ -718,7 +744,8 @@ def perf(args):
     for row in ("median", "min", "max"):
         say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
     say(
-        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote "
+        f"{evidence / f'perf-{args.label}.json'}"
     )
     return 1 if failed else 0
 
@@ -731,18 +758,25 @@ STILL_MAX_CHANGE = 0.02
 
 
 def draw_list(folder):
-    """The clear and draw lines of a captured frame. A line names the target, the shaders, the textures, the vertex
-    count and the render states of one draw, so two frames with the same list ask the same work of the renderer."""
+    """The clear and draw lines of a captured frame.
+
+    A line names the target, the shaders, the textures, the vertex count and the render states of
+    one draw, so two frames with the same list ask the same work of the renderer.
+    """
     text = (folder / "frame.txt").read_text(errors="replace")
     return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
 
 
 def ab(args):
-    """The old code and the new code in one run of the game, in turns, on one scene. The files no_state_dirty and
-    no_draw_reuse in the capture folder turn the old code on while the game runs. With --still the check fails when
-    the frame after the measurement is not the frame before it. The household stands still behind its first message,
-    so both codes drew the same frames."""
-    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
+    """The old code and the new code in one run of the game, in turns, on one scene.
+
+    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while the
+    game runs. With --still the check fails when the frame after the measurement is not the frame
+    before it. The household stands still behind its first message, so both codes drew the same
+    frames.
+    """
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused
+    # it already.
     args.switch = args.switch or ["no_state_dirty"] + (
         ["no_draw_reuse"] if args.renderer == "vulkan" else []
     )
@@ -772,12 +806,14 @@ def ab(args):
                     (game.cap / name).write_text("")
                 else:
                     (game.cap / name).unlink(missing_ok=True)
-            # The game looks for the files once a second and logs each change. The seconds after that line ran one way.
+            # The game looks for the files once a second and logs each change. The seconds after
+            # that line ran one way.
             end = time.time() + 10
             while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
                 if time.time() > end or not game.alive():
                     say(
-                        "FAIL: the game did not log that it changed the switches: its SDK is older than this mode"
+                        "FAIL: the game did not log that it changed the switches: its SDK is "
+                        "older than this mode"
                     )
                     return 1
                 time.sleep(0.2)
@@ -829,19 +865,21 @@ def ab(args):
             (np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean()
         )
         one, two = draw_list(first), draw_list(last)
-        other = sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two))
+        other = sum(a != b for a, b in zip(one, two, strict=False)) + abs(len(one) - len(two))
         result["frames"] = {
             "pixels_changed": moved,
             "draw_lines": [len(one), len(two)],
             "draw_lines_changed": other,
         }
         say(
-            f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
+            f"the frame after the measurement against the frame before it: {moved:.4f} of the "
+            "pixels changed, "
             f"{other} of {len(one)} draw lines changed"
         )
         if not ok or len(two) < HOUSE_MIN_DRAWS:
             say(
-                f"FAIL: the frame after the measurement is not the household ({text}, {len(two)} draws and clears)"
+                f"FAIL: the frame after the measurement is not the household ({text}, {len(two)} "
+                "draws and clears)"
             )
             failed = True
         if args.still and (moved > STILL_MAX_CHANGE or other):
@@ -866,7 +904,8 @@ def ab(args):
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
         )
     say(
-        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote "
+        f"{evidence / f'ab-{args.label}.json'}"
     )
     return 1 if failed else 0
 

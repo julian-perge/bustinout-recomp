@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["evdev; sys_platform == 'linux'"]
 # ///
 """Drive the running port with a virtual keyboard, so a test can reach real gameplay.
@@ -22,7 +22,8 @@ implements: Enter = Start, Space = A, Escape = B, arrows = D-pad, Tab = Back.
 import sys
 import time
 
-from evdev import UInput, ecodes as e
+from evdev import UInput
+from evdev import ecodes as e
 
 KEYS = {
     "START": e.KEY_ENTER,

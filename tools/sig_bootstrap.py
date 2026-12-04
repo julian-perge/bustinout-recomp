@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Seed an XDK signature set for a build the SDK does not ship yet.
@@ -84,7 +84,7 @@ class Xbe:
         cert = u32(d, 0x118)
         self.title_id = u32(d, cert - self.base + 8)
         ep, kt = u32(d, 0x128), u32(d, 0x158)
-        for ek, tk in zip(ENTRY_KEYS, THUNK_KEYS):
+        for ek, tk in zip(ENTRY_KEYS, THUNK_KEYS, strict=True):
             if self.base <= (ep ^ ek) < self.base + self.image_size:
                 self.entry, self.kernel_thunk = ep ^ ek, kt ^ tk
                 break
@@ -218,8 +218,10 @@ def main(argv: list[str] | None = None) -> int:
         "",
         "[symbols]",
     ]
-    for name in sorted(ref_symbols, key=str.lower):
-        lines.append(seeded_symbol(name, ref_symbols[name], xbe, stats))
+    lines.extend(
+        seeded_symbol(name, ref_symbols[name], xbe, stats)
+        for name in sorted(ref_symbols, key=str.lower)
+    )
     lines += ["", "[anchors]"]
     for name in sorted(ref_anchors, key=str.lower):
         lines.append(f"{name} = {{}}")
@@ -236,7 +238,9 @@ def main(argv: list[str] | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
-    libs = " ".join(f"{l['name']} {l['major']}.{l['minor']}.{l['build']}" for l in xbe.libraries)
+    libs = " ".join(
+        f"{lib['name']} {lib['major']}.{lib['minor']}.{lib['build']}" for lib in xbe.libraries
+    )
     print(
         f"{args.xbe}: title {xbe.title_id:08X}, entry {hx(xbe.entry)}, libraries: {libs}",
         file=sys.stderr,
