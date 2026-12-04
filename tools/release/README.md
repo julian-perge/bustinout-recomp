@@ -1,8 +1,8 @@
 # Releases
 
 `release.py` checks, packages and publishes a release of this fork: the macOS zip, the Linux
-tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out. Run it with no argument for its usage text, which
-lists every option and every refusal.
+tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out. Run it
+with no argument for its usage text, which lists every option and every refusal.
 
 The script needs `uv`, `git`, `gh` and `assets/default.xbe`. `package`, and a `publish` that
 builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
