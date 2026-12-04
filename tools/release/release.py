@@ -9,7 +9,7 @@
     release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
                        [--macos-zip <zip> | --no-macos] [--record]
     release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
-                       [--macos-zip <zip> | --no-macos] [--dry-run]
+                       [--macos-zip <zip> | --no-macos] [--dry-run] [--draft]
 
 Run it with uv. One release is one command:
 
@@ -46,7 +46,8 @@ publish  Refuses a work tree with changes, a HEAD that is not origin/master and 
          packages that package made from HEAD and from the given files, and no other packages.
          It checks the packages again, tags HEAD, pushes the tag and publishes a GitHub release
          with the packages and SHA256SUMS.txt. --dry-run does all of that except the last step:
-         it prints the git and gh commands instead of running them.
+         it prints the git and gh commands instead of running them. --draft leaves the release
+         a draft, to be published on GitHub after a review.
 
 --record writes the expected file and library lists (tools/release/*.txt) from the packages
 instead of comparing against them. Review the diff of those lists before committing.
@@ -585,6 +586,7 @@ def publish(
     no_macos: bool,
     mingw_zip: Path | None,
     dry_run: bool,
+    draft: bool,
 ) -> None:
     head = release_commit(tag)
     folder = DIST / tag
@@ -611,8 +613,9 @@ def publish(
         ["git", "tag", "-a", tag, "-m", tag],
         ["git", "push", "-q", "origin", tag],
         create,
-        ["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"],
     ]
+    if not draft:
+        commands.append(["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"])
     print(f"== publish {tag}")
     for command in commands:
         print(("would run: " if dry_run else "$ ") + shlex.join(command))
@@ -620,6 +623,8 @@ def publish(
             run(*command)
     if dry_run:
         print("dry run: no tag, no push and no release")
+    elif draft:
+        print(f"draft release https://github.com/{repo}/releases/tag/{tag}: publish it on GitHub")
     else:
         print(f"published https://github.com/{repo}/releases/tag/{tag}")
 
@@ -648,6 +653,7 @@ def main() -> None:
         macos.add_argument("--no-macos", action="store_true")
     pack.add_argument("--record", action="store_true")
     pub.add_argument("--dry-run", action="store_true")
+    pub.add_argument("--draft", action="store_true")
     arguments = parser.parse_args()
     if arguments.command == "check":
         check_packages(arguments.packages, arguments.record)
@@ -662,7 +668,7 @@ def main() -> None:
     if arguments.command == "package":
         package(arguments.tag, *given, arguments.record)
     else:
-        publish(arguments.tag, *given, arguments.dry_run)
+        publish(arguments.tag, *given, arguments.dry_run, arguments.draft)
 
 
 if __name__ == "__main__":
