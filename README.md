@@ -13,8 +13,10 @@ macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh househol
 (loaded household at 1930 to 1950 draws per frame, 35 of 35 pad states). The rest of this README and
 `docs/` still describe the old SDK. On this branch:
 
-- `settings.toml` and the F1 panel have no `aspect_ratio`, `ultrawide` and `hdr` keys. The picture is
-  16:9 when the console's widescreen flag is set and 4:3 when it is not.
+- `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys again
+  (julian-perge/XboxXBERecomp#26), and the F1 panel has no rows for them yet (#26). The picture is 16:9,
+  or 4:3 for `aspect_ratio = "4:3"`, with black bars where the window has another shape. `hdr` works in
+  the Direct3D 12 renderer on Windows.
 - The Hor+ hook in `src/game/hooks.cpp` and its `SIMSBO_NO_WIDE` switch are gone.
 - Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
   `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
