@@ -1,0 +1,72 @@
+# The rules of ~/.config/ruff/ruff.toml of the owner, kept here so that every machine checks the
+# same thing. ANN is added: every function has type hints.
+line-length = 100
+target-version = "py315"
+# tools/windows_drive.py gets its pass after the display mode lands in it.
+extend-exclude = ["tools/windows_drive.py"]
+
+[format]
+docstring-code-format = true
+
+[lint]
+# PLW1514 is a preview rule. With explicit-preview-rules, no other preview rule runs.
+preview = true
+explicit-preview-rules = true
+select = [
+    "A",
+    "ANN",
+    "ASYNC",
+    "B",
+    "BLE",
+    "C4",
+    "D",
+    "DTZ",
+    "E",
+    "ERA",
+    "EXE",
+    "F",
+    "FLY",
+    "FURB",
+    "G",
+    "I",
+    "ISC",
+    "LOG",
+    "N",
+    "PERF",
+    "PGH",
+    "PIE",
+    "PL",
+    "PLW1514",
+    "PTH",
+    "RET",
+    "RSE",
+    "RUF",
+    "SIM",
+    "T10",
+    "TID",
+    "UP",
+    "W",
+]
+ignore = [
+    # A docstring is not required. A docstring that exists must follow the google convention.
+    "D100",
+    "D101",
+    "D102",
+    "D103",
+    "D104",
+    "D105",
+    "D106",
+    "D107",
+    # A script compares against plain numbers such as exit codes and offsets.
+    "PLR2004",
+    # A limit on returns, branches, arguments or statements makes a writer split a function to
+    # reach a number.
+    "PLR0911",
+    "PLR0912",
+    "PLR0913",
+    "PLR0915",
+    "PLR0917",
+]
+
+[lint.pydocstyle]
+convention = "google"

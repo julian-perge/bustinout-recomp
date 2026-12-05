@@ -1,5 +1,10 @@
 # The intro movie draw: why it was magnified, and the fix
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 The guest buffer now holds the whole video frame, and the frame matches `ffmpeg`'s decode of
 `assets/sims_intro.xmv` at **1.0x**. The framing is the same at `render_percent = 100` and `34`.
 Two defects put the wrong part of the video in the frame. They are fixed in `sdk` commits `11ca56f`,

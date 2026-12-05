@@ -1,5 +1,10 @@
 # Picture rectangle: 640x448 at top offset 16, inside a 640x480 back buffer
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Conclusion: `app::kGame.picture_top = 16`, `picture_height = 448` in
 `src/common/game_info.cpp`. The title draws a 640x448 picture centred in the
 640x480 back buffer it asks Direct3D for, so the presented rows are 16..463

@@ -1,5 +1,10 @@
 # Windows target audit (read-only, no Windows compiler on this machine)
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 > **Outcome, after this audit:** the Windows target has since been cross-compiled on this box
 > (clang-cl + lld-link, MSVC CRT/STL 14.44.17.14, Windows SDK 10.0.26100; `docs/toolchain.md`).
 > It compiled and linked with no source change: no Windows translation unit references

@@ -1,0 +1,8 @@
+[environment]
+python-version = "3.15"
+python-platform = "all"
+extra-paths = ["tools"]
+
+[src]
+# tools/windows_drive.py gets its pass after the display mode lands in it.
+exclude = ["tools/windows_drive.py"]

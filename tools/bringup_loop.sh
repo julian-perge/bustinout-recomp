@@ -51,7 +51,7 @@ for round in $(seq 1 "$ROUNDS"); do
     fi
 
     echo "    adding ${#want[@]}: ${want[*]}"
-    python3 - "${want[@]}" <<'PY'
+    uv run --quiet --no-project --python 3.15 python - "${want[@]}" <<'PY'
 import pathlib, re, sys
 cfg = pathlib.Path('config/game.toml')
 text = cfg.read_text()

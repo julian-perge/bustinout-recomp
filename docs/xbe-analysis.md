@@ -1,5 +1,10 @@
 # XBE analysis — The Sims: Bustin' Out (USA), XDK 5558 bootstrap
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Image: `assets/default.xbe` (3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`),
 extracted from `Sims, The - Bustin' Out (USA).xiso.iso`. Everything below was read from this
 image on Linux with the host tools built from `sdk/cmake/XbeTools.cmake`

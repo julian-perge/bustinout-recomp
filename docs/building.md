@@ -1,0 +1,254 @@
+# Build, check and release
+
+How to build the port from source, check it and change it. The player steps are in the
+[README](../README.md).
+
+## The disc
+
+| Field | Value |
+| --- | --- |
+| Title ID | `0x45410043` (EA-67) |
+| Region | North America |
+| XBE | `default.xbe`, 3,211,264 bytes |
+| Built | 2003-11-13 |
+| XDK | 5558 (XAPILIB, XBOXKRNL, LIBCPMT, LIBCMT, D3D8, XGRAPHC, DSOUND, XMV) |
+| Kernel imports | 160 |
+
+`config/game.toml` is written for this XBE. Another region or revision needs its own analysis.
+
+Two images of this XBE exist, and `config/game.toml` holds for both:
+
+- SHA-1 `cd46fd3bf40471823076ca795fec9b1feda4f984`: the unmodified retail XBE. The check scripts
+  expect this one.
+- SHA-1 `6feea04a12fb134253abe2b5662da634d0048232`: the same XBE with one changed byte, the
+  media-check patch of extract-xiso.
+
+The build hashes the XBE that it finds in `assets/`. The launcher asks before it starts an XBE
+that the build does not know, and that XBE will most likely crash.
+[xbe-redump.md](xbe-redump.md) has the comparison.
+
+## Build
+
+You supply the game: the USA Xbox release, in one of two shapes:
+
+- the whole disc image (`.iso`) on its own in `assets/`, or
+- the fully extracted files in `assets/` (`default.xbe` plus every other file from the disc).
+
+> **Warning:** a folder that holds only `default.xbe` does **not** work. The build needs
+> `assets/default.xbe` to hash and recompile it, and the game needs its data files. With the XBE
+> alone the game has nothing to load and reports a dirty or damaged disc.
+
+1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/bustinout-recomp`.
+2. Extract your disc image:
+   ```
+   uv run tools/xiso_extract.py info    "<your>.iso"
+   uv run tools/xiso_extract.py extract "<your>.iso" assets
+   ```
+3. Check that the XBE is one of the two above:
+   ```
+   uv run tools/xbe_info.py assets/default.xbe
+   ```
+4. Build for your platform.
+
+The first build is long: it compiles one C++ function for each function of the game (27,492 of
+them from the patched XBE and 27,491 from the retail XBE, `generated/game/x86_recomp_stats.txt`).
+`config/game.toml` is committed for this XBE, so the build does not write it again.
+
+### Windows
+
+Direct3D 12, Direct3D 11 and Vulkan, with XAudio2. On a Windows PC with Visual Studio (the C++
+workload):
+
+```
+tools\env.bat
+build.bat
+```
+
+`build.bat` configures the `release` preset, then recompiles the XBE and builds
+`SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
+README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
+
+The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
+[toolchain.md](toolchain.md#windows-target) has the commands.
+
+### Windows with MinGW
+
+The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
+
+```
+pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
+    mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-7zip
+./build.sh
+```
+
+In that shell `build.sh` takes the `mingw-release` preset and builds `SimsBustinOut.exe` into
+`out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
+the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
+`SimsBustinOut-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+`assets/` folder and the `compiler` folder, without `SimsBustinOut.dll`. The compiler folder
+holds `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB
+unpacked, most of it libLLVM), and the first start builds the game code with them. The zip needs
+no Visual C++ redistributable. Its first start takes longer than the one of the `windows-cross`
+zip, and the game runs at the same speed
+([#15](https://github.com/julian-perge/bustinout-recomp/issues/15) has the numbers).
+
+### Linux
+
+Vulkan and SDL3, no Wine:
+
+```
+./build.sh
+```
+
+`build.sh` takes the `linux-release` preset and builds `SimsBustinOut` into
+`out/build/linux-release`. Pass a preset name to override it, for example
+`./build.sh linux-debug`. You need clang, cmake and ninja on `PATH`, plus SDL3 and the Vulkan
+headers and loader of your distribution. `./release.sh` packs the binary with the README, the
+SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only `PUT_YOUR_GAME_HERE.txt` into
+`SimsBustinOut-linux-x64.tar.zst`.
+The build also makes `SimsBustinOut.so`, the game's translated code. The tarball leaves it out
+and carries the `compiler` folder, with `clang` and `ld.lld` of LLVM's Linux release, and the
+first start builds the library from the player's disc.
+
+### macOS
+
+Apple Silicon, native arm64, Vulkan on Metal through MoltenVK, and SDL3:
+
+```
+brew install cmake ninja vulkan-loader vulkan-headers molten-vk
+./build.sh
+```
+
+On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` and
+`SimsBustinOut.dylib` into `out/build/macos-release`. clang comes from the Xcode command line
+tools. CMake downloads and builds SDL3 and glslang itself, and links both statically. Start the
+game with `./out/build/macos-release/SimsBustinOut`. `./release.sh macos` packs
+`SimsBustinOut-macos-arm64.zip`: the executable and the `compiler` folder, without the library.
+[macos.md](macos.md) has the details.
+
+## Checks
+
+Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
+checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
+
+### tools/check_macos.sh
+
+`tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]`.
+Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
+without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
+
+- `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
+  `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
+  is built for macOS 12.
+- `household`: the game walks from the title to a loaded household and holds 1000 or more draws
+  per frame. The check saves the frame that reached the screen as `household.png`.
+- `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
+  the XINPUT state that the game reads, and START from that gamepad opens the main menu.
+- `display`: in a loaded household the aspect ratio, ultrawide and resolution rows of the F1
+  panel are changed, and after each change the picture in the window has the place and size that
+  the settings give it. The panel has no HDR row, and Save writes the rows to `settings.toml`.
+- `firststart`: the executable with the `compiler` folder and no library builds the library
+  behind its progress window, starts on A from the gamepad, reaches a loaded household, and builds
+  nothing on the second start.
+- `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
+  the next start carries on. A `default.xbe` of another release makes the game ask and build
+  nothing.
+- `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
+  Tools, waits in its window, and builds once they are there.
+- `update`: after a first start, files of the compiler folder are changed, as when a newer
+  release is unpacked over the game. The game compiles one file again for a new build of the
+  executable, and every file for a changed header.
+- `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
+  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
+  its launcher, builds the game code after PLAY, reaches a loaded household, and builds nothing on
+  the second PLAY.
+
+`tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
+of focus.
+
+### tools/check_windows.sh
+
+`tools/check_windows.sh [build|household|display|perf|ab|all]`, from MSYS2 or Git Bash after
+`build.bat`.
+
+- `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
+  has its game code DLL beside it.
+- `household [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the
+  title into a loaded household, and the frame it presents there is not black. The walk saves
+  the family.
+- `display`: the game starts in a 1280x720 window. In Vulkan the intro movie and the loaded
+  household must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
+  rows of the F1 panel are changed. After each change the presented picture must have the place
+  and size that the settings give it. What the Ultrawide row says decides what a shape wider than
+  16:9 must show. Then in Direct3D 12, on a display that Windows runs in HDR when there is one,
+  the HDR rows are changed: the log and the HDR row must follow each change, and on an HDR
+  display Paper white and Peak brightness must change the white of the picture. Save must write
+  the rows to `settings.toml`.
+- `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and
+  waits behind its first message. The check reads the `perf:` lines of the log and writes their
+  median, lowest and highest value to `perf-<label>.json`.
+- `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
+  that one game, so both draw the same frames.
+- `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`.
+
+The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
+work.
+
+### tools/check_python.sh
+
+Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
+`ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
+of each script. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each script has a
+PEP 723 header and runs with `uv run tools/<script>.py`.
+
+### tools/check_docs.py
+
+`uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
+exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
+`--external` it fetches each http link too.
+
+## Release
+
+`uv run tools/release/release.py publish <tag> --windows-zip <zip>` checks, packs and publishes a
+release of this fork. No package carries translated game code: each executable builds it from
+the player's disc at the first start. The script checks each package against the lists in
+`tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
+files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
+16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
+floor and the MinGW zip.
+
+## Work on the port
+
+- Never edit anything in `generated/`. Each recompile writes it again.
+- Behaviour changes go in `src/game/` as `X86_FUNC(sub_XXXXXXXX)` overrides (call
+  `__imp__sub_XXXXXXXX` for the original) or as `[[hook]]` entries in `config/game.toml`.
+- Analysis mistakes are corrected in `config/game.toml` with `[[function]]`, `[[switch]]` and
+  `[xbe] data_ranges`.
+- [sdk.md](sdk.md) says which SDK the port uses and how to move the pin.
+
+### Test switches
+
+Environment variables for test runs. Unset is the normal path.
+
+| Variable | Effect |
+| --- | --- |
+| `XBE_MUTE=1` | no sound output |
+| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
+| `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built) |
+| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
+| `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
+| `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
+| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
+| `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
+| `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
+| `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |
+| `XBE_DEVELOPER_DIR=<folder>` | macOS: the first-start build looks for the compiler in this folder alone |
+| `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
+| `SIMSBO_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk the menus with it |
+| `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
+| `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
+| `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
+
+The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.

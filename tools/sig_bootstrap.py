@@ -1,15 +1,15 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Seed an XDK signature set for a build the SDK does not ship yet.
 
 Usage, from the repo root (all paths have these defaults):
 
-    python3 tools/sig_bootstrap.py [--xbe assets/default.xbe]
-                                   [--ref sdk/xdk/5849/signatures.toml]
-                                   [--out sdk/xdk/<build>/signatures.toml]
+    uv run tools/sig_bootstrap.py [--xbe assets/default.xbe]
+                                  [--ref sdk/xdk/5849/signatures.toml]
+                                  [--out sdk/xdk/<build>/signatures.toml]
 
 Why: xbe_symbols picks sdk/xdk/<build>/signatures.toml by the XBE's D3D8 (else
 XAPILIB, else any library) build number. This title is XDK 5558 and the SDK only
@@ -53,17 +53,36 @@ real 5558 byte signatures to replace this seed.
 Standard library only.
 """
 
-from __future__ import annotations
-
 import argparse
 import struct
 import sys
 import tomllib
 from collections import Counter
 from pathlib import Path
+from typing import Any, TypedDict
 
 ENTRY_KEYS = (0xA8FC57AB, 0x94859D4B)  # retail, debug
 THUNK_KEYS = (0x5B6D40B6, 0xEFB1F152)
+
+
+type TomlTable = dict[str, Any]
+
+
+class Section(TypedDict):
+    name: str
+    flags: int
+    va: int
+    vsize: int
+    raw: int
+    rsize: int
+
+
+class Library(TypedDict):
+    name: str
+    major: int
+    minor: int
+    build: int
+    flags: int
 
 
 def u32(data: bytes, off: int) -> int:
@@ -84,13 +103,13 @@ class Xbe:
         cert = u32(d, 0x118)
         self.title_id = u32(d, cert - self.base + 8)
         ep, kt = u32(d, 0x128), u32(d, 0x158)
-        for ek, tk in zip(ENTRY_KEYS, THUNK_KEYS):
+        for ek, tk in zip(ENTRY_KEYS, THUNK_KEYS, strict=True):
             if self.base <= (ep ^ ek) < self.base + self.image_size:
                 self.entry, self.kernel_thunk = ep ^ ek, kt ^ tk
                 break
         else:
             raise SystemExit(f"{path}: entry point key not recognised")
-        self.sections: list[dict] = []
+        self.sections: list[Section] = []
         sec_addr = u32(d, 0x120)
         for i in range(u32(d, 0x11C)):
             o = sec_addr - self.base + i * 56
@@ -100,14 +119,19 @@ class Xbe:
             self.sections.append(
                 {"name": name, "flags": flags, "va": va, "vsize": vsize, "raw": raw, "rsize": rsize}
             )
-        self.libraries: list[dict] = []
+        self.libraries: list[Library] = []
         lib_addr = u32(d, 0x164)
         for i in range(u32(d, 0x160)):
             o = lib_addr - self.base + i * 16
             major, minor, build, flags = struct.unpack_from("<HHHH", d, o + 8)
             self.libraries.append(
-                {"name": d[o : o + 8].rstrip(b"\0").decode(), "major": major,
-                 "minor": minor, "build": build, "flags": flags}
+                {
+                    "name": d[o : o + 8].rstrip(b"\0").decode(),
+                    "major": major,
+                    "minor": minor,
+                    "build": build,
+                    "flags": flags,
+                }
             )
         # .XTLID: 8-byte (export id, address) pairs, as in xbe_symbols' Exports()
         self.xtlid: dict[int, int] = {}
@@ -137,7 +161,7 @@ def hx(v: int) -> str:
     return f"0x{v:X}"
 
 
-def seeded_symbol(name: str, ref: dict, xbe: Xbe, stats: Counter) -> str:
+def seeded_symbol(name: str, ref: TomlTable, xbe: Xbe, stats: Counter[str]) -> str:
     """One [symbols] line: the reference record with its byte signature removed."""
     parts: list[str] = []
     sec = ref.get("sec")
@@ -172,21 +196,26 @@ def seeded_symbol(name: str, ref: dict, xbe: Xbe, stats: Counter) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parent.parent
-    ap = argparse.ArgumentParser(description="Seed XDK signatures for an unshipped build from a shipped one")
+    ap = argparse.ArgumentParser(
+        description="Seed XDK signatures for an unshipped build from a shipped one"
+    )
     ap.add_argument("--xbe", type=Path, default=root / "assets/default.xbe")
     ap.add_argument("--ref", type=Path, default=root / "sdk/xdk/5849/signatures.toml")
-    ap.add_argument("--out", type=Path, default=None, help="default: sdk/xdk/<build>/signatures.toml")
+    ap.add_argument(
+        "--out", type=Path, default=None, help="default: sdk/xdk/<build>/signatures.toml"
+    )
     args = ap.parse_args(argv)
 
     xbe = Xbe(args.xbe)
     build = xbe.build()
     out = args.out or root / f"sdk/xdk/{build}/signatures.toml"
     ref = tomllib.loads(args.ref.read_text(encoding="utf-8"))
-    ref_symbols: dict = ref.get("symbols", {})
-    ref_anchors: dict = ref.get("anchors", {})
-    ref_data: dict = ref.get("data", {})
+    ref_symbols: dict[str, TomlTable] = ref.get("symbols", {})
+    ref_anchors: dict[str, TomlTable] = ref.get("anchors", {})
+    ref_data: dict[str, TomlTable] = ref.get("data", {})
 
-    stats: Counter = Counter()
+    stats: Counter[str] = Counter()
+
     def shown(p: Path) -> str:
         try:
             return p.resolve().relative_to(root).as_posix()
@@ -208,8 +237,10 @@ def main(argv: list[str] | None = None) -> int:
         "",
         "[symbols]",
     ]
-    for name in sorted(ref_symbols, key=str.lower):
-        lines.append(seeded_symbol(name, ref_symbols[name], xbe, stats))
+    lines.extend(
+        seeded_symbol(name, ref_symbols[name], xbe, stats)
+        for name in sorted(ref_symbols, key=str.lower)
+    )
     lines += ["", "[anchors]"]
     for name in sorted(ref_anchors, key=str.lower):
         lines.append(f"{name} = {{}}")
@@ -226,15 +257,26 @@ def main(argv: list[str] | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
-    libs = " ".join(f"{l['name']} {l['major']}.{l['minor']}.{l['build']}" for l in xbe.libraries)
-    print(f"{args.xbe}: title {xbe.title_id:08X}, entry {hx(xbe.entry)}, libraries: {libs}", file=sys.stderr)
-    print(f".XTLID: {len(xbe.xtlid)} exports; sections: "
-          + ", ".join(f"{s['name']}@{hx(s['va'])}" for s in xbe.sections), file=sys.stderr)
-    print(f"{out}: {len(ref_symbols)} symbols seeded for XDK {build}: "
-          f"{stats['xtlid_in_xbe']} named by a .XTLID id this XBE exports "
-          f"({stats['xtlid_kept']} ids kept), {stats['constants_candidates']} with k >= 3 for the "
-          f"constant matcher, {stats['empty']} with nothing portable (stay 0); "
-          f"{len(ref_anchors)} anchors unsigned, {len(ref_data)} data copied", file=sys.stderr)
+    libs = " ".join(
+        f"{lib['name']} {lib['major']}.{lib['minor']}.{lib['build']}" for lib in xbe.libraries
+    )
+    print(
+        f"{args.xbe}: title {xbe.title_id:08X}, entry {hx(xbe.entry)}, libraries: {libs}",
+        file=sys.stderr,
+    )
+    print(
+        f".XTLID: {len(xbe.xtlid)} exports; sections: "
+        + ", ".join(f"{s['name']}@{hx(s['va'])}" for s in xbe.sections),
+        file=sys.stderr,
+    )
+    print(
+        f"{out}: {len(ref_symbols)} symbols seeded for XDK {build}: "
+        f"{stats['xtlid_in_xbe']} named by a .XTLID id this XBE exports "
+        f"({stats['xtlid_kept']} ids kept), {stats['constants_candidates']} with k >= 3 for the "
+        f"constant matcher, {stats['empty']} with nothing portable (stay 0); "
+        f"{len(ref_anchors)} anchors unsigned, {len(ref_data)} data copied",
+        file=sys.stderr,
+    )
     return 0
 
 
