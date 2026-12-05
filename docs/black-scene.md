@@ -11,11 +11,11 @@ BC-250/RADV), native Linux verbose build (`out/build/linux-verbose`, no
 proves it; the capture evidence lives in `out/evidence/black-scene/`
 (gitignored, kept on disk).
 
-> ## ⚠ DO NOT LOAD THE VULKAN VALIDATION LAYER ON THIS MACHINE
+> ## Warning: DO NOT LOAD THE VULKAN VALIDATION LAYER ON THIS MACHINE
 >
 > **This machine hard-froze twice, and both times the Vulkan validation
-> layer was loaded.** The journal for boot −2 ends at **06:47:47** during
-> run `fix1`, and the journal for boot −1 ends at **12:50:29** during run
+> layer was loaded.** The journal for boot -2 ends at **06:47:47** during
+> run `fix1`, and the journal for boot -1 ends at **12:50:29** during run
 > `house5`. Each freeze came less than 0.5 s after a periodic frame
 > capture, with **no kernel message** either time (the boot command line
 > has `nowatchdog`, so nothing reported or recovered). **No run without
@@ -24,9 +24,9 @@ proves it; the capture evidence lives in `out/evidence/black-scene/`
 > validation feature) for a run on this box without the owner's explicit
 > say-so. Diagnose with `XBE_PERF=1`, `XBE_CAPTURE_DIR` +
 > `XBE_VK_CAPTURE_EVERY=N`, `XBE_VK_DEBUG_DRAW=1` and the capture dumps
-> instead — that is how everything below was proven.
+> instead - that is how everything below was proven.
 >
-> **Validation was therefore not run for this fix** — by decision, not
+> **Validation was therefore not run for this fix** - by decision, not
 > oversight: the experiment that would test whether the layer is safe now
 > has a hard freeze of the owner's live workstation as its failure mode.
 > What is and is not established: both frozen runs had the layer loaded
@@ -34,19 +34,19 @@ proves it; the capture evidence lives in `out/evidence/black-scene/`
 > the (since removed) second-sample probe; layer-loaded runs of the older
 > 2048-set build completed normally (`house4`, and the 06:36 run copied to
 > `before_h5/house5.log`, `Exit (0)` after 198 s). Which factor triggers
-> the freeze — the layer, the capture, or the two together — is **not
+> the freeze - the layer, the capture, or the two together - is **not
 > established**. The only validation output on record for the household
 > is therefore the pre-fix `house4` run quoted below.
 
 ## The symptom
 
-The loaded household — a nightclub lot with Sims — submitted correctly
-(2076–2178 draws/frame) and rendered into the host render target, but the
+The loaded household - a nightclub lot with Sims - submitted correctly
+(2076-2178 draws/frame) and rendered into the host render target, but the
 screen stayed pure black. Menus, name entry and Create-a-Sim presented
 fine through the identical present code, and the F2 ImGui panel was
 visible *in the same swapchain pass* as the black scene
 (`out/shots/loop3_f2.png`). Two defects were filed: **D2** (household
-presents black) and **D3** (159–267 draws per frame dropped as
+presents black) and **D3** (159-267 draws per frame dropped as
 `nopipeline`, some Sims black silhouettes in the target). They turned out
 to be one defect.
 
@@ -68,11 +68,11 @@ needs no descriptor set). Pixel means:
 
 So the target held the scene all along (the full-resolution copy, and the
 second sample, read it back correctly), while the *first* shrink sample
-of the same image could read exact black — and forcing a flush before
+of the same image could read exact black - and forcing a flush before
 the first sample made all three agree. Whatever the first sample needed,
 something before it in the frame had run out; the flush reset it. That
 ruled out the recorded prime suspects (image layout / DCC visibility,
-gamma — `gamma=0` on every present line): a layout bug does not heal
+gamma - `gamma=0` on every present line): a layout bug does not heal
 because a command buffer was submitted.
 
 ## The cause: the per-frame descriptor pool held 2048 sets
@@ -81,7 +81,7 @@ The household submits ~2175 draws per frame; every draw, blit and depth
 copy takes one descriptor set from the per-frame pool, which was sized
 for **2048**. Part way through every household frame,
 `vkAllocateDescriptorSets` began failing with
-`VK_ERROR_OUT_OF_POOL_MEMORY` (VkResult −1000069000, in
+`VK_ERROR_OUT_OF_POOL_MEMORY` (VkResult -1000069000, in
 `before_h5/house5.log`). The old perf counter blamed all of it on
 `nopipeline`; splitting that counter three ways proved what was actually
 failing in the household:
@@ -90,13 +90,13 @@ failing in the household:
 perf: per frame 2175 draws (2175 raw) 264 skipped 264 nopipeline (shader 0 pso 0 set 264)
 ```
 
-**shader 0, pso 0, set 264**: no shader or pipeline ever failed to build —
-264 draws were dropped because they got no descriptor set. 2175 − 264 =
+**shader 0, pso 0, set 264**: no shader or pipeline ever failed to build - 
+264 draws were dropped because they got no descriptor set. 2175 - 264 =
 1911, which is why the earlier F3 capture listed 1912 draws for the
 frame. And the same exhaustion explained the black screen: the present
 blit takes its set from the same pool, so once the pool was empty the
 blit was skipped without a word and the swapchain received only the
-black clear — plus the F2 ImGui panel, which has its own descriptor pool
+black clear - plus the F2 ImGui panel, which has its own descriptor pool
 and stayed visible, which is what made this look like a sampling or
 layout bug. Menus and Create-a-Sim stay under 2048 sets and were always
 correct, which is why only the household bit. D2 and D3 were one defect.
@@ -111,7 +111,7 @@ SDK `4888bc1` (superproject `03bc027`):
 - A per-segment set counter (`Frame::sets`, reset with the pool in
   `EnsureRecording`) and `EnsureSetRoom()`: outside any render pass,
   before work that allocates a set, a segment that has used its pool is
-  submitted — inside a pass it cannot be. Called at the top of `Draw`
+  submitted - inside a pass it cannot be. Called at the top of `Draw`
   (before the constants, since a flush restarts the upload ring),
   in `PrepareBlitSource` (the present/copy blits allocate their set
   inside the destination pass), and in `DepthCopyDraw`.
@@ -119,7 +119,7 @@ SDK `4888bc1` (superproject `03bc027`):
   failed allocation logs its VkResult and the segment's set count, so
   the cause cannot be mistaken for a pipeline failure again.
 
-Evidence: `after_house3/` — both shrink samples at 0.301, 2181
+Evidence: `after_house3/` - both shrink samples at 0.301, 2181
 draws/frame, 0 skipped, 0 `nopipeline`
 (`out/evidence/black-scene/after_house3/house3.log`), and
 `out/shots/house3_house.png`: the club, the Sims, the HUD (6:21 PM
@@ -130,14 +130,14 @@ correctly pillarboxed after the change.
 ## The allocation-ordering defect (found by code reading, fixed, proven)
 
 Corroborated by the pre-fix validation run (`house4`: "Couldn't find
-VkDescriptorSet …" and "uses set 0 but that set is not bound" at
-135.589 s, right after `BlockOnResource` read-backs — quoted here as a
+VkDescriptorSet ..." and "uses set 0 but that set is not bound" at
+135.589 s, right after `BlockOnResource` read-backs - quoted here as a
 record; see the warning above before ever reproducing it that way):
 
 `UploadAlloc` and `AllocDrawSet` read `Cur().used` / `Cur().pool`
-**without** calling `EnsureRecording()`. After any `Submit` — a
+**without** calling `EnsureRecording()`. After any `Submit` - a
 `ReadBackImage`, a `Sync` flush, or the upload-reserve `Submit` inside
-`Draw` — `recording_` is false. If the next `Draw` recorded nothing
+`Draw` - `recording_` is false. If the next `Draw` recorded nothing
 before them (`TransitionRaw` returns early when the layout already
 matches), its constants and its descriptor set were allocated from the
 **stale** upload offset and the **un-reset** pool. Then
@@ -145,7 +145,7 @@ matches), its constants and its descriptor set were allocated from the
 which does `vkResetDescriptorPool` and sets `used = 0`: the draw bound a
 set that had just been freed, and its constants were overwritten by
 later draws. A pre-existing "flush and retry" fallback in `Draw` could
-never work for the same reason — a flush does not reset the pool, only
+never work for the same reason - a flush does not reset the pool, only
 `EnsureRecording` does.
 
 The fix (in `sdk/runtime/gpu/vulkan.cpp`): both allocators call
@@ -158,13 +158,13 @@ of `Cur().used` / `Cur().pool` / `Cur().cmd`:
   `recording_`-gated (SDK `e809cd4`).
 - `Cmd()` already calls `EnsureRecording()`; `EnsureSetRoom()` is
   already `recording_`-gated; `DeferDestroyImage`/`BeginTargetPass`
-  push to `Cur().garbage`, which only runs after that frame's fence —
+  push to `Cur().garbage`, which only runs after that frame's fence - 
   not an allocation-ordering hazard.
 - No barrier can be reordered by the allocator calls:
   `EnsureRecording()` records nothing itself (it begins the command
   buffer), and inside a render pass it is a no-op because a pass can
-  only have been begun on an open segment. `PrepareBlitSource`'s rule —
-  layout transitions are recorded *before* the destination pass begins —
+  only have been begun on an open segment. `PrepareBlitSource`'s rule - 
+  layout transitions are recorded *before* the destination pass begins - 
   is unchanged: it still transitions (and now makes set room) outside
   the pass, and `BlitToImage`'s allocations inside the pass find the
   segment already open.
@@ -182,32 +182,32 @@ allocators immediately after `EnsureRecording` and counts, as
 `stalealloc` in the `XBE_PERF` per-frame line (raw count per second),
 any allocation handed out against a closed or superseded segment
 (SDK `e809cd4`). Same household drive both times (`SIMSBO_STEP`:
-START, START, A Continue, A Sim 1, RIGHT×3, A, A; verbose build;
+START, START, A Continue, A Sim 1, RIGHTx3, A, A; verbose build;
 evidence in `out/evidence/black-scene/alloc-ordering/`):
 
 - **Before** (the two `EnsureRecording` calls temporarily removed,
-  instrumentation kept — `allocbefore.log`): the counter fired **3
+  instrumentation kept - `allocbefore.log`): the counter fired **3
   times at 48.079 s**, immediately after the `BlockOnResource`
-  read-backs at 48.066–48.071 s, during the household load at present
+  read-backs at 48.066-48.071 s, during the household load at present
   2869: two `stale upload allocation` and one
   `stale descriptor set allocation` ("no open segment (frame gen 2870,
   segment gen 2870, present 2869)"). That is exactly the predicted
-  sequence — a read-back `Submit` closed the segment, and the next
+  sequence - a read-back `Submit` closed the segment, and the next
   draw allocated before anything re-opened it.
-- **After** (calls restored — `allocafter.log`): `stalealloc 0` in all
-  91 perf lines and zero `vulkan: stale` lines, over the full boot →
-  intro → menu → household run.
+- **After** (calls restored - `allocafter.log`): `stalealloc 0` in all
+  91 perf lines and zero `vulkan: stale` lines, over the full boot ->
+  intro -> menu -> household run.
 
 ## Regression check after the ordering fix
 
 `tools/shot_run.sh`, verbose build, `XBE_PERF=1 XBE_MUTE=1`, **no
 validation layer**:
 
-- **Intro**: `out/shots/allocintro_20s.png` — the movie whole and
+- **Intro**: `out/shots/allocintro_20s.png` - the movie whole and
   pillarboxed; the picture spans x 762..2679 of 3440, *identical* to
-  `out/shots/regress_pool_20s.png` (a different movie frame — the movie
-  is timed video — at the same geometry: no crop, no stretch).
-- **Household**: `out/shots/allocafter_92s.png` — the club, Sims, HUD
+  `out/shots/regress_pool_20s.png` (a different movie frame - the movie
+  is timed video - at the same geometry: no crop, no stretch).
+- **Household**: `out/shots/allocafter_92s.png` - the club, Sims, HUD
   (6:20 PM) and the "Peter" dialogue card, as in
   `out/shots/house3_house.png`. `XBE_PERF` in the household:
   **2178 draws/frame, 0 skipped, 0 `nopipeline` (shader 0 pso 0
@@ -239,7 +239,7 @@ removed (SDK `e809cd4`); the BMPs and logs it produced remain in
   failures, and `EnsureSetRoom` now submits a full segment before the
   allocation instead of letting it fail.
 - **Which draws were dropped**: by construction, every allocation after
-  the pool's 2048th set fails, so it is the tail of each frame — the last
+  the pool's 2048th set fails, so it is the tail of each frame - the last
   draws, then the present blit. Observed accordingly:
   `before_h5/front_09000_host.bmp` shows the club and the Sims but **no
   HUD**; `after_house3/front_04500_host.bmp` has the clock, the
@@ -266,13 +266,13 @@ from exactly the committed source). No validation layer in any run below.
   two reads that used to disagree now agree in the same `Present`:
   `out/build/linux-verbose/cap_bsf_house1/front_04500.bmp` (guest size,
   through `ShrinkImage`/`BlitInto`) mean **0.3006**, and
-  `front_04500_host.bmp` (full-resolution copy) mean **0.3006** — the
+  `front_04500_host.bmp` (full-resolution copy) mean **0.3006** - the
   household with its HUD in both. (That run's screenshots were covered by
   the duplicate session's game window, see `COORDINATION.txt`.)
 - **Intro movie**: `out/shots/allocintro_20s.png` (this binary) against
   the reference `out/shots/final_20s.png`: the non-black picture
-  rectangle over rows 0..1400 (`magick … -fuzz 4% -format %@`) is
-  **1918x1398+762+2 in both** — whole, pillarboxed 4:3, no crop, no
+  rectangle over rows 0..1400 (`magick ... -fuzz 4% -format %@`) is
+  **1918x1398+762+2 in both** - whole, pillarboxed 4:3, no crop, no
   stretch. A different movie frame (the movie is timed video), the same
   geometry.
 
@@ -281,4 +281,4 @@ Reproduce: `SIMSBO_STEP=<file> XBE_PERF=1 XBE_MUTE=1
 A, A, RIGHTx3, A, A to the file about 4 s apart starting ~14 s after
 launch (writing `NONE` between them); the household is up ~30 s later.
 Add `XBE_CAPTURE_DIR=cap_<tag> XBE_VK_CAPTURE_EVERY=300` for the
-`front_NNNNN.bmp` dumps — mindful of the warning at the top.
+`front_NNNNN.bmp` dumps - mindful of the warning at the top.

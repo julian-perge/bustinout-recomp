@@ -11,7 +11,7 @@
 
 ## Tool
 
-`tools/xiso_extract.py` — a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
+`tools/xiso_extract.py` - a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
 
 ## Reproduce
 
@@ -36,7 +36,7 @@ files            60
 file bytes       2104138128 (2.0 GiB)
 ```
 
-- Partition base `0x00000000` — the image is a bare game partition, not a full dual-layer dump.
+- Partition base `0x00000000` - the image is a bare game partition, not a full dual-layer dump.
 - 60 files, 2,104,138,128 bytes of file data.
 
 ## Contents
@@ -110,7 +110,7 @@ Grouping notes:
 
 - Engine data: eight `.arc` packfiles, the `.ind` index files, three `.ngh` files, `bustinout.bin`, `system.cnf`.
 - Audio: `audiostr.xsb`/`audiostr.xwb` XACT sound bank/wave bank; the wave bank is 268,763,136 bytes.
-- Video: 32 `.xmv` files — NTSC and PAL variants of the logo/attract/intro/ending movies plus per-career `rew_*` videos; `rew_maltese_ntsc.xmv` (143,212,544 bytes) is the largest.
+- Video: 32 `.xmv` files - NTSC and PAL variants of the logo/attract/intro/ending movies plus per-career `rew_*` videos; `rew_maltese_ntsc.xmv` (143,212,544 bytes) is the largest.
 
 ## Executable
 
@@ -165,18 +165,18 @@ when the disc is fine but the runtime mounted the wrong copy of the game. `asset
 `default.xbe` for the build (to hash and recompile it), so a development tree normally held only
 that file plus the `.iso`, and `app::FindGame` preferred the extracted files over any image
 without checking that the folder held anything else. It therefore mounted that folder as `D:`,
-every game data file open failed, and the title drew its dirty-disc screen — with no log line
+every game data file open failed, and the title drew its dirty-disc screen - with no log line
 saying the chosen folder had the XBE and nothing else.
 
-The rule now (`sdk/runtime/app/game_files.cpp`): a **complete** extracted folder — the XBE plus
+The rule now (`sdk/runtime/app/game_files.cpp`): a **complete** extracted folder - the XBE plus
 at least one other regular file that is not a disc image or a host artefact (logs, settings,
-shadercache, `hdd`, `CrashDumps`, splash) — still wins over any image; an **incomplete** folder
+shadercache, `hdd`, `CrashDumps`, splash) - still wins over any image; an **incomplete** folder
 loses to a disc image carrying the right XBE; and if an incomplete folder is all there is it is
 still used, but loudly. The new log lines (all `LOGR`, the level that survives a release
-`NDEBUG` build — `LOGW` does not) are, verbatim in format:
+`NDEBUG` build - `LOGW` does not) are, verbatim in format:
 
 - `game: <folder> is incomplete: it holds <n> game data file(s) besides <xbe> (disc images and host files not counted), so disc image <image> is being used instead`
 - `game: using incomplete extracted folder <folder> anyway: it holds <n> game data file(s) besides <xbe> (disc images and host files not counted) and no disc image with this <xbe> was found`
 - `game: the game's data files are missing from <folder>, so the title will report a disc error (dirty or damaged disc)`
 - `game: fix: run uv run tools/xiso_extract.py extract <image> assets, or put the .iso in assets/ and leave it there`
-- `game: <image> holds <n> file(s)` — logged for every image opened, so a truncated image is distinguishable from a complete one (this image holds 60).
+- `game: <image> holds <n> file(s)` - logged for every image opened, so a truncated image is distinguishable from a complete one (this image holds 60).
