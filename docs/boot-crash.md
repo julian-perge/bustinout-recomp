@@ -1,5 +1,10 @@
 # Boot crash: signal 11 at 0.226 s — fault log, fix, result
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Game: `assets/default.xbe` (XDK 5558, sha1 `6feea04a12fb134253abe2b5662da634d0048232`).
 All guest addresses below were read from `out/game.exe` (flat PE, guest addresses 1:1,
 regenerated with `python3 sdk/tools/symbols/xbe2pe.py config/game.toml out/game.exe`)

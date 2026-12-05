@@ -185,6 +185,7 @@ Evidence: `xbe-recomp-count.txt`.
 ## What this means for the repo
 
 - Places that state the pinned SHA-1: `README.md`, `.recomp.json`, `docs/status.md`, `docs/iso-extract.md`, `docs/xbe-analysis.md`, `docs/boot-crash.md`. They describe the patched image. For the owner's XBE the value is `cd46fd3bf40471823076ca795fec9b1feda4f984`, and the function count is 27,491.
+- Update 2026-12-05: `README.md` no longer states a hash. `docs/building.md` lists both images.
 - The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
 - A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `tools/xiso_extract.py` gets the retail hash. Both are the same game release.
 

@@ -1,5 +1,10 @@
 # ISO Extraction Record
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 ## Image
 
 `Sims, The - Bustin' Out (USA).xiso.iso`, 2,104,754,176 bytes, sha1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b`. Also symlinked at `assets/Sims, The - Bustin' Out (USA).xiso.iso`.

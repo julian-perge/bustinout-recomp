@@ -1,5 +1,10 @@
 # Native Linux port — code review
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Read-only review of the six areas in the assignment, against the tree as found. Nothing was
 built, run, or launched; nothing under `out/` was touched. Line numbers are the lines in the
 files at review time.

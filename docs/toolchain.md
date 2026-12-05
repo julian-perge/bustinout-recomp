@@ -1,5 +1,9 @@
 # Toolchain
 
+> **History.** The sections "Linux host", "Linux target" and "Headless harness" are from 2026-10-19, when the
+> port ran on the abilliontokens/XboxXBERecomp SDK. They can be wrong for the current SDK, which has no
+> `sdk/harness`. The macOS and Windows sections describe the current SDK. [sdk.md](sdk.md) has the differences.
+
 ## Linux host (this machine)
 
 Observed versions, commands shown:

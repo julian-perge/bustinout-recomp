@@ -1,5 +1,10 @@
 # Can the host simply tell the title the dashboard says widescreen?
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Static analysis of `out/game.exe` (guest addresses 1:1) plus the SDK runtime
 source. Nothing was built or run. Builds on `docs/guest-projection.md`,
 `docs/picture-rect.md`, `docs/movie-quad.md`.

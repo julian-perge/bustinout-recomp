@@ -1,5 +1,10 @@
 # Guest projection: 3-D perspective, 2-D screen mapping, and the native widescreen mode
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Static analysis of `out/game.exe` (guest addresses 1:1), 2026-10-19. Nothing was
 built or run. Prior findings in `docs/movie-quad.md`, `docs/picture-rect.md`,
 `docs/cheats.md` and `docs/frame-rate.md` are built on, not redone.

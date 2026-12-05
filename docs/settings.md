@@ -1,0 +1,53 @@
+# Settings
+
+The launcher and the F1 panel write `settings.toml` beside the executable. The game reads
+the file at each start.
+
+## Keys
+
+| Key | Launcher page | Values |
+| --- | --- | --- |
+| `display_mode` | Display | `fullscreen`, `borderless` (default), `windowed` |
+| `width`, `height` | Display (Resolution) | the output size in pixels. `0` is the size of the desktop (default) |
+| `fps_cap` | Display | the most frames in a second. `0` is unlimited, `1` is the display's refresh rate, default `60` |
+| `vsync` | Display | `true` (default), `false` |
+| `aspect_ratio` | Display | `auto` (default), `4:3`, `16:9`, `16:10`, `21:9`, `32:9`. The game draws a 16:9 picture, or a 4:3 picture for `4:3`, and black bars fill what the picture does not |
+| `ultrawide` | Display | locked in this game: it does not draw a wider view yet |
+| `hdr`, `hdr_paper_white`, `hdr_peak` | Display | Windows only: [windows.md](windows.md#hdr) |
+| `render_percent` | Graphics | the render scale, in percent of the output height: 25 to 400, default `100` |
+| `anisotropic_filtering` | Graphics | `0` is as the game asks (default), else `2`, `4`, `8`, `16` |
+| `renderer` | Graphics | Windows only: `d3d12`, `d3d11`, `vulkan` ([windows.md](windows.md#renderer)) |
+| `custom_textures`, `dump_textures`, `texture_dump_format` | Graphics | Windows only: [windows.md](windows.md#texture-packs) |
+| `audio_output` | Audio (Speakers) | `0` automatic (default), `1` stereo, `2` 5.1 surround, `3` mono |
+| `skip_launcher` | Launcher | `true` starts straight into the game. Hold Shift, or Back on a controller, while the game starts to see the launcher again |
+| `disc` | home page (Change) | the path of the chosen disc image or disc folder |
+| `join_ip` | none | the address of a system link host outside the LAN (empty by default) |
+
+## Presets
+
+| Preset | What it sets |
+| --- | --- |
+| Recommended | a borderless window at the desktop's resolution, 60 fps cap, vsync, 16x anisotropic filtering, automatic aspect ratio, texture packs on |
+| Original Xbox | 4:3, 60 fps cap, vsync, textures filtered as the game asks, no texture packs, HDR off |
+| Steam Deck | fullscreen at 1280 x 800, 60 fps cap, vsync, 4x anisotropic filtering, HDR off |
+
+The first start, with no `settings.toml`, applies Recommended, or Steam Deck on a Steam Deck.
+The home page shows "Custom" when no preset matches.
+
+## The F1 panel
+
+F1 changes the display mode, the resolution, the aspect ratio, vsync, the frame rate cap, the
+render scale and anisotropic filtering while the game runs. The [README](../README.md#settings)
+has the rows. **Apply** uses them at once. **Save** also writes them to `settings.toml`.
+
+## Folders beside the executable
+
+| Path | Content |
+| --- | --- |
+| `settings.toml` | the settings |
+| `assets/` | your disc image or the extracted disc files |
+| `hdd/` | the Xbox hard disk of the game: the saves |
+| `logs/` | one log for each run |
+| `shadercache/` | the compiled shaders of the Vulkan renderer |
+| `compiler/` | the tools and, after the first PLAY, the built game code |
+| `CrashDumps/` | Windows: the dump of a crash |
