@@ -5,8 +5,8 @@ Linux and macOS. The game's x86 code is translated to C++ ahead of time with the
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
 
-The downloads hold **no game files and none of the game's code**. You need your own copy of the
-disc: the first PLAY builds the game code from it.
+You need your own copy of the disc. The downloads hold **no game files**: the first PLAY reads
+your disc and builds the game's code on your computer.
 
 ## Play
 
@@ -22,10 +22,11 @@ disc: the first PLAY builds the game code from it.
    extracted from the disc work too.
 3. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux. On macOS, build the game
    first and start it as [docs/macos.md](docs/macos.md) says. The launcher opens.
-4. Choose a preset, or change single settings, then press **PLAY**.
+4. Choose a preset (Recommended, Original Xbox or Steam Deck), or change single settings, then
+   press **PLAY**.
 
 The first PLAY builds the game code from your disc, and the launcher shows the progress. On
-Windows and Linux the package brings the compiler for it. On macOS the first start asks macOS to
+Windows and Linux the package holds the compiler for it. On macOS the first start asks macOS to
 install the Command Line Tools when they are missing. Later starts build nothing.
 
 A disc in another folder works too: choose **Change** on the launcher's home page, then
