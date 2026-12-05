@@ -1,10 +1,11 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""XBE (original Xbox executable) reader: header, certificate, sections,
-library versions, TLS and the kernel import thunk table.
+"""XBE (original Xbox executable) reader.
+
+Header, certificate, sections, library versions, TLS and the kernel import thunk table.
 
 Kernel ordinals are resolved through the SDK's own name table
 (`sdk/runtime/kernel/ordinals.cpp`) so the report names exactly what the host
@@ -25,6 +26,7 @@ import os
 import re
 import struct
 import sys
+from pathlib import Path
 
 # Entry point and kernel thunk are stored XOR'd; the key identifies the build type.
 ENTRY_KEYS = {"retail": 0xA8FC57AB, "debug": 0x94859D4B, "chihiro": 0x40B5C16E}
@@ -82,20 +84,20 @@ def flag_names(value: int, table: list[tuple[int, str]]) -> list[str]:
 def filetime(value: int) -> str:
     if not value:
         return "0"
-    epoch = dt.datetime(1601, 1, 1, tzinfo=dt.timezone.utc)
+    epoch = dt.datetime(1601, 1, 1, tzinfo=dt.UTC)
     return (epoch + dt.timedelta(microseconds=value // 10)).isoformat()
 
 
 def unixtime(value: int) -> str:
     if not value:
         return "0"
-    return dt.datetime.fromtimestamp(value, dt.timezone.utc).isoformat()
+    return dt.datetime.fromtimestamp(value, dt.UTC).isoformat()
 
 
 class Xbe:
     def __init__(self, path: str) -> None:
         self.path = path
-        with open(path, "rb") as fh:
+        with Path(path).open("rb") as fh:
             self.data = fh.read()
         if self.data[:4] != b"XBEH":
             raise XbeError(f"{path}: not an XBE (magic {self.data[:4]!r})")
@@ -118,10 +120,16 @@ class Xbe:
         if self.base <= va < self.base + self.size_of_headers:
             return va - self.base
         for sec in self.sections:
-            if sec["virtual_addr"] <= va < sec["virtual_addr"] + max(sec["virtual_size"], sec["raw_size"]):
+            if (
+                sec["virtual_addr"]
+                <= va
+                < sec["virtual_addr"] + max(sec["virtual_size"], sec["raw_size"])
+            ):
                 delta = va - sec["virtual_addr"]
                 if delta >= sec["raw_size"]:
-                    raise XbeError(f"virtual address 0x{va:08X} is in uninitialised part of {sec['name']}")
+                    raise XbeError(
+                        f"virtual address 0x{va:08X} is in uninitialised part of {sec['name']}"
+                    )
                 return sec["raw_addr"] + delta
         raise XbeError(f"virtual address 0x{va:08X} is outside every section")
 
@@ -236,7 +244,7 @@ class Xbe:
         for sec in self.sections:
             try:
                 sec["name"] = self.cstring(sec["name_addr"])
-            except (XbeError, ValueError):
+            except XbeError, ValueError:
                 sec["name"] = f"<section{sec['index']}>"
         for sec in self.sections:
             sec["virtual_addr_hex"] = f"0x{sec['virtual_addr']:08X}"
@@ -275,8 +283,8 @@ class Xbe:
             off = self.file_off(self.tls_addr)
         except XbeError:
             return
-        data_start, data_end, index_addr, callback_addr, zero_fill, characteristics = struct.unpack_from(
-            "<6I", self.data, off
+        data_start, data_end, index_addr, callback_addr, zero_fill, characteristics = (
+            struct.unpack_from("<6I", self.data, off)
         )
         self.tls = {
             "address": f"0x{self.tls_addr:08X}",
@@ -317,35 +325,32 @@ class Xbe:
 
 def load_ordinal_names(sdk_dir: str) -> dict[int, str]:
     """Parse the SDK's kernel ordinal name table (ordinals.cpp)."""
-    path = os.path.join(sdk_dir, "runtime", "kernel", "ordinals.cpp")
-    if not os.path.exists(path):
+    path = Path(sdk_dir) / "runtime" / "kernel" / "ordinals.cpp"
+    if not path.exists():
         return {}
-    with open(path, "r", encoding="utf-8") as fh:
+    with path.open(encoding="utf-8") as fh:
         text = fh.read()
-    match = re.search(r"kNames\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
+    match = re.search(r"kNames\[\]\s*=\s*\{(.*?)\n\};", text, re.DOTALL)
     if not match:
         return {}
     names: dict[int, str] = {}
-    index = 0
-    for token in re.finditer(r'nullptr|"([^"]*)"', match.group(1)):
+    for index, token in enumerate(re.finditer(r'nullptr|"([^"]*)"', match.group(1))):
         if token.group(0) != "nullptr":
             names[index] = token.group(1)
-        index += 1
     return names
 
 
 def sdk_xdk_builds(sdk_dir: str) -> dict[int, dict[str, bool]]:
-    root = os.path.join(sdk_dir, "xdk")
+    root = Path(sdk_dir) / "xdk"
     out: dict[int, dict[str, bool]] = {}
-    if not os.path.isdir(root):
+    if not root.is_dir():
         return out
-    for name in sorted(os.listdir(root)):
-        if not name.isdigit():
+    for d in sorted(root.iterdir(), key=lambda p: p.name):
+        if not d.name.isdigit():
             continue
-        d = os.path.join(root, name)
-        out[int(name)] = {
-            "layout_toml": os.path.exists(os.path.join(d, "layout.toml")),
-            "signatures_toml": os.path.exists(os.path.join(d, "signatures.toml")),
+        out[int(d.name)] = {
+            "layout_toml": (d / "layout.toml").exists(),
+            "signatures_toml": (d / "signatures.toml").exists(),
         }
     return out
 
@@ -359,7 +364,7 @@ def build_report(xbe: Xbe, sdk_dir: str) -> dict:
     builds = sdk_xdk_builds(sdk_dir)
     supported = builds.get(xbe.xdk_build, {})
     return {
-        "file": os.path.abspath(xbe.path),
+        "file": os.path.abspath(xbe.path),  # noqa: PTH100
         "file_size": len(xbe.data),
         "sha1": xbe.sha1,
         "build_type": xbe.build_type,
@@ -402,7 +407,7 @@ def safe_str(xbe: Xbe, va: int) -> str:
         return ""
     try:
         return xbe.cstring(va)
-    except (XbeError, ValueError):
+    except XbeError, ValueError:
         return ""
 
 
@@ -410,15 +415,24 @@ def print_report(r: dict) -> None:
     cert = r["certificate"]
     print(f"file              {r['file']}")
     print(f"size / sha1       {r['file_size']} bytes / {r['sha1']}")
-    print(f"title             {cert['title_name']}  ({cert['title_id_hex']}, {cert['publisher']}-{cert['serial']})")
-    print(f"region / media    {','.join(cert['game_region_flags'])} / {','.join(cert['allowed_media_flags'])}")
+    print(
+        f"title             {cert['title_name']}  "
+        f"({cert['title_id_hex']}, {cert['publisher']}-{cert['serial']})"
+    )
+    print(
+        f"region / media    {','.join(cert['game_region_flags'])} / "
+        f"{','.join(cert['allowed_media_flags'])}"
+    )
     print(f"build type        {r['build_type']}")
     print(f"base / entry      {r['base_address']} / {r['entry_point']}")
     print(f"image size        {r['size_of_image']} bytes, headers {r['size_of_headers']}")
     print(f"built             {r['timestamp']} (cert {cert['timestamp_iso']})")
     print(f"debug name        {r['debug_pathname'] or r['debug_filename']}")
     print(f"kernel thunk      {r['kernel_thunk_addr']}, {r['kernel_import_count']} imports")
-    print(f"XDK build         {r['xdk_build']}  (libraries: {', '.join(str(b) for b in r['xdk_builds_present'])})")
+    print(
+        f"XDK build         {r['xdk_build']}  "
+        f"(libraries: {', '.join(str(b) for b in r['xdk_builds_present'])})"
+    )
     print(
         f"SDK support       signatures.toml={'yes' if r['sdk_supports_xdk_build'] else 'NO'}, "
         f"layout.toml={'yes' if r['sdk_has_layout_for_build'] else 'NO'} "
@@ -455,7 +469,7 @@ def write_markdown(r: dict, path: str) -> None:
     add = lines.append
     add(f"# XBE analysis - {cert['title_name']}")
     add("")
-    add(f"Generated by `tools/xbe_info.py` from `{os.path.basename(r['file'])}`.")
+    add(f"Generated by `tools/xbe_info.py` from `{Path(r['file']).name}`.")
     add("")
     add("## Identity")
     add("")
@@ -507,7 +521,10 @@ def write_markdown(r: dict, path: str) -> None:
     add("| Library | Version | QFE | Approval | Debug |")
     add("| --- | --- | --- | --- | --- |")
     for lib in r["libraries"]:
-        add(f"| `{lib['name']}` | {lib['version']} | {lib['qfe']} | {lib['approved']} | {lib['debug_build']} |")
+        add(
+            f"| `{lib['name']}` | {lib['version']} | {lib['qfe']} | {lib['approved']} "
+            f"| {lib['debug_build']} |"
+        )
     add("")
     add(f"XDK build: **{r['xdk_build']}**")
     add("")
@@ -520,7 +537,10 @@ def write_markdown(r: dict, path: str) -> None:
     add("")
     add(f"## Kernel imports ({r['kernel_import_count']})")
     add("")
-    add("Ordinals taken from the XBE thunk table, named with the SDK's `runtime/kernel/ordinals.cpp`.")
+    add(
+        "Ordinals taken from the XBE thunk table, "
+        "named with the SDK's `runtime/kernel/ordinals.cpp`."
+    )
     add("")
     add("| Ordinal | Export | Thunk |")
     add("| --- | --- | --- |")
@@ -530,7 +550,7 @@ def write_markdown(r: dict, path: str) -> None:
     if r["unresolved_ordinals"]:
         add(f"Ordinals the SDK name table does not cover: {r['unresolved_ordinals']}")
         add("")
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+    with Path(path).open("w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines))
 
 
@@ -553,12 +573,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.quiet:
         print_report(report)
     if args.json:
-        os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
-        with open(args.json, "w", encoding="utf-8", newline="\n") as fh:
+        Path(args.json).resolve().parent.mkdir(parents=True, exist_ok=True)
+        with Path(args.json).open("w", encoding="utf-8", newline="\n") as fh:
             json.dump(report, fh, indent=2)
             fh.write("\n")
     if args.markdown:
-        os.makedirs(os.path.dirname(os.path.abspath(args.markdown)), exist_ok=True)
+        Path(args.markdown).resolve().parent.mkdir(parents=True, exist_ok=True)
         write_markdown(report, args.markdown)
     return 0
 

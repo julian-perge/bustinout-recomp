@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["evdev; sys_platform == 'linux'"]
 # ///
 """Drive the running port with a virtual keyboard, so a test can reach real gameplay.
@@ -18,18 +18,28 @@ Token names are the pad actions, not key names: START ENTER A B UP DOWN LEFT RIG
 F1 F2 F3 ESC TAB, plus SLEEP:<seconds>. The mapping is the one input_kbm.cpp
 implements: Enter = Start, Space = A, Escape = B, arrows = D-pad, Tab = Back.
 """
+
 import sys
 import time
 
-from evdev import UInput, ecodes as e
+from evdev import UInput
+from evdev import ecodes as e
 
 KEYS = {
-    "START": e.KEY_ENTER, "ENTER": e.KEY_ENTER,
+    "START": e.KEY_ENTER,
+    "ENTER": e.KEY_ENTER,
     "A": e.KEY_SPACE,
-    "B": e.KEY_ESC, "ESC": e.KEY_ESC,
-    "BACK": e.KEY_TAB, "TAB": e.KEY_TAB,
-    "UP": e.KEY_UP, "DOWN": e.KEY_DOWN, "LEFT": e.KEY_LEFT, "RIGHT": e.KEY_RIGHT,
-    "F1": e.KEY_F1, "F2": e.KEY_F2, "F3": e.KEY_F3,
+    "B": e.KEY_ESC,
+    "ESC": e.KEY_ESC,
+    "BACK": e.KEY_TAB,
+    "TAB": e.KEY_TAB,
+    "UP": e.KEY_UP,
+    "DOWN": e.KEY_DOWN,
+    "LEFT": e.KEY_LEFT,
+    "RIGHT": e.KEY_RIGHT,
+    "F1": e.KEY_F1,
+    "F2": e.KEY_F2,
+    "F3": e.KEY_F3,
 }
 
 
@@ -39,11 +49,14 @@ def main(argv):
     while i < len(argv):
         a = argv[i]
         if a == "--delay":
-            delay = float(argv[i + 1]); i += 2
+            delay = float(argv[i + 1])
+            i += 2
         elif a == "--wait":
-            wait = float(argv[i + 1]); i += 2
+            wait = float(argv[i + 1])
+            i += 2
         else:
-            tokens.append(a.upper()); i += 1
+            tokens.append(a.upper())
+            i += 1
     if not tokens:
         print(__doc__, file=sys.stderr)
         return 2
@@ -60,9 +73,11 @@ def main(argv):
                 time.sleep(float(t.split(":", 1)[1]))
                 continue
             code = KEYS[t]
-            ui.write(e.EV_KEY, code, 1); ui.syn()
-            time.sleep(0.13)                      # a real press, not a glitch
-            ui.write(e.EV_KEY, code, 0); ui.syn()
+            ui.write(e.EV_KEY, code, 1)
+            ui.syn()
+            time.sleep(0.13)  # a real press, not a glitch
+            ui.write(e.EV_KEY, code, 0)
+            ui.syn()
             print(f"pressed {t}", flush=True)
             time.sleep(delay)
     return 0

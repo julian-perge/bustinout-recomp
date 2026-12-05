@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """XDVDFS (original Xbox / Xbox 360 disc image) reader and extractor.
@@ -19,8 +19,9 @@ import hashlib
 import os
 import struct
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
+from pathlib import Path
 
 SECTOR = 2048
 MAGIC = b"MICROSOFT*XBOX*MEDIA"
@@ -64,8 +65,8 @@ class Xiso:
 
     def __init__(self, path: str) -> None:
         self.path = path
-        self.image_size = os.path.getsize(path)
-        self._fh = open(path, "rb")
+        self.image_size = Path(path).stat().st_size
+        self._fh = Path(path).open("rb")  # noqa: SIM115
         try:
             self.base = self._find_base()
             self.root_sector, self.root_size, self.timestamp = self._read_descriptor()
@@ -77,7 +78,7 @@ class Xiso:
     def close(self) -> None:
         self._fh.close()
 
-    def __enter__(self) -> "Xiso":
+    def __enter__(self) -> Xiso:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -130,13 +131,17 @@ class Xiso:
 
     # -- directory tree ---------------------------------------------------
     def _read_directory(self, sector: int, size: int, prefix: str) -> list[Entry]:
-        """Decode one directory table. Entries form an AVL tree keyed by name;
-        links are 4-byte-unit offsets inside the table."""
+        """Decode one directory table.
+
+        Entries form an AVL tree keyed by name; links are 4-byte-unit offsets inside the table.
+        """
         if size == 0:
             return []
         off = self.base + sector * SECTOR
         if off + size > self.image_size:
-            raise XisoError(f"directory at sector {sector} (size {size}) runs past the end of the image")
+            raise XisoError(
+                f"directory at sector {sector} (size {size}) runs past the end of the image"
+            )
         self._fh.seek(off)
         table = self._fh.read(size)
         if len(table) != size:
@@ -157,7 +162,9 @@ class Xiso:
             )
             end = pos + 14 + name_len
             if end > len(table):
-                raise XisoError(f"directory entry name at +{pos} runs past the table (sector {sector})")
+                raise XisoError(
+                    f"directory entry name at +{pos} runs past the table (sector {sector})"
+                )
             name = table[pos + 14 : end].decode("latin-1")
             if name not in ("", ".", ".."):
                 out.append(
@@ -168,9 +175,7 @@ class Xiso:
                         attributes=attributes,
                     )
                 )
-            for link in (left, right):
-                if link not in (0, 0xFFFF):
-                    stack.append(link)
+            stack.extend(link for link in (left, right) if link not in (0, 0xFFFF))
         return out
 
     def walk(self) -> Iterator[Entry]:
@@ -208,12 +213,12 @@ class Xiso:
             yield block
 
     def extract(self, entry: Entry, outdir: str, force: bool) -> int:
-        dest = safe_join(outdir, entry.path)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        if os.path.exists(dest) and not force and os.path.getsize(dest) == entry.size:
+        dest = Path(safe_join(outdir, entry.path))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() and not force and dest.stat().st_size == entry.size:
             return 0
         written = 0
-        with open(dest, "wb") as fh:
+        with dest.open("wb") as fh:
             for block in self.stream(entry):
                 fh.write(block)
                 written += len(block)
@@ -221,8 +226,8 @@ class Xiso:
 
 
 def safe_join(outdir: str, rel: str) -> str:
-    root = os.path.abspath(outdir)
-    dest = os.path.abspath(os.path.join(root, *rel.split("/")))
+    root = os.path.abspath(outdir)  # noqa: PTH100
+    dest = os.path.abspath(os.path.join(root, *rel.split("/")))  # noqa: PTH100, PTH118
     if dest != root and not dest.startswith(root + os.sep):
         raise XisoError(f"entry {rel!r} escapes the output directory")
     return dest
@@ -243,7 +248,9 @@ def cmd_info(args: argparse.Namespace) -> int:
         print(f"image            {iso.path}")
         print(f"image size       {iso.image_size} bytes")
         print(f"partition base   0x{iso.base:08X}")
-        print(f"root sector      {iso.root_sector} (offset 0x{iso.base + iso.root_sector * SECTOR:X})")
+        print(
+            f"root sector      {iso.root_sector} (offset 0x{iso.base + iso.root_sector * SECTOR:X})"
+        )
         print(f"root table size  {iso.root_size} bytes")
         print(f"volume filetime  0x{iso.timestamp:016X}")
         print(f"files            {len(files)}")
@@ -257,7 +264,9 @@ def cmd_list(args: argparse.Namespace) -> int:
         for entry in files:
             print(f"{entry.path}\t{entry.size}")
         total = sum(e.size for e in files)
-        print(f"# {len(files)} files, {total} bytes ({human(total)}), partition base 0x{iso.base:08X}")
+        print(
+            f"# {len(files)} files, {total} bytes ({human(total)}), partition base 0x{iso.base:08X}"
+        )
     return 0
 
 
@@ -270,22 +279,25 @@ def cmd_extract(args: argparse.Namespace) -> int:
             if not files:
                 print(f"no such file in image: {args.only}", file=sys.stderr)
                 return 2
-        os.makedirs(args.outdir, exist_ok=True)
+        Path(args.outdir).mkdir(parents=True, exist_ok=True)
         written = 0
         for index, entry in enumerate(files, 1):
             written += iso.extract(entry, args.outdir, args.force)
             if index % 200 == 0 or index == len(files):
                 print(f"  {index}/{len(files)} files, {human(written)} written", flush=True)
         print(f"extracted {len(files)} files, {written} bytes ({human(written)}) to {args.outdir}")
-        xbe = safe_join(args.outdir, "default.xbe")
-        if os.path.exists(xbe):
-            with open(xbe, "rb") as fh:
+        xbe = Path(safe_join(args.outdir, "default.xbe"))
+        if xbe.exists():
+            with xbe.open("rb") as fh:
                 head = fh.read(4)
                 fh.seek(0)
                 digest = hashlib.sha1()
                 for block in iter(lambda: fh.read(CHUNK), b""):
                     digest.update(block)
-            print(f"default.xbe      {os.path.getsize(xbe)} bytes, magic {head!r}, sha1 {digest.hexdigest()}")
+            print(
+                f"default.xbe      {xbe.stat().st_size} bytes, magic {head!r}, "
+                f"sha1 {digest.hexdigest()}"
+            )
     return 0
 
 
@@ -306,7 +318,9 @@ def main(argv: list[str] | None = None) -> int:
     p_ext.add_argument("iso")
     p_ext.add_argument("outdir")
     p_ext.add_argument("--only", help="extract a single file, e.g. default.xbe")
-    p_ext.add_argument("--force", action="store_true", help="rewrite files that already match in size")
+    p_ext.add_argument(
+        "--force", action="store_true", help="rewrite files that already match in size"
+    )
     p_ext.set_defaults(func=cmd_extract)
 
     args = parser.parse_args(argv)

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["numpy", "pillow", "pyobjc-framework-Quartz"]
 # ///
 """Drive the macOS build for tools/check_macos.sh and judge what it shows.
@@ -39,7 +39,9 @@ permission before screencapture or synthetic key events work, and this check mus
 Each run uses a fresh stage folder: a copy of the binary with an empty hard disk beside it, so
 the walk always starts with no save.
 """
+
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -54,7 +56,7 @@ import Quartz
 from PIL import Image
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50   # share of pixels with luma above 24
+MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
@@ -63,14 +65,16 @@ TITLE_MAX_DRAWS = 25
 MENU_MIN_DRAWS = 40
 HOUSE_MIN_DRAWS = 1000
 
-DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
 
 
-WINDOW_SETTINGS = 'display_mode = "windowed"\nwidth = {width}\nheight = {height}\nfps_cap = 60\nvsync = true\n'
+WINDOW_SETTINGS = (
+    'display_mode = "windowed"\nwidth = {width}\nheight = {height}\nfps_cap = 60\nvsync = true\n'
+)
 
 
 def say(text):
@@ -87,7 +91,7 @@ def frame_stats(img):
     return {
         "lit": float((luma > 24).mean()),
         "mean": float(luma.mean()),
-        "colours": int(len(np.unique(packed))),
+        "colours": len(np.unique(packed)),
         "size": f"{img.shape[1]}x{img.shape[0]}",
     }
 
@@ -112,7 +116,7 @@ def trim_bars(img):
     rows = np.where(lit.mean(axis=1) > 0.08)[0]
     if len(cols) < 50 or len(rows) < 50:
         return None
-    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    return img[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
 
 
 def classify(img):
@@ -128,7 +132,7 @@ def classify(img):
     ph, pw, _ = pic.shape
 
     def reg(fx0, fy0, fx1, fy1):
-        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+        return pic[int(ph * fy0) : int(ph * fy1), int(pw * fx0) : int(pw * fx1)]
 
     def mean(r):
         return r.reshape(-1, 3).mean(axis=0)
@@ -163,7 +167,7 @@ def classify(img):
 
 def clone(source, target):
     """An APFS clone, which takes no disk space and keeps the file's time, else a copy."""
-    if subprocess.run(["/bin/cp", "-cR", str(source), str(target)]).returncode != 0:
+    if subprocess.run(["/bin/cp", "-cR", str(source), str(target)], check=False).returncode != 0:
         if source.is_dir():
             shutil.copytree(source, target, symlinks=True)
         else:
@@ -180,13 +184,26 @@ class Game:
     quarantined gives the staged files the mark that macOS puts on a download.
     """
 
-    def __init__(self, binary, stage, extra_env, code="library", keep=False, log="run.log", xbe=None,
-                 quarantined=False, settings=None, launcher_script=None):
+    def __init__(
+        self,
+        binary,
+        stage,
+        extra_env,
+        code="library",
+        keep=False,
+        log="run.log",
+        xbe=None,
+        quarantined=False,
+        settings=None,
+        launcher_script=None,
+    ):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
-            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+            raise SystemExit(
+                f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}"
+            )
         self.proc = self.awake = None
         self.exe = self.stage / self.binary.name
         self.library = self.exe.with_name(self.exe.name + ".dylib")
@@ -195,19 +212,46 @@ class Game:
         if not keep:
             self.fill(code, xbe, settings)
         if quarantined:
-            subprocess.run(["xattr", "-rw", "com.apple.quarantine", "0083;00000000;Safari;",
-                            str(self.exe), str(self.stage / "compiler")], check=True)
+            subprocess.run(
+                [
+                    "xattr",
+                    "-rw",
+                    "com.apple.quarantine",
+                    "0083;00000000;Safari;",
+                    str(self.exe),
+                    str(self.stage / "compiler"),
+                ],
+                check=True,
+            )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.vpad = self.stage / "vpad.txt"
         self.cap = self.stage / "cap"
         self.log = self.stage / log
-        # Switches from the caller's shell that would press buttons, load the validation layer or flood the log.
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD")}
+        # Switches from the caller's shell that would press buttons, load the validation layer or
+        # flood the log.
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k
+            not in (
+                "SIMSBO_AUTOSTART",
+                "SIMSBO_STEP",
+                "XBE_VK_DEBUG",
+                "XBE_VK_DEBUG_DRAW",
+                "XBE_VIRTUAL_PAD",
+            )
+        }
         self.cap.mkdir(exist_ok=True)
-        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60",
-                    "SDL_MAC_BACKGROUND_APP": "1", "SDL_WINDOW_ACTIVATE_WHEN_SHOWN": "0"})
+        env.update(
+            {
+                "XBE_MUTE": "1",
+                "XBE_CAPTURE_DIR": str(self.cap),
+                "XBE_CAPTURE_EVERY": "60",
+                "SDL_MAC_BACKGROUND_APP": "1",
+                "SDL_WINDOW_ACTIVATE_WHEN_SHOWN": "0",
+            }
+        )
         command = [str(self.exe)]
         if launcher_script is None:
             env["XBE_SKIP_LAUNCHER"] = "1"
@@ -218,9 +262,10 @@ class Game:
             env["XBE_LAUNCHER_SHOTS"] = str(self.stage)
             command += ["--launcher-script", str(script)]
         env.update(extra_env)
-        self.logf = open(self.log, "wb")
-        self.proc = subprocess.Popen(command, cwd=self.stage, env=env, stdout=self.logf,
-                                     stderr=subprocess.STDOUT)
+        self.logf = self.log.open("wb")
+        self.proc = subprocess.Popen(
+            command, cwd=self.stage, env=env, stdout=self.logf, stderr=subprocess.STDOUT
+        )
         try:
             # The owner can be away: keep the display awake so the window server keeps presenting.
             self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
@@ -231,7 +276,10 @@ class Game:
         say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
     def fill(self, code, xbe, settings):
-        """A fresh stage folder: the game looks for its hard disk, logs and settings beside the executable."""
+        """A fresh stage folder.
+
+        The game looks for its hard disk, logs and settings beside the executable.
+        """
         shutil.rmtree(self.stage, ignore_errors=True)
         self.stage.mkdir(parents=True)
         clone(self.binary, self.exe)
@@ -239,7 +287,8 @@ class Game:
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
-            # After the executable: a library without a stamp is current only when it is the newer of the two.
+            # After the executable: a library without a stamp is current only when it is the newer
+            # of the two.
             clone(built, self.library)
         else:
             compiler = self.binary.parent / "compiler"
@@ -255,7 +304,11 @@ class Game:
         cache.mkdir(exist_ok=True)
         (self.stage / "shadercache").symlink_to(cache)
         if settings is None:
-            settings = WINDOW_SETTINGS.format(width=1280, height=960) + os.environ.get("SIMSBO_SETTINGS", "") + "\n"
+            settings = (
+                WINDOW_SETTINGS.format(width=1280, height=960)
+                + os.environ.get("SIMSBO_SETTINGS", "")
+                + "\n"
+            )
         (self.stage / "settings.toml").write_text(settings)
 
     def alive(self):
@@ -267,9 +320,14 @@ class Game:
 
     def windows(self):
         """(width, height) of each window of the game that macOS lists as on screen."""
-        listed = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID)
-        return [(int(w["kCGWindowBounds"]["Width"]), int(w["kCGWindowBounds"]["Height"]))
-                for w in listed or [] if w.get("kCGWindowOwnerPID") == self.proc.pid]
+        listed = Quartz.CGWindowListCopyWindowInfo(
+            Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID
+        )
+        return [
+            (int(w["kCGWindowBounds"]["Width"]), int(w["kCGWindowBounds"]["Height"]))
+            for w in listed or []
+            if w.get("kCGWindowOwnerPID") == self.proc.pid
+        ]
 
     def text(self):
         try:
@@ -299,10 +357,8 @@ class Game:
         """Draw calls of the newest captured frames, one number per frame."""
         found = []
         for d in self.captures()[-last:]:
-            try:
+            with contextlib.suppress(OSError):
                 found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
-            except OSError:
-                pass
         return found
 
     def frame(self):
@@ -422,24 +478,43 @@ def household(args):
     return 1
 
 
-BUTTON_BITS = {"dpup": 0x01, "dpdown": 0x02, "dpleft": 0x04, "dpright": 0x08,
-               "start": 0x10, "back": 0x20, "leftstick": 0x40, "rightstick": 0x80}
-# The console pad has six analog buttons: A B X Y black white. SDL's shoulders stand in for the last two.
+BUTTON_BITS = {
+    "dpup": 0x01,
+    "dpdown": 0x02,
+    "dpleft": 0x04,
+    "dpright": 0x08,
+    "start": 0x10,
+    "back": 0x20,
+    "leftstick": 0x40,
+    "rightstick": 0x80,
+}
+# The console pad has six analog buttons: A B X Y black white. SDL's shoulders stand in for the last
+# two.
 ANALOG_INDEX = {"a": 0, "b": 1, "x": 2, "y": 3, "rightshoulder": 4, "leftshoulder": 5}
 NEUTRAL = {"buttons": [], "lx": 0, "ly": 0, "rx": 0, "ry": 0, "lt": 0, "rt": 0}
-TRACE_RE = re.compile(r"xapi: pad port=(\d) packet=(\d+) wButtons=0x([0-9A-Fa-f]{4}) analog=((?:[0-9A-Fa-f]{2} ?){8})"
-                      r" lx=(-?\d+) ly=(-?\d+) rx=(-?\d+) ry=(-?\d+)")
+TRACE_RE = re.compile(
+    r"xapi: pad port=(\d) packet=(\d+) wButtons=0x([0-9A-Fa-f]{4}) analog=((?:[0-9A-Fa-f]{2} ?){8})"
+    r" lx=(-?\d+) ly=(-?\d+) rx=(-?\d+) ry=(-?\d+)"
+)
 
 
 def pad_states():
     states = [dict(NEUTRAL, buttons=[b]) for b in list(ANALOG_INDEX) + list(BUTTON_BITS)]
     for axis in ("lx", "ly", "rx", "ry"):
-        for value in (32767, -32768, 16384, -16384):
-            states.append(dict(NEUTRAL, **{axis: value}))
+        states.extend(dict(NEUTRAL, **{axis: value}) for value in (32767, -32768, 16384, -16384))
     for trigger in ("lt", "rt"):
-        for value in (32767, 16384):
-            states.append(dict(NEUTRAL, **{trigger: value}))
-    states.append({"buttons": ["a", "start", "dpleft"], "lx": -32768, "ly": 0, "rx": 0, "ry": 32767, "lt": 0, "rt": 32767})
+        states.extend(dict(NEUTRAL, **{trigger: value}) for value in (32767, 16384))
+    states.append(
+        {
+            "buttons": ["a", "start", "dpleft"],
+            "lx": -32768,
+            "ly": 0,
+            "rx": 0,
+            "ry": 32767,
+            "lt": 0,
+            "rt": 32767,
+        }
+    )
     return states
 
 
@@ -472,23 +547,36 @@ def report_matches(report, state):
         if report["analog"][index] != (0xFF if name in state["buttons"] else 0):
             return False
     # SDL's stick y grows downward and the console's grows upward.
-    return (trigger_ok(report["analog"][6], state["lt"]) and trigger_ok(report["analog"][7], state["rt"])
-            and stick_ok(report["lx"], state["lx"]) and stick_ok(report["ly"], -state["ly"] if state["ly"] != -32768 else 32767)
-            and stick_ok(report["rx"], state["rx"]) and stick_ok(report["ry"], -state["ry"] if state["ry"] != -32768 else 32767))
+    return (
+        trigger_ok(report["analog"][6], state["lt"])
+        and trigger_ok(report["analog"][7], state["rt"])
+        and stick_ok(report["lx"], state["lx"])
+        and stick_ok(report["ly"], -state["ly"] if state["ly"] != -32768 else 32767)
+        and stick_ok(report["rx"], state["rx"])
+        and stick_ok(report["ry"], -state["ry"] if state["ry"] != -32768 else 32767)
+    )
 
 
 def parse_trace(line):
     m = TRACE_RE.search(line)
     if not m:
         return None
-    return {"port": int(m.group(1)), "buttons": int(m.group(3), 16),
-            "analog": [int(x, 16) for x in m.group(4).split()],
-            "lx": int(m.group(5)), "ly": int(m.group(6)), "rx": int(m.group(7)), "ry": int(m.group(8)),
-            "line": line.strip()}
+    return {
+        "port": int(m.group(1)),
+        "buttons": int(m.group(3), 16),
+        "analog": [int(x, 16) for x in m.group(4).split()],
+        "lx": int(m.group(5)),
+        "ly": int(m.group(6)),
+        "rx": int(m.group(7)),
+        "ry": int(m.group(8)),
+        "line": line.strip(),
+    }
 
 
 def describe(state):
-    parts = list(state["buttons"]) + [f"{k}={state[k]}" for k in ("lx", "ly", "rx", "ry", "lt", "rt") if state[k]]
+    parts = list(state["buttons"]) + [
+        f"{k}={state[k]}" for k in ("lx", "ly", "rx", "ry", "lt", "rt") if state[k]
+    ]
     return "+".join(parts) if parts else "neutral"
 
 
@@ -498,7 +586,10 @@ class VirtualPad:
         self.seq = 0
 
     def send(self, state, timeout=5.0):
-        """Write one state and wait until the game says it applied it. Returns the log length then, or None."""
+        """Write one state and wait until the game says it applied it.
+
+        Returns the log length then, or None.
+        """
         self.seq += 1
         fields = " ".join(f"{k}={state[k]}" for k in ("lx", "ly", "rx", "ry", "lt", "rt"))
         tmp = self.game.vpad.with_suffix(".tmp")
@@ -518,8 +609,8 @@ class VirtualPad:
         """Send a state. Returns the trace line that shows it in the XINPUT report, or None."""
         if self.send(state) is None:
             return None
-        # The game logs a report only when it differs from the one before, so the newest line of the port is the
-        # report the game holds now. It can lag the state by a frame or two.
+        # The game logs a report only when it differs from the one before, so the newest line of the
+        # port is the report the game holds now. It can lag the state by a frame or two.
         end = time.time() + timeout
         while time.time() < end:
             time.sleep(0.05)
@@ -545,23 +636,46 @@ def pad(args):
 def other_controllers(game, evidence):
     """A real controller that was awake during the run: say so, and keep its lines as evidence."""
     lines = game.lines()
-    plugged = [l.strip() for l in lines if "input: controller" in l and "virtual" not in l]
+    plugged = [
+        line.strip() for line in lines if "input: controller" in line and "virtual" not in line
+    ]
     if not plugged:
         say("NOTE: no real controller was connected during this run")
         return
-    ports = {int(m.group(1)) - 1 for l in plugged if (m := re.search(r"controller (\d) plugged in", l))}
+    ports = {
+        int(m.group(1)) - 1
+        for line in plugged
+        if (m := re.search(r"controller (\d) plugged in", line))
+    }
     reports = [r for r in map(parse_trace, lines) if r and r["port"] in ports]
     active = [r["line"] for r in reports if r["buttons"] or any(r["analog"])]
     out = evidence / "pad-real-seen.txt"
-    out.write_text("\n".join(plugged + [f"{len(reports)} XINPUT reports from it reached the game, {len(active)} with a button down:"]
-                             + active[:40]) + "\n")
-    say(f"NOTE: the game saw a real controller: {plugged[0]} ({len(reports)} reports, {len(active)} with a button down): {out}")
+    out.write_text(
+        "\n".join(
+            [
+                *plugged,
+                (
+                    f"{len(reports)} XINPUT reports from it reached the game, {len(active)} with a "
+                    "button down:"
+                ),
+                *active[:40],
+            ]
+        )
+        + "\n"
+    )
+    say(
+        f"NOTE: the game saw a real controller: {plugged[0]} ({len(reports)} reports, "
+        f"{len(active)} with a button down): {out}"
+    )
 
 
 def other_buttons(game, port, since):
     """Reports from any other port with a button down, in the log lines from index since."""
-    return [r["line"] for r in map(parse_trace, game.lines()[since:])
-            if r and r["port"] != port and (r["buttons"] or any(r["analog"][:6]))]
+    return [
+        r["line"]
+        for r in map(parse_trace, game.lines()[since:])
+        if r and r["port"] != port and (r["buttons"] or any(r["analog"][:6]))
+    ]
 
 
 def wait_for(game, pattern, timeout):
@@ -579,7 +693,10 @@ def pad_run(game, evidence):
     vpad = VirtualPad(game)
     m = wait_for(game, r"input: controller (\d) plugged in: (.*virtual.*)", 60)
     if not m:
-        say("FAIL: the game did not open a virtual SDL gamepad (no 'input: controller N plugged in' line for it)")
+        say(
+            "FAIL: the game did not open a virtual SDL gamepad (no 'input: controller N plugged "
+            "in' line for it)"
+        )
         return 1
     port = int(m.group(1)) - 1
     say(f"PASS: SDL gamepad opened on port {port}: {m.group(2).strip()}")
@@ -603,12 +720,18 @@ def pad_run(game, evidence):
     (evidence / "pad-trace.txt").write_text("\n".join(trace) + "\n")
     total = len(pad_states())
     if failed:
-        say(f"FAIL: {len(failed)} of {total} pad states did not reach the XINPUT report: {'; '.join(failed)}")
+        say(
+            f"FAIL: {len(failed)} of {total} pad states did not reach the XINPUT report: "
+            f"{'; '.join(failed)}"
+        )
         say("last pad lines of the game log:")
-        for line in [l for l in game.lines() if "pad" in l][-8:]:
+        for line in [entry for entry in game.lines() if "pad" in entry][-8:]:
             say("  " + line.strip())
         return 1
-    say(f"PASS: {total} of {total} pad states reached the XINPUT report (buttons, sticks, triggers): {evidence / 'pad-trace.txt'}")
+    say(
+        f"PASS: {total} of {total} pad states reached the XINPUT report (buttons, sticks, "
+        f"triggers): {evidence / 'pad-trace.txt'}"
+    )
 
     # The game acts on the pad: START from the virtual pad alone leaves the title for the main menu.
     deadline = time.time() + 240
@@ -618,12 +741,15 @@ def pad_run(game, evidence):
         if not game.alive():
             say(f"FAIL: the game exited with code {game.proc.returncode}")
             return 1
-        state, draws, path = observe(game)
+        state, _draws, path = observe(game)
         recent = game.draws(3)
         if recent and recent[-1] < TITLE_MAX_DRAWS:
             seen_title = True
         if pressed := other_buttons(game, port, since):
-            say(f"FAIL: another controller pressed a button during the START test, so the test proves nothing: {pressed[0]}")
+            say(
+                "FAIL: another controller pressed a button during the START test, so the test "
+                f"proves nothing: {pressed[0]}"
+            )
             say("      Leave the real pad alone while this check runs, then run it again.")
             return 1
         if seen_title and len(recent) == 3 and min(recent) >= MENU_MIN_DRAWS and path is not None:
@@ -631,7 +757,10 @@ def pad_run(game, evidence):
             if not ok:
                 say(f"FAIL: the frame after START is not a picture: {text}")
                 return 1
-            say(f"PASS: START from the virtual pad took the game past the title: {recent} draws per frame, screen '{state}'")
+            say(
+                f"PASS: START from the virtual pad took the game past the title: {recent} draws "
+                f"per frame, screen '{state}'"
+            )
             say(f"PASS: wrote {evidence / 'pad-menu.png'} ({text})")
             return 0
         if state in ("intro", "title", "noframe"):
@@ -639,7 +768,10 @@ def pad_run(game, evidence):
             time.sleep(0.3)
             vpad.send(NEUTRAL)
         time.sleep(3)
-    say("FAIL: START from the virtual pad did not take the game from the title to the main menu in 240 s")
+    say(
+        "FAIL: START from the virtual pad did not take the game from the title to the main menu "
+        "in 240 s"
+    )
     return 1
 
 
@@ -653,13 +785,20 @@ def progress_verdict(bmp):
     full, empty = share(BAR_FULL), share(BAR_EMPTY)
     luma = img[:, :, 0] * 0.299 + img[:, :, 1] * 0.587 + img[:, :, 2] * 0.114
     text_pixels = int((luma > 170).sum())
-    text = f"{img.shape[1]}x{img.shape[0]}, bar {full / (full + empty):.2f} full, {text_pixels} text pixels" if full + empty else "no bar"
+    text = (
+        f"{img.shape[1]}x{img.shape[0]}, bar {full / (full + empty):.2f} full, {text_pixels} "
+        "text pixels"
+        if full + empty
+        else "no bar"
+    )
     return full > 0.005 and empty > 0.005 and text_pixels > 200, text
 
 
 def log_tail(game, name="compile.log", lines=15):
     try:
-        return "\n".join((game.stage / "logs" / name).read_text(errors="replace").splitlines()[-lines:])
+        return "\n".join(
+            (game.stage / "logs" / name).read_text(errors="replace").splitlines()[-lines:]
+        )
     except OSError:
         return ""
 
@@ -671,7 +810,9 @@ def wait_ready(game, timeout=3600):
         if "Game code: ready" in game.text():
             return True
         if not game.alive():
-            say(f"FAIL: the game exited with code {game.proc.returncode} during the game code build")
+            say(
+                f"FAIL: the game exited with code {game.proc.returncode} during the game code build"
+            )
             say(log_tail(game))
             return False
         time.sleep(0.5)
@@ -683,7 +824,12 @@ def firststart(args):
     evidence = Path(args.evidence).resolve()
     for name in ("firststart-compiling.png", "firststart-ready.png", "firststart-household.png"):
         (evidence / name).unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt", "XBE_VIRTUAL_PAD": "vpad.txt"}, code="compiler")
+    game = Game(
+        args.bin,
+        args.stage,
+        {"SIMSBO_STEP": "step.txt", "XBE_VIRTUAL_PAD": "vpad.txt"},
+        code="compiler",
+    )
     ok = False
     try:
         m = wait_for(game, r"Game code: compiling (\d+) files", 300)
@@ -691,17 +837,26 @@ def firststart(args):
             say("FAIL: the game did not start to build its code")
             say(log_tail(game))
             return 1
-        say(f"PASS: with no game code library beside it, the game builds one: {m.group(1)} files to compile")
+        say(
+            f"PASS: with no game code library beside it, the game builds one: {m.group(1)} files "
+            "to compile"
+        )
         sizes = game.windows()
         if not sizes:
             say("FAIL: macOS lists no window of the game on screen while it compiles")
             return 1
-        say(f"PASS: macOS lists a window of the game on screen while it compiles: {sizes[0][0]}x{sizes[0][1]}")
+        say(
+            "PASS: macOS lists a window of the game on screen while it compiles: "
+            f"{sizes[0][0]}x{sizes[0][1]}"
+        )
         if not wait_ready(game):
             return 1
         took = re.search(r"\[\s*([\d.]+)\] Game code: ready", game.text())
         say(f"PASS: the game code was built {took.group(1)} s after the start")
-        for stage_name, png in (("compiling_half", "firststart-compiling.png"), ("ready", "firststart-ready.png")):
+        for stage_name, png in (
+            ("compiling_half", "firststart-compiling.png"),
+            ("ready", "firststart-ready.png"),
+        ):
             bmp = game.cap / f"game_code_{stage_name}.bmp"
             if not bmp.exists():
                 say(f"FAIL: the window saved no picture of its {stage_name} stage")
@@ -709,13 +864,22 @@ def firststart(args):
             Image.open(bmp).convert("RGB").save(evidence / png)
         good, text = progress_verdict(game.cap / "game_code_compiling_half.bmp")
         if not good:
-            say(f"FAIL: the picture of the window halfway through the compile shows no progress bar: {text}")
+            say(
+                "FAIL: the picture of the window halfway through the compile shows no progress "
+                f"bar: {text}"
+            )
             return 1
-        say(f"PASS: the window showed a progress bar halfway through the compile ({text}): {evidence / 'firststart-compiling.png'}")
+        say(
+            f"PASS: the window showed a progress bar halfway through the compile ({text}): "
+            f"{evidence / 'firststart-compiling.png'}"
+        )
         if not game.library.exists() or not game.stamp.exists():
             say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
             return 1
-        say(f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} bytes")
+        say(
+            f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} "
+            "bytes"
+        )
         if "Vulkan device" in game.text():
             say("FAIL: the game started before Start was pressed in the window")
             return 1
@@ -739,7 +903,9 @@ def firststart(args):
             break
         say(f"--- household walk, attempt {attempt} of 3 ---")
         shutil.rmtree(game.stage / "hdd", ignore_errors=True)
-        game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log")
+        game = Game(
+            args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log"
+        )
         try:
             ok = walk_to_household(game, evidence, attempt, shot="firststart-household.png")
         finally:
@@ -761,7 +927,9 @@ def firststart(args):
     return 0
 
 
-LAUNCHER_FIRST_PLAY = "wait 800\nexpect play on\nshot launcher-home\npad start\nwait 1500\nshot launcher-build\n"
+LAUNCHER_FIRST_PLAY = (
+    "wait 800\nexpect play on\nshot launcher-home\npad start\nwait 1500\nshot launcher-build\n"
+)
 LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
 LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}$"
 
@@ -769,10 +937,13 @@ LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}$"
 def wait_play(game, timeout=3600):
     end = time.time() + timeout
     while time.time() < end:
-        if re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.M):
+        if re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.MULTILINE):
             return True
         if not game.alive():
-            say(f"FAIL: the game exited with code {game.proc.returncode} before the launcher started it")
+            say(
+                f"FAIL: the game exited with code {game.proc.returncode}"
+                " before the launcher started it"
+            )
             say(log_tail(game))
             return False
         time.sleep(0.5)
@@ -792,7 +963,13 @@ def launcherstart(args):
     shots = ("launcher-home.png", "launcher-build.png")
     for name in (*shots, "launcher-household.png"):
         (evidence / name).unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, code="compiler", launcher_script=LAUNCHER_FIRST_PLAY)
+    game = Game(
+        args.bin,
+        args.stage,
+        {"SIMSBO_STEP": "step.txt"},
+        code="compiler",
+        launcher_script=LAUNCHER_FIRST_PLAY,
+    )
     ok = False
     try:
         m = wait_for(game, r"launcher: open, (.*)", 60)
@@ -810,9 +987,12 @@ def launcherstart(args):
         if not launcher_script_passed(game):
             say("FAIL: the launcher script did not finish with 0 failures")
             return 1
-        began = re.search(LAUNCHER_TIME_RE.format("the game code is built first"), game.text(), re.M)
-        played = re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.M)
-        say(f"PASS: the launcher built the game code in {float(played.group(1)) - float(began.group(1)):.1f} s")
+        began = re.search(
+            LAUNCHER_TIME_RE.format("the game code is built first"), game.text(), re.MULTILINE
+        )
+        played = re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.MULTILINE)
+        seconds = float(played.group(1)) - float(began.group(1))
+        say(f"PASS: the launcher built the game code in {seconds:.1f} s")
         for name in shots:
             if not (game.stage / name).exists():
                 say(f"FAIL: the launcher saved no picture {name}")
@@ -822,7 +1002,10 @@ def launcherstart(args):
         if not game.library.exists() or not game.stamp.exists():
             say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
             return 1
-        say(f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} bytes")
+        say(
+            f"PASS: {game.library.name} is beside the executable,"
+            f" {game.library.stat().st_size} bytes"
+        )
         if not wait_for(game, r"Vulkan device", 60):
             say("FAIL: PLAY did not start the game after the build")
             return 1
@@ -836,14 +1019,18 @@ def launcherstart(args):
             break
         say(f"--- household walk, attempt {attempt} of 3 ---")
         shutil.rmtree(game.stage / "hdd", ignore_errors=True)
-        game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log")
+        game = Game(
+            args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log"
+        )
         try:
             ok = walk_to_household(game, evidence, attempt, shot="launcher-household.png")
         finally:
             game.stop()
     if not ok:
         return 1
-    game = Game(args.bin, args.stage, {}, keep=True, log="second.log", launcher_script=LAUNCHER_PLAY)
+    game = Game(
+        args.bin, args.stage, {}, keep=True, log="second.log", launcher_script=LAUNCHER_PLAY
+    )
     try:
         if not wait_play(game, 120) or not wait_for(game, r"Vulkan device", 60):
             say("FAIL: the second PLAY did not reach the renderer")
@@ -863,12 +1050,18 @@ def quarantine(args):
     game = Game(args.bin, args.stage, {}, code="compiler", quarantined=True)
     try:
         if not wait_for(game, r"macOS still marks the game's files as downloaded", 30):
-            say("FAIL: with the download mark on its files, the game did not tell the player how to clear it")
+            say(
+                "FAIL: with the download mark on its files, the game did not tell the player "
+                "how to clear it"
+            )
             return 1
         if game.library.exists() or game.work.exists():
             say("FAIL: the game started to build its code with the download mark on its files")
             return 1
-        say("PASS: with the download mark on its files, the game names the xattr command that clears it, and builds nothing")
+        say(
+            "PASS: with the download mark on its files, the game names the xattr command that "
+            "clears it, and builds nothing"
+        )
         return 0
     finally:
         game.stop()
@@ -882,13 +1075,21 @@ def tools(args):
         # Without them the game's request would open the install window of macOS on this Mac.
         say(f"FAIL: this check needs the Command Line Tools in {real}")
         return 1
-    # XBE_DEVELOPER_DIR makes the game look for its compiler in this folder alone, which does not exist yet.
+    # XBE_DEVELOPER_DIR makes the game look for its compiler in this folder alone, which does not
+    # exist yet.
     absent = Path(args.stage).resolve().parent / "tools-developer-dir"
     absent.unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": "vpad.txt"}, code="compiler")
+    game = Game(
+        args.bin,
+        args.stage,
+        {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": "vpad.txt"},
+        code="compiler",
+    )
     try:
         if not wait_for(game, r"Game code: no Command Line Tools on this Mac", 60):
-            say("FAIL: with no compiler on the Mac, the game did not ask for the Command Line Tools")
+            say(
+                "FAIL: with no compiler on the Mac, the game did not ask for the Command Line Tools"
+            )
             return 1
         time.sleep(8)
         if "Game code: translating" in game.text() or not game.alive():
@@ -897,13 +1098,23 @@ def tools(args):
         if not (game.stage / "cap" / "game_code_tools.bmp").exists():
             say("FAIL: the window saved no picture of its wait for the Command Line Tools")
             return 1
-        Image.open(game.stage / "cap" / "game_code_tools.bmp").convert("RGB").save(Path(args.evidence).resolve() / "tools-waiting.png")
-        say("PASS: with no compiler on the Mac, the game asks for the Command Line Tools and waits in its window")
+        Image.open(game.stage / "cap" / "game_code_tools.bmp").convert("RGB").save(
+            Path(args.evidence).resolve() / "tools-waiting.png"
+        )
+        say(
+            "PASS: with no compiler on the Mac, the game asks for the Command Line Tools and "
+            "waits in its window"
+        )
         absent.symlink_to(real)
-        if not wait_for(game, r"Game code: Command Line Tools found", 20) or not wait_for(game, r"Game code: compiling \d+ files", 300):
+        if not wait_for(game, r"Game code: Command Line Tools found", 20) or not wait_for(
+            game, r"Game code: compiling \d+ files", 300
+        ):
             say("FAIL: the game did not carry on within 20 s of the Command Line Tools being there")
             return 1
-        say("PASS: the game found the Command Line Tools once they were there, and compiles with them")
+        say(
+            "PASS: the game found the Command Line Tools once they were there, and compiles "
+            "with them"
+        )
         if not wait_ready(game):
             return 1
         # X ticks "Delete the compiler files" on the ready page, then A starts the game.
@@ -916,10 +1127,15 @@ def tools(args):
         if not wait_for(game, r"Vulkan device", 60):
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
-        if (game.stage / "compiler").exists() or "Game code: compiler folder deleted" not in game.text():
+        if (
+            game.stage / "compiler"
+        ).exists() or "Game code: compiler folder deleted" not in game.text():
             say("FAIL: with the delete box ticked, the compiler folder is still there")
             return 1
-        say("PASS: with the delete box ticked on the ready page, the game deleted its compiler folder and started")
+        say(
+            "PASS: with the delete box ticked on the ready page, the game deleted its compiler "
+            "folder and started"
+        )
     finally:
         game.stop()
         absent.unlink(missing_ok=True)
@@ -927,7 +1143,10 @@ def tools(args):
     game = Game(args.bin, args.stage, {}, keep=True, log="second.log")
     try:
         if not wait_for(game, r"Vulkan device", 60) or "Game code: building" in game.text():
-            say("FAIL: without the compiler folder, the next start did not run from the library it has")
+            say(
+                "FAIL: without the compiler folder, the next start did not run from the library "
+                "it has"
+            )
             return 1
         say("PASS: without the compiler folder, the next start runs from the library it has")
         return 0
@@ -937,14 +1156,17 @@ def tools(args):
 
 
 def update(args):
-    """A release unpacked over an older one: its files carry the day they were packed, which can be before the
-    day the player's objects were built. The game must still build again what the release changed."""
+    """A release unpacked over an older one.
+
+    Its files carry the day they were packed, which can be before the day the player's objects
+    were built. The game must still build again what the release changed.
+    """
     evidence = Path(args.evidence).resolve()
     old = (1577880000, 1577880000)  # 2020, before any object of this run
 
     def release(*changed):
         for path in changed:
-            with open(path, "a") as f:
+            with Path(path).open("a", encoding="utf-8") as f:
                 f.write("\n// changed by the update check\n")
             os.utime(path, old)
 
@@ -965,9 +1187,15 @@ def update(args):
     try:
         m = wait_for(game, r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) != 1 or not wait_ready(game):
-            say(f"FAIL: after a release that changed only {host.name}: {m.group(0) if m else 'no build'}, expected 1 file")
+            say(
+                f"FAIL: after a release that changed only {host.name}: "
+                f"{m.group(0) if m else 'no build'}, expected 1 file"
+            )
             return 1
-        say(f"PASS: after a release that changed only {host.name}, the game compiled that file and linked again")
+        say(
+            f"PASS: after a release that changed only {host.name}, the game compiled that file "
+            "and linked again"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "update-host.log")
@@ -977,9 +1205,15 @@ def update(args):
     try:
         m = wait_for(game, r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) != total:
-            say(f"FAIL: after a release that changed a header: {m.group(0) if m else 'no build'}, expected {total} files")
+            say(
+                "FAIL: after a release that changed a header: "
+                f"{m.group(0) if m else 'no build'}, expected {total} files"
+            )
             return 1
-        say(f"PASS: after a release that changed a header, the game compiles all {total} files again")
+        say(
+            f"PASS: after a release that changed a header, the game compiles all {total} files "
+            "again"
+        )
         return 0
     finally:
         game.stop()
@@ -1003,14 +1237,26 @@ def interrupt(args):
             say("FAIL: the game did not end within 20 s of a quit in the middle of the compile")
             return 1
         kept = len(game.objects())
-        if "Game code: stopped before it was done" not in game.text() or game.library.exists() or not kept:
-            say(f"FAIL: after a quit in the middle of the compile: {kept} compiled files kept, library present: {game.library.exists()}")
+        if (
+            "Game code: stopped before it was done" not in game.text()
+            or game.library.exists()
+            or not kept
+        ):
+            say(
+                f"FAIL: after a quit in the middle of the compile: {kept} compiled files kept, "
+                f"library present: {game.library.exists()}"
+            )
             return 1
-        left = subprocess.run(["pgrep", "-f", str(game.work)], capture_output=True, text=True).stdout.split()
+        left = subprocess.run(
+            ["pgrep", "-f", str(game.work)], capture_output=True, text=True, check=False
+        ).stdout.split()
         if left:
             say(f"FAIL: {len(left)} compilers still run after the game ended")
             return 1
-        say(f"PASS: a quit in the middle of the compile ended the game and its compilers, and kept {kept} of {total} compiled files")
+        say(
+            "PASS: a quit in the middle of the compile ended the game and its compilers, and "
+            f"kept {kept} of {total} compiled files"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "interrupt-quit.log")
@@ -1019,7 +1265,10 @@ def interrupt(args):
     try:
         m = wait_for(game, r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) >= total:
-            say(f"FAIL: the next start did not carry on: {m.group(0) if m else 'no compile'}, the first start had {total} files")
+            say(
+                f"FAIL: the next start did not carry on: {m.group(0) if m else 'no compile'}, "
+                f"the first start had {total} files"
+            )
             return 1
         say(f"PASS: the next start carried on with {m.group(1)} of {total} files")
         wait_for(game, r"Game code: compiled \d+ of", 900)
@@ -1030,7 +1279,9 @@ def interrupt(args):
         left = ["?"]
         while left and time.time() < end:
             time.sleep(0.5)
-            left = subprocess.run(["pgrep", "-f", str(game.work)], capture_output=True, text=True).stdout.split()
+            left = subprocess.run(
+                ["pgrep", "-f", str(game.work)], capture_output=True, text=True, check=False
+            ).stdout.split()
         if left:
             say(f"FAIL: {len(left)} compilers still run 10 s after the game was killed")
             return 1
@@ -1043,23 +1294,37 @@ def interrupt(args):
     try:
         m = wait_for(game, r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) >= total:
-            say(f"FAIL: the start after a kill did not carry on: {m.group(0) if m else 'no compile'}")
+            say(
+                "FAIL: the start after a kill did not carry on: "
+                f"{m.group(0) if m else 'no compile'}"
+            )
             return 1
         if not wait_ready(game):
             return 1
         half_written = [p.name for p in game.work.glob("*.tmp")]
         if not game.library.exists() or half_written:
-            say(f"FAIL: after the build: library present: {game.library.exists()}, half-written files left: {half_written}")
+            say(
+                f"FAIL: after the build: library present: {game.library.exists()}, half-written "
+                f"files left: {half_written}"
+            )
             return 1
-        say(f"PASS: the start after a kill compiled the last {m.group(1)} of {total} files and linked {game.library.name}")
+        say(
+            f"PASS: the start after a kill compiled the last {m.group(1)} of {total} files and "
+            f"linked {game.library.name}"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "interrupt-finish.log")
-    # 4. Another release of the game in assets: the game asks, and builds nothing until it has an answer.
-    xbe = bytearray((Path(__file__).resolve().parent.parent / "assets" / "default.xbe").read_bytes())
+    # 4. Another release of the game in assets: the game asks, and builds nothing until it has an
+    # answer.
+    xbe = bytearray(
+        (Path(__file__).resolve().parent.parent / "assets" / "default.xbe").read_bytes()
+    )
     xbe[-1] ^= 0xFF
     other = Path(args.stage).resolve()
-    game = Game(args.bin, other.with_name(other.name + "-other-xbe"), {}, code="compiler", xbe=bytes(xbe))
+    game = Game(
+        args.bin, other.with_name(other.name + "-other-xbe"), {}, code="compiler", xbe=bytes(xbe)
+    )
     try:
         if not wait_for(game, r"Game: .* another release", 30):
             say("FAIL: the game did not report a default.xbe that is not the one it was made from")
@@ -1071,7 +1336,10 @@ def interrupt(args):
         if "Game code:" in game.text() or game.library.exists() or game.work.exists():
             say("FAIL: the game built code from a default.xbe that is not the one it was made from")
             return 1
-        say("PASS: with a different default.xbe the game asks before it does anything, and builds no code")
+        say(
+            "PASS: with a different default.xbe the game asks before it does anything, and "
+            "builds no code"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "interrupt-other-xbe.log")
@@ -1099,9 +1367,8 @@ class Panel:
         self.sent = 0
 
     def send(self, *commands):
-        with open(self.path, "a") as f:
-            for c in commands:
-                f.write(c + "\n")
+        with self.path.open("a", encoding="utf-8") as f:
+            f.writelines(c + "\n" for c in commands)
         self.sent += len(commands)
         end = time.time() + 10
         while time.time() < end:
@@ -1132,24 +1399,48 @@ def measure(game, setting, width, height, png):
         img = Image.open(bmp)
         img.convert("RGB").save(png)
         if img.size != (width, height):
-            say(f"FAIL: the window picture is {img.size[0]}x{img.size[1]}, the window was set to {width}x{height}")
+            say(
+                f"FAIL: the window picture is {img.size[0]}x{img.size[1]},"
+                f" the window was set to {width}x{height}"
+            )
             return False
         got = lit_box(bmp)
-        if got and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2])) and \
-                all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:])):
-            say(f"PASS: {width}x{height} window, aspect_ratio {setting}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
-                f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})")
+        if (
+            got
+            and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=True))
+            and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=True))
+        ):
+            say(
+                f"PASS: {width}x{height} window, aspect_ratio {setting}:"
+                f" picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
+                f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})"
+            )
             return True
-    say(f"FAIL: {width}x{height} window, aspect_ratio {setting}: picture {got}, expected {want} (x, y, width, height)")
+    say(
+        f"FAIL: {width}x{height} window, aspect_ratio {setting}:"
+        f" picture {got}, expected {want} (x, y, width, height)"
+    )
     return False
 
 
-OLD_KEYS = 'aspect_ratio = "21:9"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
+OLD_KEYS = (
+    'aspect_ratio = "21:9"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
+)
 DISPLAY_CHANGES = [
-    "aspect_ratio=4:3", "aspect_ratio=16:10", "aspect_ratio=16:9", "aspect_ratio=32:9", "ultrawide=1",
+    "aspect_ratio=4:3",
+    "aspect_ratio=16:10",
+    "aspect_ratio=16:9",
+    "aspect_ratio=32:9",
+    "ultrawide=1",
     "aspect_ratio=auto",
-    "resolution=1680x720", "ultrawide=0", "aspect_ratio=4:3", "aspect_ratio=21:9",
-    "resolution=1280x960", "aspect_ratio=auto", "aspect_ratio=16:9", "aspect_ratio=4:3",
+    "resolution=1680x720",
+    "ultrawide=0",
+    "aspect_ratio=4:3",
+    "aspect_ratio=21:9",
+    "resolution=1280x960",
+    "aspect_ratio=auto",
+    "aspect_ratio=16:9",
+    "aspect_ratio=4:3",
 ]
 
 
@@ -1180,10 +1471,15 @@ def display_rows(game, panel, evidence):
     if "Aspect ratio" not in labels or "Ultrawide" not in labels:
         say(f"FAIL: the settings panel has no Aspect ratio or no Ultrawide row: {labels}")
         return False
-    if hdr := [label for label in labels if "HDR" in label or label in ("Paper white", "Peak brightness")]:
+    if hdr := [
+        label for label in labels if "HDR" in label or label in ("Paper white", "Peak brightness")
+    ]:
         say(f"FAIL: the settings panel draws HDR rows on macOS: {hdr}")
         return False
-    say(f"PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row: {', '.join(labels)}")
+    say(
+        "PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row:"
+        f" {', '.join(labels)}"
+    )
     if (shot := fresh_present(game)) is None:
         say("FAIL: no capture of the window with the settings panel")
         return False
@@ -1211,8 +1507,15 @@ def display_rows(game, panel, evidence):
         return False
     time.sleep(0.5)
     saved = (game.stage / "settings.toml").read_text().splitlines()
-    want = [f"aspect_ratio = '{setting}'", f"ultrawide = {ultrawide}", f"width = {width}", f"height = {height}",
-            "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+    want = [
+        f"aspect_ratio = '{setting}'",
+        f"ultrawide = {ultrawide}",
+        f"width = {width}",
+        f"height = {height}",
+        "hdr = 'on'",
+        "hdr_paper_white = 250",
+        "hdr_peak = 600",
+    ]
     if missing := [line for line in want if line not in saved]:
         say(f"FAIL: settings.toml after Save has no line {missing}")
         return False
@@ -1229,7 +1532,12 @@ def display(args):
     env = {"SIMSBO_STEP": "step.txt", "SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1"}
     for attempt in (1, 2, 3):
         say(f"--- household walk, attempt {attempt} of 3 ---")
-        game = Game(args.bin, args.stage, env, settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS)
+        game = Game(
+            args.bin,
+            args.stage,
+            env,
+            settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS,
+        )
         try:
             walked = walk_to_household(game, evidence, attempt)
             ok = walked and display_rows(game, Panel(game), evidence)
@@ -1244,8 +1552,17 @@ def display(args):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
-    for mode in ("household", "pad", "firststart", "launcherstart", "interrupt", "quarantine", "tools", "update",
-                 "display"):
+    for mode in (
+        "household",
+        "pad",
+        "firststart",
+        "launcherstart",
+        "interrupt",
+        "quarantine",
+        "tools",
+        "update",
+        "display",
+    ):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
@@ -1261,8 +1578,17 @@ def main():
         ok, text = picture_verdict(img)
         say(f"{classify(img)}: {'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
-    modes = {"household": household, "pad": pad, "firststart": firststart, "launcherstart": launcherstart,
-             "interrupt": interrupt, "quarantine": quarantine, "tools": tools, "update": update, "display": display}
+    modes = {
+        "household": household,
+        "pad": pad,
+        "firststart": firststart,
+        "launcherstart": launcherstart,
+        "interrupt": interrupt,
+        "quarantine": quarantine,
+        "tools": tools,
+        "update": update,
+        "display": display,
+    }
     return modes[args.mode](args)
 
 
