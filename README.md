@@ -13,20 +13,27 @@ macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh househol
 (loaded household at 1930 to 1950 draws per frame, 35 of 35 pad states). The rest of this README and
 `docs/` still describe the old SDK. On this branch:
 
-- `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys again
-  (julian-perge/XboxXBERecomp#26), and the F1 panel has the aspect ratio and ultrawide rows again. The
-  HDR rows are drawn on Windows only. The picture is 16:9, or 4:3 for `aspect_ratio = "4:3"`, with black
-  bars where the window has another shape. `hdr` works in the Direct3D 12 renderer on Windows.
-  `tools/check_macos.sh display` checks the rows and the picture on macOS.
-- The Hor+ hook in `src/game/hooks.cpp` and its `SIMSBO_NO_WIDE` switch are gone.
+- `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys
+  (julian-perge/XboxXBERecomp#26). The F1 panel has the Aspect ratio and Ultrawide rows, and on Windows
+  the HDR, Paper white and Peak brightness rows. The picture is 16:9, or 4:3 for
+  `aspect_ratio = "4:3"`, with black bars where the window has another shape. In borderless mode
+  `auto` takes the shape of the display (julian-perge/XboxXBERecomp#54). `hdr` works in the
+  Direct3D 12 renderer on Windows. `tools/check_macos.sh display` checks the rows and the picture on
+  macOS. `tools/check_windows.sh display` checks them on Windows: the picture after each change in
+  Vulkan, and the HDR rows in Direct3D 12, with real HDR10 output when a display runs in HDR.
+- The Hor+ hook is back in `src/game/hooks.cpp`: the aspect getter `sub_001287C0` returns
+  `app::HostAspect()` to the projection calls. It is off unless `SIMSBO_HORPLUS` is set, and
+  `docs/ultrawide.md` says why that switch must stay off. While it is off the Ultrawide row says that
+  it has no effect, and a shape wider than 16:9 gets a 16:9 picture with side bars.
+  `SIMSBO_NO_WIDE=1` turns the hook off when the switch is on.
 - Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
   `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG_DRAW`, `XBE_NO_UVRECT` and the `perf:` log lines
   of a release build do not exist.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
 - The Linux build of this branch builds its game code at first start and reaches the title screen
   in a Fedora container with a software Vulkan driver (arm64, and the x64 release tarball under
-  emulation). Play on Linux is not tested on this branch. The Windows build is compiled only as the
-  `windows-cross` build.
+  emulation). Play on Linux is not tested on this branch. On Windows the native build of `build.bat`
+  passes `tools/check_windows.sh all`.
 
 **Status: playable on Linux.** The native Linux build boots, plays the intro movie whole and
 correctly proportioned with SDL3 audio, and drives title → main menu → save select → name
