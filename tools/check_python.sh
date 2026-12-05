@@ -6,7 +6,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 command -v uv >/dev/null 2>&1 || fail "uv is not installed (https://docs.astral.sh/uv/)"
 
-scripts=$(git ls-files 'tools/*.py' ':!tools/windows_drive.py')
+scripts=$(git ls-files 'tools/*.py')
 
 uvx ruff format --check tools || fail "ruff format --check"
 uvx ruff check tools || fail "ruff check"
