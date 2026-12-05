@@ -75,7 +75,9 @@ proves these things on the machine it runs on:
 - `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
   Tools, waits in its window, and builds once they are there.
 - `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
-  names the `xattr` command while macOS still marks it as a download, and passes `firststart`.
+  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
+  its launcher, builds the game code after PLAY, reaches a loaded household, and builds nothing on
+  the second PLAY.
 
 Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
 60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
