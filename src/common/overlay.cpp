@@ -395,9 +395,13 @@ void DrawDisplay() {
 
     Row("Ultrawide");
     ImGui::Checkbox("##ultrawide", &g_draft.ultrawide);
-    Note(app::kGame.hor_plus ? "Shows more of the world on a shape wider than 16:9."
-                             : "No effect in this build: the game has no wider view yet, so a shape wider than "
-                               "16:9 gets a 16:9 picture with side bars.");
+    const char* ultrawide = app::kGame.hor_plus
+                                ? "Shows more of the world on a shape wider than 16:9. This is the SIMSBO_HORPLUS test "
+                                  "switch: the HUD stretches with it."
+                                : "No effect in this build: the game has no wider view yet, so a shape wider than "
+                                  "16:9 gets a 16:9 picture with side bars.";
+    Note(ultrawide);
+    if (g_log_rows) LOGR("overlay: the Ultrawide row says: %s", ultrawide);
 
     Row("Vertical sync");
     ImGui::Checkbox("##vsync", &g_draft.vsync);
@@ -430,6 +434,7 @@ void DrawHdr() {
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(status);
     ImGui::PopTextWrapPos();
+    if (g_log_rows) LOGR("overlay: the HDR row says: %s", status);
     Note("Auto uses HDR while Windows runs the display of the window in HDR. On asks for it on any display. "
          "It needs the Direct3D 12 renderer.");
 
@@ -618,6 +623,16 @@ void PanelCommand(const char* command) {
             if (!std::strcmp(command + 13, app::kAspectNames[i])) g_draft.aspect = i;
     } else if (!std::strncmp(command, "ultrawide=", 10)) {
         g_draft.ultrawide = command[10] == '1';
+    } else if (!std::strncmp(command, "display_mode=", 13)) {
+        for (int i = 0; i < int(std::size(kModeNames)); i++)
+            if (!std::strcmp(command + 13, kModeNames[i])) g_draft.mode = app::DisplayMode(i);
+    } else if (!std::strncmp(command, "hdr=", 4)) {
+        for (int i = 0; i < int(std::size(app::kHdrNames)); i++)
+            if (!std::strcmp(command + 4, app::kHdrNames[i])) g_draft.hdr = i;
+    } else if (!std::strncmp(command, "paper_white=", 12)) {
+        g_draft.paper_white_nits = std::atoi(command + 12);
+    } else if (!std::strncmp(command, "peak=", 5)) {
+        g_draft.peak_nits = std::atoi(command + 5);
     } else if (!std::strncmp(command, "resolution=", 11)) {
         unsigned width = 0, height = 0;
         if (std::sscanf(command + 11, "%ux%u", &width, &height) == 2) {

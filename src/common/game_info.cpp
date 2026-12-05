@@ -14,6 +14,11 @@
 
 namespace {
 
+bool UnsafeHorPlusTestSwitch() {
+    const char* v = std::getenv("SIMSBO_HORPLUS");
+    return v && v[0] && std::strcmp(v, "0") != 0;
+}
+
 // Opt-in self-test (SIMSBO_AUTOSTART): a scripted pad on port 0, repeating a 10 s
 // cycle from ~2 s after the first poll: Start (wButtons 0x0010) held 0-0.5 s,
 // D-pad Up (wButtons 0x0001) held 3-3.5 s, then A (analog[0] = 0xFF, the Xbox
@@ -183,5 +188,7 @@ const app::GameInfo app::kGame = {
     // picture starts at row (480 - 448) / 2 = 16. See docs/picture-rect.md. Not yet run on screen.
     .picture_top = 16,
     .picture_height = 448,
+    .hor_plus = UnsafeHorPlusTestSwitch(),
+    .hor_plus_scale = 97,
     .launcher = &kLauncher,
 };
