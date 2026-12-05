@@ -2,8 +2,6 @@
 # same thing. ANN is added: every function has type hints.
 line-length = 100
 target-version = "py315"
-# tools/windows_drive.py gets its pass after the display mode lands in it.
-extend-exclude = ["tools/windows_drive.py"]
 
 [format]
 docstring-code-format = true
