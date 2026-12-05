@@ -39,9 +39,10 @@ The settings are `aspect_ratio` and `ultrawide` in `settings.toml`
   (`docs/widescreen-flag.md`, `docs/guest-projection.md`).
 - **`aspect_ratio` sets the shape of the presented picture.** `auto` takes the
   shape of the window, or of the display in borderless mode
-  (julian-perge/XboxXBERecomp#54). The picture is 16:9, or 4:3 for
-  `aspect_ratio = "4:3"`, with black bars where the window has another shape. It
-  is never stretched and never cropped.
+  (julian-perge/XboxXBERecomp#54). The picture is 4:3 for `aspect_ratio = "4:3"`,
+  and for `auto` on a window or display narrower than 3:2. Otherwise it is 16:9.
+  Black bars fill the rest of the window. The picture is never stretched and never
+  cropped.
 - **`ultrawide` has no effect.** `app::HostAspect()` returns 0 unless
   `GameInfo::hor_plus` is true, `ultrawide` is on and the shape is wider than
   16:9. `hor_plus` is false unless `SIMSBO_HORPLUS` is set. While

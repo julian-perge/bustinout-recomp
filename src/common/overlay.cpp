@@ -464,7 +464,8 @@ void DrawQuality() {
     Row("Render scale");
     ImGui::SliderInt("##renderscale", &g_draft.render_percent, 50, 200, "%d %%");
     // the same arithmetic the renderer does: the output height, this share of it, over the guest's
-    app::Mode out = g_draft.width && g_draft.height ? app::Mode{g_draft.width, g_draft.height} : g_desktop;
+    const bool sized = g_draft.mode != app::DisplayMode::Borderless && g_draft.width && g_draft.height;
+    app::Mode out = sized ? app::Mode{g_draft.width, g_draft.height} : g_desktop;
     float scale = std::max(out.height * (g_draft.render_percent / 100.0f) / kGuestH, 0.1f);
     uint32_t rw = 0, rh = 0;
     FrameTarget(scale, rw, rh);
@@ -630,9 +631,10 @@ void PanelCommand(const char* command) {
         for (int i = 0; i < int(std::size(app::kHdrNames)); i++)
             if (!std::strcmp(command + 4, app::kHdrNames[i])) g_draft.hdr = i;
     } else if (!std::strncmp(command, "paper_white=", 12)) {
-        g_draft.paper_white_nits = std::atoi(command + 12);
+        g_draft.paper_white_nits = std::clamp(std::atoi(command + 12), 80, 480);
     } else if (!std::strncmp(command, "peak=", 5)) {
-        g_draft.peak_nits = std::atoi(command + 5);
+        const int peak = std::atoi(command + 5);
+        g_draft.peak_nits = peak < kPeakMin ? kDisplayMaximum : std::min(peak, kPeakMax);
     } else if (!std::strncmp(command, "resolution=", 11)) {
         unsigned width = 0, height = 0;
         if (std::sscanf(command + 11, "%ux%u", &width, &height) == 2) {

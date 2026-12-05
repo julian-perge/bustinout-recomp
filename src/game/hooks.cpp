@@ -182,11 +182,10 @@ X86_FUNC(sub_00123430) {
     X86_MEM8(frame + 0x5u) = fixed_step;
 }
 
-// The projection aspect getter of the retail XBE: docs/ultrawide.md names its callers and why the gate stays off.
 X86_FUNC(__imp__sub_001287C0);
 X86_FUNC(sub_001287C0) {
-    const float aspect = HookOff("SIMSBO_NO_WIDE") ? 0.0f : app::HostAspect();
-    if (aspect <= 0.0f) {
+    const float aspect = app::HostAspect();
+    if (aspect <= 0.0f || HookOff("SIMSBO_NO_WIDE")) {
         __imp__sub_001287C0(ctx, base);
         return;
     }

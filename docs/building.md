@@ -178,12 +178,12 @@ of focus.
   the family.
 - `display`: the game starts in a 1280x720 window. In Vulkan the intro movie and the loaded
   household must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
-  rows of the F1 panel are changed. After each change the presented picture must have the place
-  and size that the settings give it. What the Ultrawide row says decides what a shape wider than
-  16:9 must show. Then in Direct3D 12, on a display that Windows runs in HDR when there is one,
-  the HDR rows are changed: the log and the HDR row must follow each change, and on an HDR
-  display Paper white and Peak brightness must change the white of the picture. Save must write
-  the rows to `settings.toml`.
+  rows of the F1 panel are changed. After
+  each change the presented picture must have the place and size that the settings give it. What
+  the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
+  display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
+  row must follow each change, and on an HDR display the white level in the log must follow Paper
+  white and Peak brightness. Save must write the rows to `settings.toml`.
 - `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and
   waits behind its first message. The check reads the `perf:` lines of the log and writes their
   median, lowest and highest value to `perf-<label>.json`.

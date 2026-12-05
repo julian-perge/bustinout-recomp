@@ -957,7 +957,7 @@ START_KEYS = (
 )
 HDR_ROWS = ("HDR", "Paper white", "Peak brightness")
 DISPLAY_ROWS = ("Aspect ratio", "Ultrawide", *HDR_ROWS)
-ASPECTS = {"4:3": 4 / 3, "16:9": 16 / 9, "16:10": 16 / 10, "21:9": 64 / 27, "32:9": 32 / 9}
+ASPECTS = {"4:3": 4 / 3, "16:9": 16 / 9, "16:10": 16 / 10, "21:9": 21 / 9, "32:9": 32 / 9}
 DISPLAY_CHANGES = [
     "aspect_ratio=4:3",
     "aspect_ratio=16:10",
@@ -978,7 +978,6 @@ DISPLAY_CHANGES = [
     "display_mode=Windowed",
 ]
 NO_UI_EFFECT = "No effect in this build"
-SM_CXSCREEN, SM_CYSCREEN = 0, 1
 HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
 user32.SetWindowPos.argtypes = [
@@ -1015,8 +1014,14 @@ def box_matches(got, want):
     )
 
 
-def desktop():
-    return user32.GetSystemMetrics(SM_CXSCREEN), user32.GetSystemMetrics(SM_CYSCREEN)
+def desktop(game):
+    hwnds = game.windows()
+    handle = user32.MonitorFromWindow(hwnds[0] if hwnds else None, MONITOR_DEFAULTTOPRIMARY)
+    info = MonitorInfo()
+    info.size = ctypes.sizeof(info)
+    user32.GetMonitorInfoW(handle, ctypes.byref(info))
+    r = info.monitor
+    return r.right - r.left, r.bottom - r.top
 
 
 class Panel:
@@ -1125,7 +1130,6 @@ def window_shot(game, png):
 
 def panel_seen(img):
     h, w, _ = img.shape
-    # Windows shows the panel lighter in a picture of a display that it runs in HDR.
     middle = img[int(h * 0.3) : int(h * 0.7), int(w * 0.4) : int(w * 0.6)].reshape(-1, 3)
     median = np.median(middle, axis=0)
     even = float((np.abs(middle - median).max(axis=1) <= 20).mean())
@@ -1246,7 +1250,7 @@ def display_vulkan(game, evidence):
         if not panel.send("open", command, "apply", "close"):
             say(f"FAIL: the game did not take the panel command {command}")
             return False
-        size = desktop() if command == "display_mode=Borderless" else (width, height)
+        size = desktop(game) if command == "display_mode=Borderless" else (width, height)
         mode = "borderless on the display" if size != (width, height) else "window"
         label = (
             f"{command}: {size[0]}x{size[1]} {mode}, aspect_ratio {setting}, ultrawide "
@@ -1341,6 +1345,9 @@ class MonitorInfo(ctypes.Structure):
 MonitorEnumProc = ctypes.WINFUNCTYPE(
     wt.BOOL, wt.HMONITOR, wt.HDC, ctypes.POINTER(wt.RECT), wt.LPARAM
 )
+MONITOR_DEFAULTTOPRIMARY = 1
+user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+user32.MonitorFromWindow.restype = wt.HMONITOR
 QDC_ONLY_ACTIVE_PATHS = 2
 GET_SOURCE_NAME, GET_ADVANCED_COLOR_INFO = 1, 9
 ADVANCED_COLOR_ENABLED = 2
