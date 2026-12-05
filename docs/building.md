@@ -23,7 +23,8 @@ Two images of this XBE exist, and `config/game.toml` holds for both:
 - SHA-1 `6feea04a12fb134253abe2b5662da634d0048232`: the same XBE with one changed byte, the
   media-check patch of extract-xiso.
 
-The build hashes the XBE that it finds in `assets/`, and the executable runs that XBE only.
+The build hashes the XBE that it finds in `assets/`. The launcher asks before it starts an XBE
+that the build does not know, and that XBE will most likely crash.
 [xbe-redump.md](xbe-redump.md) has the comparison.
 
 ## Build
@@ -63,8 +64,8 @@ tools\env.bat
 build.bat
 ```
 
-`build.bat` configures the `release` preset, builds `xbe_symbols`, then recompiles the XBE and
-builds `SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
+`build.bat` configures the `release` preset, then recompiles the XBE and builds
+`SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
 README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
 
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
@@ -103,7 +104,8 @@ Vulkan and SDL3, no Wine:
 `out/build/linux-release`. Pass a preset name to override it, for example
 `./build.sh linux-debug`. You need clang, cmake and ninja on `PATH`, plus SDL3 and the Vulkan
 headers and loader of your distribution. `./release.sh` packs the binary with the README, the
-SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut-linux-x64.tar.zst`.
+SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only `PUT_YOUR_GAME_HERE.txt` into
+`SimsBustinOut-linux-x64.tar.zst`.
 The build also makes `SimsBustinOut.so`, the game's translated code. The tarball leaves it out
 and carries the `compiler` folder, with `clang` and `ld.lld` of LLVM's Linux release, and the
 first start builds the library from the player's disc.
@@ -225,10 +227,10 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
 | `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built) |
-| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into the folder: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
+| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
-| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad, and each new line of the file sets its state (not on Windows) |
+| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
 | `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
