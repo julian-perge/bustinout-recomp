@@ -20,6 +20,7 @@ export DISPLAY="${DISPLAY:-:0}"
 if [ -z "${XAUTHORITY:-}" ]; then
     for x in /run/user/$(id -u)/xauth_*; do [ -e "$x" ] && export XAUTHORITY="$x" && break; done
 fi
+export XBE_SKIP_LAUNCHER=1
 
 mkdir -p out/shots
 [ -e "$BUILD/assets" ] || ln -sfn ../../../assets "$BUILD/assets"

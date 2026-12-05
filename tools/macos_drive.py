@@ -181,7 +181,7 @@ class Game:
     """
 
     def __init__(self, binary, stage, extra_env, code="library", keep=False, log="run.log", xbe=None,
-                 quarantined=False, settings=None):
+                 quarantined=False, settings=None, launcher_script=None):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
@@ -207,9 +207,18 @@ class Game:
                if k not in ("SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD")}
         self.cap.mkdir(exist_ok=True)
         env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60"})
+        command = [str(self.exe)]
+        if launcher_script is None:
+            env["XBE_SKIP_LAUNCHER"] = "1"
+        else:
+            env.pop("XBE_SKIP_LAUNCHER", None)
+            script = self.stage / "launcher.txt"
+            script.write_text(launcher_script)
+            env["XBE_LAUNCHER_SHOTS"] = str(self.stage)
+            command += ["--launcher-script", str(script)]
         env.update(extra_env)
         self.logf = open(self.log, "wb")
-        self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=self.logf,
+        self.proc = subprocess.Popen(command, cwd=self.stage, env=env, stdout=self.logf,
                                      stderr=subprocess.STDOUT)
         try:
             # The owner can be away: keep the display awake so the window server keeps presenting.
@@ -751,6 +760,103 @@ def firststart(args):
     return 0
 
 
+LAUNCHER_FIRST_PLAY = "wait 800\nexpect play on\nshot launcher-home\npad start\nwait 1500\nshot launcher-build\n"
+LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
+LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}$"
+
+
+def wait_play(game, timeout=3600):
+    end = time.time() + timeout
+    while time.time() < end:
+        if re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.M):
+            return True
+        if not game.alive():
+            say(f"FAIL: the game exited with code {game.proc.returncode} before the launcher started it")
+            say(log_tail(game))
+            return False
+        time.sleep(0.5)
+    say(f"FAIL: the launcher did not start the game after {timeout} s")
+    return False
+
+
+def launcher_script_passed(game):
+    failures = [line for line in game.lines() if "launcher-script: FAIL" in line]
+    for line in failures:
+        say(line)
+    return not failures and "launcher-script: finished with 0 failures" in game.text()
+
+
+def launcherstart(args):
+    evidence = Path(args.evidence).resolve()
+    shots = ("launcher-home.png", "launcher-build.png")
+    for name in (*shots, "launcher-household.png"):
+        (evidence / name).unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, code="compiler", launcher_script=LAUNCHER_FIRST_PLAY)
+    ok = False
+    try:
+        m = wait_for(game, r"launcher: open, (.*)", 60)
+        if not m:
+            say("FAIL: the game did not open its launcher")
+            return 1
+        say(f"PASS: the game opens its launcher: {m.group(1)}")
+        if not wait_for(game, r"launcher: the game code is built first", 60):
+            launcher_script_passed(game)
+            say("FAIL: PLAY in the launcher did not start to build the game code")
+            return 1
+        say("PASS: with no game code library beside it, PLAY in the launcher builds one")
+        if not wait_play(game):
+            return 1
+        if not launcher_script_passed(game):
+            say("FAIL: the launcher script did not finish with 0 failures")
+            return 1
+        began = re.search(LAUNCHER_TIME_RE.format("the game code is built first"), game.text(), re.M)
+        played = re.search(LAUNCHER_TIME_RE.format("PLAY"), game.text(), re.M)
+        say(f"PASS: the launcher built the game code in {float(played.group(1)) - float(began.group(1)):.1f} s")
+        for name in shots:
+            if not (game.stage / name).exists():
+                say(f"FAIL: the launcher saved no picture {name}")
+                return 1
+            shutil.copy2(game.stage / name, evidence / name)
+        say(f"PASS: the launcher saved its home page and its build page: {evidence / shots[1]}")
+        if not game.library.exists() or not game.stamp.exists():
+            say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
+            return 1
+        say(f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} bytes")
+        if not wait_for(game, r"Vulkan device", 60):
+            say("FAIL: PLAY did not start the game after the build")
+            return 1
+        say("PASS: PLAY started the game after the build")
+        ok = walk_to_household(game, evidence, 1, shot="launcher-household.png")
+    finally:
+        game.stop()
+        shutil.copy2(game.log, evidence / "launcher.log")
+    for attempt in (2, 3):
+        if ok:
+            break
+        say(f"--- household walk, attempt {attempt} of 3 ---")
+        shutil.rmtree(game.stage / "hdd", ignore_errors=True)
+        game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log")
+        try:
+            ok = walk_to_household(game, evidence, attempt, shot="launcher-household.png")
+        finally:
+            game.stop()
+    if not ok:
+        return 1
+    game = Game(args.bin, args.stage, {}, keep=True, log="second.log", launcher_script=LAUNCHER_PLAY)
+    try:
+        if not wait_play(game, 120) or not wait_for(game, r"Vulkan device", 60):
+            say("FAIL: the second PLAY did not reach the renderer")
+            return 1
+        if "launcher: the game code is built first" in game.text():
+            say("FAIL: the second PLAY built the game code again")
+            return 1
+        say("PASS: the second PLAY used the library of the first and built nothing")
+    finally:
+        game.stop()
+        shutil.copy2(game.log, evidence / "launcher-second.log")
+    return 0
+
+
 def quarantine(args):
     evidence = Path(args.evidence).resolve()
     game = Game(args.bin, args.stage, {}, code="compiler", quarantined=True)
@@ -1137,7 +1243,8 @@ def display(args):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
-    for mode in ("household", "pad", "firststart", "interrupt", "quarantine", "tools", "update", "display"):
+    for mode in ("household", "pad", "firststart", "launcherstart", "interrupt", "quarantine", "tools", "update",
+                 "display"):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
@@ -1153,8 +1260,8 @@ def main():
         ok, text = picture_verdict(img)
         say(f"{classify(img)}: {'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
-    modes = {"household": household, "pad": pad, "firststart": firststart, "interrupt": interrupt, "quarantine": quarantine,
-             "tools": tools, "update": update, "display": display}
+    modes = {"household": household, "pad": pad, "firststart": firststart, "launcherstart": launcherstart,
+             "interrupt": interrupt, "quarantine": quarantine, "tools": tools, "update": update, "display": display}
     return modes[args.mode](args)
 
 

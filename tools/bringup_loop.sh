@@ -30,6 +30,7 @@ mkdir -p "$LOGS"
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 [ -n "${XAUTHORITY:-}" ] || for x in /run/user/$(id -u)/xauth_*; do [ -e "$x" ] && export XAUTHORITY="$x"; done
+export XBE_SKIP_LAUNCHER=1
 
 for round in $(seq 1 "$ROUNDS"); do
     echo "=== round ${round}: build"

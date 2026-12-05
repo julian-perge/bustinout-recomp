@@ -150,6 +150,8 @@ void PadHook(int port, input::Pad& pad) {
 
 }  // namespace
 
+const app::Launcher kLauncher{};
+
 // what the runtime asks of the game; strings must be set, hooks may stay null
 const app::GameInfo app::kGame = {
     .title = L"The Sims: Bustin' Out",       // window and splash
@@ -181,4 +183,5 @@ const app::GameInfo app::kGame = {
     // picture starts at row (480 - 448) / 2 = 16. See docs/picture-rect.md. Not yet run on screen.
     .picture_top = 16,
     .picture_height = 448,
+    .launcher = &kLauncher,
 };

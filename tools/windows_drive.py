@@ -261,8 +261,8 @@ class Game:
         self.log = self.stage / "logs" / GAME_LOG
         # Switches from the caller's shell that would press buttons or change what the game draws and logs.
         env = {k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")}
-        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60",
-                    STEP_SWITCH: str(self.step)})
+        env.update({"XBE_MUTE": "1", "XBE_SKIP_LAUNCHER": "1", "XBE_CAPTURE_DIR": str(self.cap),
+                    "XBE_CAPTURE_EVERY": "60", STEP_SWITCH: str(self.step)})
         env.update(extra_env)
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)

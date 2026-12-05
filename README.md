@@ -51,9 +51,10 @@ Full, evidence-cited state: `docs/status.md`.
 
 **macOS (Apple Silicon): boots to a loaded household.** `./build.sh` on macOS builds a Mach-O
 arm64 `SimsBustinOut`, and the game's translated code as `SimsBustinOut.dylib` beside it. A release
-has no such library: the first start builds it from the player's disc with Apple's Command Line
-Tools, behind a progress window. `tools/check_macos.sh` proves these things on the machine it
-runs on:
+has no such library: the first PLAY in the launcher builds it from the player's disc with Apple's
+Command Line Tools. `tools/check_macos.sh` starts the game without the launcher
+(`XBE_SKIP_LAUNCHER=1`), where the first start builds the library behind a progress window. It
+proves these things on the machine it runs on:
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in `assets/`.
   It holds no `sub_` symbol of the translated code, loads no library from Homebrew and is built
@@ -74,7 +75,9 @@ runs on:
 - `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
   Tools, waits in its window, and builds once they are there.
 - `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
-  names the `xattr` command while macOS still marks it as a download, and passes `firststart`.
+  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
+  its launcher, builds the game code after PLAY, reaches a loaded household, and builds nothing on
+  the second PLAY.
 
 Measured on an M2 Pro with macOS 27.2.1: the household draws 1850 to 2000 draws per frame at
 60.0 fps, which is the default frame cap. The check proves the draw count and the frame, not
@@ -157,6 +160,13 @@ Keys are read only while the game window has focus. While the F1 settings panel 
 the keyboard and the mouse and the game sees neither.
 
 ## Settings, F1 / F2 overlay
+
+The launcher opens before the game. Choose a preset or change a setting, choose the game disc, then
+press **PLAY**. PLAY writes `settings.toml` and starts the game. The first PLAY builds the game code,
+and the launcher shows the progress. The launcher has the plain look of the SDK.
+To start straight into the game, turn on **Skip the launcher** on the Launcher page of the launcher
+(`skip_launcher` in `settings.toml`). Hold Shift, or Back on a controller, while the game starts to
+see the launcher again.
 
 **F1** opens the host settings panel (display mode, resolution, aspect ratio, ultrawide,
 vsync, frame cap, render scale, anisotropic filtering, HDR on Windows, and the **Cheats**
