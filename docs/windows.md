@@ -61,6 +61,9 @@ On 2026-12-04, on a PC with a Ryzen 9 3950X and an RTX 3090 Ti:
 
 - `tools/check_windows.sh all` passed on the native build (`build.bat`): a new game was walked
   into a loaded household in the Vulkan renderer and in the Direct3D 12 renderer.
+- On 2026-12-05 `tools/check_windows.sh display` passed: the display rows of the F1 panel in
+  the Vulkan renderer on a 1920x1080 SDR display, and the HDR rows in the Direct3D 12 renderer on a
+  3840x2160 TV that Windows ran in HDR (HDR10 swap chain, display peak 1499 nits).
 - The release zip of the `windows-cross` build built its game code at the first start and
   reached the title screen in Windows Sandbox, which has no Visual C++ redistributable.
 

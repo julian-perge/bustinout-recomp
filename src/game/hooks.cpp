@@ -3,7 +3,9 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
+#include "app/app.h"
 #include "cpu/x86_ops.h"
 #include "xdk/hle.h"
 
@@ -178,4 +180,20 @@ X86_FUNC(sub_00123430) {
     X86_MEM8(frame + 0x5u) = 1;
     __imp__sub_00123430(ctx, base);  // pops its own return
     X86_MEM8(frame + 0x5u) = fixed_step;
+}
+
+X86_FUNC(__imp__sub_001287C0);
+X86_FUNC(sub_001287C0) {
+    const float aspect = app::HostAspect();
+    if (aspect <= 0.0f || HookOff("SIMSBO_NO_WIDE")) {
+        __imp__sub_001287C0(ctx, base);
+        return;
+    }
+    static constexpr uint32_t kProjectionReturns[] = {0x15488u, 0x164B6u, 0x16723u, 0x16C96u, 0x1DBA4u,
+                                                      0x1DEECu, 0x1E424u, 0x1E44Bu, 0x1E5A4u, 0x1E5CBu};
+    const uint32_t ret = X86_MEM32(ctx.esp);
+    const bool projection =
+        std::find(std::begin(kProjectionReturns), std::end(kProjectionReturns), ret) != std::end(kProjectionReturns);
+    __imp__sub_001287C0(ctx, base);
+    if (projection) X87_ST(0) = double(aspect);
 }

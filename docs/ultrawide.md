@@ -27,44 +27,34 @@ pillarbox bars. The vertical field of view stays the same, every object keeps it
 height, and the HUD, menus and movie stay their authored size, centred. Only the
 horizontal field of view grows.
 
-## What the two settings do today (Linux / Vulkan, `SIMSBO_HORPLUS` unset)
+## What the two settings do today (TGP482 SDK base, `SIMSBO_HORPLUS` unset)
 
 The settings are `aspect_ratio` and `ultrawide` in `settings.toml`
 (`sdk/runtime/app/settings.cpp`, defaults in `sdk/runtime/app/app.h`).
 `aspect_ratio` defaults to `"auto"` and can be `auto`, `4:3`, `16:9`, `16:10`,
 `21:9` or `32:9`. `ultrawide` defaults to `true`.
 
-- **The title is projecting 16:9 already.** On any output 3:2 or wider, the
-  kernel's `ExQueryNonVolatileSetting` index 8 answer reports a widescreen TV, so
-  the title's own widescreen mode is on and its aspect getter `sub_001287C0`
-  returns 1.7777778 (`docs/widescreen-flag.md`, `docs/guest-projection.md`). The
-  640x448 picture inside the 640x480 buffer (`docs/picture-rect.md`) is an
-  anamorphic 16:9 picture. A 640-column row spans 16:9 of picture width, so the
-  columns are not square.
-- **`aspect_ratio` changes only the aspect the finished picture is presented
-  at.** `PresentSrcAspect()` in `sdk/runtime/gpu/vulkan.cpp` returns an explicit
-  choice as given. For `auto` it returns what the title is actually projecting:
-  `app::HostAspect()` if host widening is active, otherwise 16:9 on a widescreen
-  output, otherwise 4:3 (SDK `c36cd6f`, `11e6475`; superproject `3e1e209`,
-  `5151825`). `BlitFrame` fits the picture inside the window at that aspect,
-  centred, never cropped and never stretched to the window's shape. The
-  superproject commit `3e1e209` shows this filling a 1920x1080 window edge to edge
-  in game (`out/shots/a1080_*.png`). On this machine's 3440x1440 display the code
-  gives a 2560x1440 16:9 picture with bars at the sides. That is correct, but it
-  does not show more world.
-- **`ultrawide` has no visible effect on Linux unless `SIMSBO_HORPLUS` is set.**
-  `app::HostAspect()` (`sdk/runtime/app/settings.cpp`) returns 0 unless the
-  variable is set to something other than empty or `0`, `ultrawide` is on, and
-  the target aspect is wider than 16:9. While it returns 0,
-  `VulkanBackend::WidensFrame()` is false, `WidenedGuestWidth()` returns the
-  guest width, `Target::dx` is 0, the XDK centre shift and fold scale
-  (`sdk/runtime/xdk/d3d8.cpp`) are 0 and 1, and the getter override in
-  `src/game/hooks.cpp` passes straight through. Every number is then the
-  console's.
-- The D3D12 backend in `sdk/runtime/gpu/d3d12.cpp` has its own widening path,
-  driven by `app::AspectWiden()`, with no `SIMSBO_HORPLUS` gate. The Windows
-  target has never been compiled on this machine (no MSVC or Windows SDK,
-  `docs/toolchain.md`), so that path is unproven everywhere.
+- **The title projects 16:9.** On an output 3:2 or wider the host reports a
+  widescreen TV, so the aspect getter `sub_001287C0` returns 1.7777778
+  (`docs/widescreen-flag.md`, `docs/guest-projection.md`).
+- **`aspect_ratio` sets the shape of the presented picture.** `auto` takes the
+  shape of the window, or of the display in borderless mode
+  (julian-perge/XboxXBERecomp#54). The picture is 4:3 for `aspect_ratio = "4:3"`,
+  and for `auto` on a window or display narrower than 3:2. Otherwise it is 16:9.
+  Black bars fill the rest of the window. The picture is never stretched and never
+  cropped.
+- **`ultrawide` has no effect.** `app::HostAspect()` returns 0 unless
+  `GameInfo::hor_plus` is true, `ultrawide` is on and the shape is wider than
+  16:9. `hor_plus` is false unless `SIMSBO_HORPLUS` is set. While
+  `HostAspect()` returns 0, `AspectWiden()` is 1, no renderer widens its frame
+  target, and the hook in `src/game/hooks.cpp` calls the retail getter and
+  changes nothing.
+- **The F1 panel says so.** While `hor_plus` is false the Ultrawide row says "No
+  effect in this build: the game has no wider view yet, so a shape wider than
+  16:9 gets a 16:9 picture with side bars." `tools/check_windows.sh display`
+  reads that text, and with `ultrawide` on it checks that a 1680x720 window
+  shows a 1280x720 picture in its middle. `tools/check_macos.sh display` checks
+  the rows on macOS.
 
 ## The two reverted attempts
 
@@ -127,29 +117,29 @@ must land together are:
 
 All of the following is inert while `app::HostAspect()` returns 0.
 
-- **Gate:** `app::HostAspect()` in `sdk/runtime/app/settings.cpp`. When the gate
-  is on it returns the target aspect, for example about 2.389 at 3440x1440.
-- **Frame target:** `VulkanBackend::WidenedGuestWidth()` and `EnsureTarget()` in
-  `sdk/runtime/gpu/vulkan.cpp`. The frame target (`IsFrameTarget()`) is built
-  `lround(guestH x HostAspect())` columns wide. `Target::dx` is half the gained
-  columns. The whole image is cleared to black once, when the target is created.
-- **Centre shift and fold scale:** `WidenedFrameWidth()` (same formula),
-  `FrameCentreShift()`, `FrameFoldScale()`, `CentreVsConstant()` and
-  `UpdateViewportConstants()` in `sdk/runtime/xdk/d3d8.cpp`. They shift `c98.x`
-  and `c121.w` by dx and multiply `c97.x` by `wide_w / 640`. The fixed-function
-  viewport constants c58/c59 get the same scale and shift.
-- **Present:** `BlitFrame` presents a widened target (`t.dx != 0`) whole, at
-  `(gw + 2dx) / gh`. With widening on, `PresentSrcAspect()` returns
-  `HostAspect()`.
-- **Read-back:** `PrepareCopySource` blits the centre `gw` columns of a widened
-  target before a read-back. That is the centre crop from piece 3 above.
-- **Projection aspect:** the `sub_001287C0` override in `src/game/hooks.cpp`.
-  Only when the caller's return address is in `kProjectionReturns` does it
-  replace the result on the x87 stack with
-  `lround(height x aspect) / height`. Here `height` is the present height read
-  from `[ecx + 0x248]`. `SIMSBO_NO_WIDE=1` bypasses the override.
-- **Panel:** `BackendWiden()` in `src/common/overlay.cpp` reports the widening
-  the active backend builds.
+- **Gate:** `UnsafeHorPlusTestSwitch()` in `src/common/game_info.cpp` sets
+  `GameInfo::hor_plus` from `SIMSBO_HORPLUS` when the game starts. The name of the
+  function says what it is: a test switch, not a setting.
+- **Frame target:** the SDK widens the frame target of every renderer by
+  `AspectWiden()` (`HostAspect()` over 16:9), with the console's 640 columns in
+  its middle at their own scale (`sdk/runtime/gpu/target.h`). That is the width
+  that the earlier D3D12 path used, so a column keeps the width it has in the
+  16:9 picture (finding 4 below is about the old Linux width).
+- **Viewport scale:** the SDK scales the 3-D viewport constant that
+  `GameInfo::hor_plus_scale` names (`sdk/runtime/gpu/backend_common.cpp`). This
+  game sets 97, the value of the 2026-12-04 test.
+- **Projection aspect:** the `sub_001287C0` hook in `src/game/hooks.cpp`. Only
+  when the return address of the call is in `kProjectionReturns` does it replace
+  the result on the x87 stack with `app::HostAspect()`. `SIMSBO_NO_WIDE=1`
+  turns the hook off. The list is the old list, so findings 1, 2 and 7 below
+  still hold.
+- **Panel:** with `hor_plus` on, the Ultrawide row says "Shows more of the world
+  on a shape wider than 16:9. This is the SIMSBO_HORPLUS test switch: the HUD
+  stretches with it."
+
+On 2026-12-04 a test build with this gate on filled a 1680x720 window, and the
+HUD was stretched with it. The warning at the top of this file predicts that
+picture, so the switch stays off.
 
 ## Why the gated code is still not safe to enable
 

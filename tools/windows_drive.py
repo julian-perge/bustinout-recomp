@@ -44,7 +44,10 @@ more than 2 percent of its pixels or in one line of its draw list. --draws N is 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
 """
+
+import _winapi
 import argparse
+import contextlib
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -55,18 +58,19 @@ import statistics
 import subprocess
 import sys
 import time
-import _winapi
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from comtypes import CLSCTX_ALL
+from PIL import Image, ImageGrab
+from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 
 GAME_LOG = "simsbo.log"
 STEP_SWITCH = "SIMSBO_STEP"
 SCRUBBED = ("SIMSBO_AUTOSTART", "SIMSBO_STEP")
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50   # share of pixels with luma above 24
+MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
@@ -75,7 +79,7 @@ TITLE_MAX_DRAWS = 25
 MENU_MIN_DRAWS = 40
 HOUSE_MIN_DRAWS = 1000
 
-DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
 
 
@@ -93,7 +97,7 @@ def frame_stats(img):
     return {
         "lit": float((luma > 24).mean()),
         "mean": float(luma.mean()),
-        "colours": int(len(np.unique(packed))),
+        "colours": len(np.unique(packed)),
         "size": f"{img.shape[1]}x{img.shape[0]}",
     }
 
@@ -118,7 +122,7 @@ def trim_bars(img):
     rows = np.where(lit.mean(axis=1) > 0.08)[0]
     if len(cols) < 50 or len(rows) < 50:
         return None
-    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    return img[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
 
 
 def classify(img):
@@ -134,7 +138,7 @@ def classify(img):
     ph, pw, _ = pic.shape
 
     def reg(fx0, fy0, fx1, fy1):
-        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+        return pic[int(ph * fy0) : int(ph * fy1), int(pw * fx0) : int(pw * fx1)]
 
     def mean(r):
         return r.reshape(-1, 3).mean(axis=0)
@@ -171,6 +175,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 EnumWindowsProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 WM_CLOSE = 0x0010
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
 
@@ -181,19 +186,21 @@ class Mute:
     def __enter__(self):
         self.volume = None
         try:
-            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
             dev = AudioUtilities.GetSpeakers()
             try:
                 self.volume = dev.EndpointVolume
             except AttributeError:
-                from comtypes import CLSCTX_ALL
-                self.volume = ctypes.cast(dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
-                                          ctypes.POINTER(IAudioEndpointVolume))
+                self.volume = ctypes.cast(
+                    dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
+                    ctypes.POINTER(IAudioEndpointVolume),
+                )
             self.was = self.volume.GetMute()
             self.volume.SetMute(1, None)
         except Exception as e:
             # a PC with no output device plays no sound either
-            if self.volume is not None or ("0x80070490" not in repr(e) and "Element not found" not in repr(e)):
+            if self.volume is not None or (
+                "0x80070490" not in repr(e) and "Element not found" not in repr(e)
+            ):
                 raise
         return self
 
@@ -207,13 +214,18 @@ def junction(target, link):
 
 
 def wipe(stage):
-    """Deletes a stage folder. Its links to the game files and the shader cache go first, as links."""
+    """Deletes a stage folder.
+
+    Its links to the game files and the shader cache go first, as links.
+    """
     for name in ("assets", "shadercache"):
         link = stage / name
         if os.path.isjunction(link):
-            os.rmdir(link)
+            Path(link).rmdir()
     if (stage / "assets").exists() or (stage / "shadercache").exists():
-        raise SystemExit(f"refusing to delete {stage}: assets or shadercache in it is a real folder")
+        raise SystemExit(
+            f"refusing to delete {stage}: assets or shadercache in it is a real folder"
+        )
     shutil.rmtree(stage, ignore_errors=True)
 
 
@@ -221,17 +233,29 @@ class Game:
     """One run of the built game in a stage folder.
 
     hdd is a hard disk folder to start from, a copy of it. Without one the hard disk is empty, so
-    the game has no save. settings are lines for settings.toml after the renderer and the window size.
+    the game has no save. settings are lines for settings.toml after the renderer and the window
+    size.
     """
 
-    def __init__(self, binary, stage, renderer, extra_env, hdd=None,
-                 settings="fps_cap = 60\nvsync = true\n"):
+    def __init__(
+        self,
+        binary,
+        stage,
+        renderer,
+        extra_env,
+        hdd=None,
+        settings="fps_cap = 60\nvsync = true\n",
+        width=1280,
+        height=960,
+    ):
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         repo = Path(__file__).resolve().parent.parent
         allowed = (repo / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
-            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+            raise SystemExit(
+                f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}"
+            )
         self.proc = None
         self.exe = self.stage / self.binary.name
         wipe(self.stage)
@@ -243,8 +267,9 @@ class Game:
         for dll in self.binary.parent.glob("*.dll"):
             if dll != code:
                 shutil.copy2(dll, self.stage)
-        # After the executable, with the time of the copy: the game takes build.bat's DLL as current only when it
-        # is the newer of the two, and the stage has no compiler folder to build another.
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as current
+        # only when it is the newer of the two, and the stage has no compiler folder to build
+        # another.
         shutil.copy(code, self.stage)
         junction((repo / "assets").resolve(), self.stage / "assets")
         cache = self.binary.parent / "shadercache"
@@ -253,22 +278,39 @@ class Game:
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
         (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}')
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = {width}\n'
+            f"height = {height}\n{settings}"
+        )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.cap = self.stage / "cap"
         self.cap.mkdir()
         self.log = self.stage / "logs" / GAME_LOG
-        # Switches from the caller's shell that would press buttons or change what the game draws and logs.
-        env = {k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")}
-        env.update({"XBE_MUTE": "1", "XBE_SKIP_LAUNCHER": "1", "XBE_CAPTURE_DIR": str(self.cap),
-                    "XBE_CAPTURE_EVERY": "60", STEP_SWITCH: str(self.step)})
+        # Switches from the caller's shell that would press buttons or change what the game draws
+        # and logs.
+        env = {
+            k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")
+        }
+        env.update(
+            {
+                "XBE_MUTE": "1",
+                "XBE_SKIP_LAUNCHER": "1",
+                "XBE_CAPTURE_DIR": str(self.cap),
+                "XBE_CAPTURE_EVERY": "60",
+                STEP_SWITCH: str(self.step),
+            }
+        )
         env.update(extra_env)
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():
-            self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=subprocess.DEVNULL,
-                                         stderr=subprocess.DEVNULL)
+            self.proc = subprocess.Popen(
+                [str(self.exe)],
+                cwd=self.stage,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
             end = time.time() + 60
@@ -323,10 +365,8 @@ class Game:
         """Draw calls of the newest captured frames, one number per frame."""
         found = []
         for d in self.captures()[-last:]:
-            try:
+            with contextlib.suppress(OSError):
                 found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
-            except OSError:
-                pass
         return found
 
     def frame(self):
@@ -384,8 +424,11 @@ CAS_ICONS_Y = 123
 
 
 def cas_selected(img):
-    """The index of the selected Create-a-Sim icon, or None. The selected icon is larger: its blue disc reaches
-    the ring from 23 to 29 pixels around its centre, where the others show the room behind them."""
+    """The index of the selected Create-a-Sim icon, or None.
+
+    The selected icon is larger: its blue disc reaches the ring from 23 to 29 pixels around its
+    centre, where the others show the room behind them.
+    """
     h, w, _ = img.shape
     scale = w / 640
     shares = []
@@ -429,11 +472,13 @@ def observe(game):
 
 
 def walk_to_household(game, to_message=False):
-    """The frame of the loaded household, or None. The walk makes a family when the hard disk has no
-    save, and takes Continue when it has one.
+    """The frame of the loaded household, or None.
+
+    The walk makes a family when the hard disk has no save, and takes Continue when it has one.
 
     to_message waits in the household for the first message of the game ("Hey Pat!") and leaves it
-    open. The game waits behind that message, so each frame from then on draws the same scene."""
+    open. The game waits behind that message, so each frame from then on draws the same scene.
+    """
     deadline = time.time() + 480
     last_press, last_state, changed = 0.0, None, time.time()
     past_menus = False
@@ -457,7 +502,10 @@ def walk_to_household(game, to_message=False):
             recent = game.draws(5)
             loaded = len(recent) == 5 and min(recent) >= HOUSE_MIN_DRAWS
             if to_message and state == "dialogue" and loaded:
-                say(f"PASS: loaded household with its first message open, {recent} draws in the last 5 captured frames")
+                say(
+                    f"PASS: loaded household with its first message open, {recent} draws in the "
+                    "last 5 captured frames"
+                )
                 return path
             if not to_message and state == "house" and now - house_since >= 6 and loaded:
                 say(f"PASS: loaded household, {recent} draws in the last 5 captured frames")
@@ -472,7 +520,10 @@ def walk_to_household(game, to_message=False):
         else:
             house_since = None
         if now - changed > 90:
-            say(f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per frame)")
+            say(
+                f"FAIL: the walk made no progress for 90 s (screen: {state}, {draws} draws per "
+                "frame)"
+            )
             return None
         if now - last_press < (2.0 if state == "cas" else 4.0):
             time.sleep(0.5)
@@ -484,7 +535,8 @@ def walk_to_household(game, to_message=False):
         elif state in ("menu", "name", "question", "dialogue"):
             game.press("A")
         elif state == "cas":
-            # A press can be lost in a screen fade, so the walk reads the selected icon and does not count presses.
+            # A press can be lost in a screen fade, so the walk reads the selected icon and does not
+            # count presses.
             selected = cas_selected(load(path))
             if selected == len(CAS_ICONS_X) - 1:
                 game.press("A")
@@ -534,15 +586,24 @@ def household(args):
 
 
 PERF_FRAME_RE = re.compile(
-    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
-    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
-    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
-    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)")
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host "
+    r"(?P<host>[\d.]+) "
+    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check "
+    r"(?P<check>[\d.]+), "
+    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy "
+    r"(?P<copy>[\d.]+) "
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait "
+    r"(?P<gpu_wait>[\d.]+)\]\)"
+)
 PERF_TITLE_RE = re.compile(
-    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
-    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)")
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state "
+    r"(?P<state>[\d.]+)\), "
+    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)"
+)
 PERF_COUNT_RE = re.compile(
-    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second")
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this "
+    r"second"
+)
 
 
 def perf_samples(lines):
@@ -561,7 +622,18 @@ def perf_samples(lines):
 
 
 CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to")
-PERF_COLUMNS = ("frame", "recording", "state", "waiting", "host", "draw", "assemble", "bind", "present", "draws")
+PERF_COLUMNS = (
+    "frame",
+    "recording",
+    "state",
+    "waiting",
+    "host",
+    "draw",
+    "assemble",
+    "bind",
+    "present",
+    "draws",
+)
 
 
 def perf(args):
@@ -604,30 +676,48 @@ def perf(args):
     if not draws_with(game, args.renderer):
         say(f"FAIL: the game log does not show that it draws with {args.renderer}")
         return 1
-    result = {"label": args.label, "renderer": args.renderer, "uncapped": args.uncapped, "env": extra,
-              "first_second": start, "settle": args.settle, "seconds": args.seconds,
-              "frames": round(sum(s["fps"] for s in window)), "samples": window}
+    result = {
+        "label": args.label,
+        "renderer": args.renderer,
+        "uncapped": args.uncapped,
+        "env": extra,
+        "first_second": start,
+        "settle": args.settle,
+        "seconds": args.seconds,
+        "frames": round(sum(s["fps"] for s in window)),
+        "samples": window,
+    }
     failed = False
     if any(s["draws"] < HOUSE_MIN_DRAWS for s in window):
         say("FAIL: a measured second is not in the household")
         failed = True
     counts = sorted(s["draws"] for s in window)
     if counts[-1] - counts[0] > 0.02 * counts[0]:
-        say(f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        say(
+            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per "
+            "frame"
+        )
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
-        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew "
-            "other frames")
+        say(
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
+            "compare with drew "
+            "other frames"
+        )
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
-        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle")
+        say(
+            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a "
+            "longer --settle"
+        )
         failed = True
     if samples[start]["t"] <= pressed_at:
         say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
         failed = True
-    # A second holds the frames before its perf line, so a capture up to a second before the first line counts.
+    # A second holds the frames before its perf line, so a capture up to a second before the first
+    # line counts.
     captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
     if any(samples[start]["t"] - 1.5 <= t <= samples[end - 1]["t"] for t in captured):
         say("FAIL: the game took a frame capture in the measured seconds: use a longer --settle")
@@ -640,43 +730,66 @@ def perf(args):
         draws = count_draws(folder)
         result["end_frame_draws"] = draws
         if not ok or classify(load(folder / "final.bmp")) != "dialogue" or draws < HOUSE_MIN_DRAWS:
-            say(f"FAIL: the frame after the measurement is not the household with its message ({text}, {draws} draws)")
+            say(
+                "FAIL: the frame after the measurement is not the household with its message "
+                f"({text}, {draws} draws)"
+            )
             failed = True
     stats = {}
     for name in sorted(window[0]):
         values = [s[name] for s in window]
-        stats[name] = {"median": statistics.median(values), "mean": statistics.fmean(values),
-                       "min": min(values), "max": max(values)}
+        stats[name] = {
+            "median": statistics.median(values),
+            "mean": statistics.fmean(values),
+            "min": min(values),
+            "max": max(values),
+        }
     result["stats"] = stats
     (evidence / f"perf-{args.label}.json").write_text(json.dumps(result, indent=1))
-    say(f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
-        f"{stats['fps']['median']:.1f} fps median")
+    say(
+        f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
+        f"{stats['fps']['median']:.1f} fps median"
+    )
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
     for row in ("median", "min", "max"):
         say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
-    say(f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}")
+    say(
+        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote "
+        f"{evidence / f'perf-{args.label}.json'}"
+    )
     return 1 if failed else 0
 
 
-SWITCH_RE = re.compile(r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)")
+SWITCH_RE = re.compile(
+    r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)"
+)
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
 STILL_MAX_CHANGE = 0.02
 
 
 def draw_list(folder):
-    """The clear and draw lines of a captured frame. A line names the target, the shaders, the textures, the vertex
-    count and the render states of one draw, so two frames with the same list ask the same work of the renderer."""
+    """The clear and draw lines of a captured frame.
+
+    A line names the target, the shaders, the textures, the vertex count and the render states of
+    one draw, so two frames with the same list ask the same work of the renderer.
+    """
     text = (folder / "frame.txt").read_text(errors="replace")
     return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
 
 
 def ab(args):
-    """The old code and the new code in one run of the game, in turns, on one scene. The files no_state_dirty and
-    no_draw_reuse in the capture folder turn the old code on while the game runs. A frame is captured before the
-    measurement and after each turn. With --still the check fails when one of them is not the first frame. The
-    household stands still behind its first message, so both codes drew the same frames."""
-    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
-    args.switch = args.switch or ["no_state_dirty"] + (["no_draw_reuse"] if args.renderer == "vulkan" else [])
+    """The old code and the new code in one run of the game, in turns, on one scene.
+
+    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while the
+    game runs. A frame is captured before the measurement and after each turn. With --still the
+    check fails when one of them is not the first frame. The household stands still behind its
+    first message, so both codes drew the same frames.
+    """
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused
+    # it already.
+    args.switch = args.switch or ["no_state_dirty"] + (
+        ["no_draw_reuse"] if args.renderer == "vulkan" else []
+    )
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     save = Path(args.save).resolve()
@@ -684,7 +797,9 @@ def ab(args):
         say(f"FAIL: no hard disk with a save at {save / 'hdd'}: run the household check first")
         return 1
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, hdd=save / "hdd", settings=settings)
+    game = Game(
+        args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, hdd=save / "hdd", settings=settings
+    )
     game.last_press = 0.0
     windows = []
     shots = []
@@ -696,7 +811,10 @@ def ab(args):
             say("FAIL: no frame capture before the measurement")
             return 1
         if args.draws and abs(count_draws(first) - args.draws) > 0.01 * args.draws:
-            say(f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: start the run again")
+            say(
+                f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: "
+                "start the run again"
+            )
             return 1
         shots.append(first)
         game.pause_captures(True)
@@ -708,11 +826,15 @@ def ab(args):
                     (game.cap / name).write_text("")
                 else:
                     (game.cap / name).unlink(missing_ok=True)
-            # The game looks for the files once a second and logs each change. The seconds after that line ran one way.
+            # The game looks for the files once a second and logs each change. The seconds after
+            # that line ran one way.
             end = time.time() + 10
             while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
                 if time.time() > end or not game.alive():
-                    say("FAIL: the game did not log that it changed the switches: its SDK is older than this mode")
+                    say(
+                        "FAIL: the game did not log that it changed the switches: its SDK is older "
+                        "than this mode"
+                    )
                     return 1
                 time.sleep(0.2)
             mark += next(i for i, line in enumerate(game.lines()[mark:]) if SWITCH_RE.search(line))
@@ -721,8 +843,11 @@ def ab(args):
                     say("FAIL: the game stopped or crashed while it was measured")
                     return 1
                 time.sleep(0.5)
-            windows.append(("old" if old else "new", perf_samples(game.lines()[mark:])[1:1 + args.seconds]))
-            # A capture after each turn shows that the turn drew the frame from before the measurement.
+            windows.append(
+                ("old" if old else "new", perf_samples(game.lines()[mark:])[1 : 1 + args.seconds])
+            )
+            # A capture after each turn shows that the turn drew the frame from before the
+            # measurement.
             game.pause_captures(False)
             shot = game.fresh_frame(30.0)
             game.pause_captures(True)
@@ -749,17 +874,26 @@ def ab(args):
     if built:
         say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
         failed = True
-    result = {"label": args.label, "renderer": args.renderer, "switches": args.switch, "seconds": args.seconds,
-              "uncapped": args.uncapped, "draws": [counts[0], counts[-1]],
-              "windows": [{"code": code, "samples": samples} for code, samples in windows]}
+    result = {
+        "label": args.label,
+        "renderer": args.renderer,
+        "switches": args.switch,
+        "seconds": args.seconds,
+        "uncapped": args.uncapped,
+        "draws": [counts[0], counts[-1]],
+        "windows": [{"code": code, "samples": samples} for code, samples in windows],
+    }
     captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
     if any(part[0]["t"] - 1.5 <= t <= part[-1]["t"] for _, part in windows for t in captured):
         say("FAIL: the game took a frame capture in a measured second")
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
-        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew "
-            "other frames")
+        say(
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
+            "compare with drew "
+            "other frames"
+        )
         failed = True
     save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
     ok, text = save_png(shots[-1] / "final.bmp", evidence / f"ab-{args.label}-last.png")
@@ -768,11 +902,19 @@ def ab(args):
     for shot in shots[1:]:
         two = draw_list(shot)
         moved.append(float((np.abs(load(shot / "final.bmp") - base).sum(axis=2) > 0).mean()))
-        other.append(sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two)))
-    result["frames"] = {"captures": len(shots), "draw_lines": len(one), "pixels_changed": moved,
-                        "draw_lines_changed": other}
-    say(f"{len(moved)} frames, one after each turn, against the frame before the measurement: at most "
-        f"{max(moved):.4f} of the pixels changed, at most {max(other)} of {len(one)} draw lines changed")
+        other.append(sum(a != b for a, b in zip(one, two, strict=False)) + abs(len(one) - len(two)))
+    result["frames"] = {
+        "captures": len(shots),
+        "draw_lines": len(one),
+        "pixels_changed": moved,
+        "draw_lines_changed": other,
+    }
+    say(
+        f"{len(moved)} frames, one after each turn, against the frame before the measurement: at "
+        "most "
+        f"{max(moved):.4f} of the pixels changed, at most {max(other)} of {len(one)} draw lines "
+        "changed"
+    )
     if not ok or len(draw_list(shots[-1])) < HOUSE_MIN_DRAWS:
         say(f"FAIL: the frame after the measurement is not the household ({text})")
         failed = True
@@ -782,17 +924,669 @@ def ab(args):
     stats = {}
     for code in ("old", "new"):
         samples = [s for c, part in windows if c == code for s in part]
-        stats[code] = {name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])}
+        stats[code] = {
+            name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
+        }
     result["median"] = stats
     (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
-    say(f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
-        f"{args.windows} windows of {args.seconds} s for each code")
+    say(
+        f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
+        f"{args.windows} windows of {args.seconds} s for each code"
+    )
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
     for code in ("old", "new"):
-        say(f"  {code + ' code, median':<16} " + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS))
-    say(f"  frames per second, median: old code {stats['old']['fps']:.1f}, new code {stats['new']['fps']:.1f}")
-    say(f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}")
+        say(
+            f"  {code + ' code, median':<16} "
+            + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
+        )
+    say(
+        f"  frames per second, median: old code {stats['old']['fps']:.1f}, new code "
+        f"{stats['new']['fps']:.1f}"
+    )
+    say(
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote "
+        f"{evidence / f'ab-{args.label}.json'}"
+    )
     return 1 if failed else 0
+
+
+WINDOW_W, WINDOW_H = 1280, 720
+START_KEYS = (
+    'aspect_ratio = "auto"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
+    "fps_cap = 60\nvsync = true\n"
+)
+HDR_ROWS = ("HDR", "Paper white", "Peak brightness")
+DISPLAY_ROWS = ("Aspect ratio", "Ultrawide", *HDR_ROWS)
+ASPECTS = {"4:3": 4 / 3, "16:9": 16 / 9, "16:10": 16 / 10, "21:9": 21 / 9, "32:9": 32 / 9}
+DISPLAY_CHANGES = [
+    "aspect_ratio=4:3",
+    "aspect_ratio=16:10",
+    "aspect_ratio=16:9",
+    "aspect_ratio=32:9",
+    "ultrawide=1",
+    "aspect_ratio=auto",
+    "resolution=1680x720",
+    "ultrawide=0",
+    "aspect_ratio=4:3",
+    "aspect_ratio=21:9",
+    "resolution=1280x960",
+    "aspect_ratio=auto",
+    "aspect_ratio=16:9",
+    "aspect_ratio=4:3",
+    "aspect_ratio=auto",
+    "display_mode=Borderless",
+    "display_mode=Windowed",
+]
+NO_UI_EFFECT = "No effect in this build"
+HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
+SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
+user32.SetWindowPos.argtypes = [
+    wt.HWND,
+    wt.HWND,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    wt.UINT,
+]
+
+
+def picture_box(setting, wider, width, height):
+    shape = width / height if setting == "auto" else ASPECTS[setting]
+    aspect = 16 / 9 if shape >= 1.5 else 4 / 3
+    if wider and shape > 16 / 9 * 1.01:
+        aspect = min(shape, 16 / 9 * 4)
+    w = min(width, height * aspect)
+    h = w / aspect
+    return round((width - w) / 2), round((height - h) / 2), round(w), round(h)
+
+
+def lit_box(bmp):
+    box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+    return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
+
+
+def box_matches(got, want):
+    return (
+        got is not None
+        and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=True))
+        and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=True))
+    )
+
+
+def desktop(game):
+    hwnds = game.windows()
+    handle = user32.MonitorFromWindow(hwnds[0] if hwnds else None, MONITOR_DEFAULTTOPRIMARY)
+    info = MonitorInfo()
+    info.size = ctypes.sizeof(info)
+    user32.GetMonitorInfoW(handle, ctypes.byref(info))
+    r = info.monitor
+    return r.right - r.left, r.bottom - r.top
+
+
+class Panel:
+    def __init__(self, game):
+        self.game = game
+        self.path = game.stage / "panel.txt"
+        self.path.write_text("")
+        self.sent = 0
+
+    def send(self, *commands):
+        for _ in range(50):
+            try:
+                with Path(self.path).open("a", encoding="utf-8") as f:
+                    f.write("".join(c + "\n" for c in commands))
+                break
+            except OSError:
+                time.sleep(0.02)
+        self.sent += len(commands)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def open(self):
+        mark = len(self.game.lines())
+        if not self.send("open"):
+            return None
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            text = "\n".join(self.game.lines()[mark:])
+            if rows := re.search(r"overlay: the settings panel draws the rows (.*)", text):
+                says = dict(re.findall(r"overlay: the (\w+) row says: (.*)", text))
+                return rows.group(1).strip().split(", "), says
+            time.sleep(0.2)
+        return None
+
+
+def fresh_present(game, timeout=15):
+    seen = set(game.captures())
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and game.alive():
+        new = [d for d in game.captures() if d not in seen]
+        if len(new) >= 3 and (new[1] / "present.bmp").exists():
+            return new[1] / "present.bmp"
+        time.sleep(0.2)
+    return None
+
+
+def measure(game, label, want, width, height, png, tries=4):
+    got = None
+    for _ in range(tries):
+        bmp = fresh_present(game)
+        if bmp is None:
+            break
+        img = Image.open(bmp)
+        img.convert("RGB").save(png)
+        if img.size != (width, height):
+            say(
+                f"FAIL: {label}: the window picture is {img.size[0]}x{img.size[1]}, expected "
+                f"{width}x{height}"
+            )
+            return False
+        got = lit_box(bmp)
+        if box_matches(got, want):
+            say(
+                f"PASS: {label}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
+                f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})"
+            )
+            return True
+    say(f"FAIL: {label}: picture {got}, expected {want} (x, y, width, height)")
+    return False
+
+
+def wait_line(game, pattern, since, timeout=10):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and game.alive():
+        if m := re.search(pattern, "\n".join(game.lines()[since:])):
+            return m
+        time.sleep(0.2)
+    return None
+
+
+def window_shot(game, png):
+    hwnds = game.windows()
+    if not hwnds:
+        return None
+    hwnd = hwnds[0]
+    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+    try:
+        time.sleep(1.0)
+        rect, origin = wt.RECT(), wt.POINT(0, 0)
+        user32.GetClientRect(hwnd, ctypes.byref(rect))
+        user32.ClientToScreen(hwnd, ctypes.byref(origin))
+        shot = ImageGrab.grab(
+            bbox=(origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom),
+            all_screens=True,
+        ).convert("RGB")
+    finally:
+        user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+    shot.save(png)
+    return np.asarray(shot).astype(int)
+
+
+def panel_seen(img):
+    h, w, _ = img.shape
+    middle = img[int(h * 0.3) : int(h * 0.7), int(w * 0.4) : int(w * 0.6)].reshape(-1, 3)
+    median = np.median(middle, axis=0)
+    even = float((np.abs(middle - median).max(axis=1) <= 20).mean())
+    dark = median @ np.array([0.299, 0.587, 0.114]) < 100 and median.max() - median.min() <= 40
+    text = (
+        f"the middle of the window is {even:.2f} one colour, median {median.astype(int).tolist()}"
+    )
+    return dark and even >= 0.6, text
+
+
+def check_rows(labels, says, renderer):
+    if missing := [row for row in DISPLAY_ROWS if row not in labels]:
+        say(f"FAIL: {renderer}: the settings panel has no row {missing}: it draws {labels}")
+        return False
+    say(f"PASS: {renderer}: the settings panel draws {', '.join(DISPLAY_ROWS)}")
+    for row in ("Ultrawide", "HDR"):
+        if row not in says:
+            say(f"FAIL: {renderer}: the log does not say what the {row} row says")
+            return False
+    return True
+
+
+def intro_fills(game, evidence):
+    want = picture_box("auto", False, WINDOW_W, WINDOW_H)
+    got = None
+    end = time.monotonic() + 30
+    while time.monotonic() < end and game.alive():
+        bmp = fresh_present(game, 5)
+        if bmp is None or count_draws(bmp.parent) > TITLE_MAX_DRAWS:
+            continue
+        got = lit_box(bmp)
+        if box_matches(got, want):
+            Image.open(bmp).convert("RGB").save(evidence / "00-intro.png")
+            say(
+                f"PASS: intro movie, {WINDOW_W}x{WINDOW_H} window, aspect_ratio auto: picture "
+                f"{got[2]}x{got[3]}"
+                f" at x={got[0]} y={got[1]} (expected {want[2]}x{want[3]} at x={want[0]} "
+                f"y={want[1]})"
+            )
+            return True
+    say(
+        "FAIL: intro movie, aspect_ratio auto: no captured frame of the movie fills the window, "
+        f"last {got},"
+        f" expected {want}"
+    )
+    return False
+
+
+def loaded_keys(game, renderer):
+    for line in START_KEYS.splitlines()[:5]:
+        if line.replace('"', "'") not in game.text():
+            say(f"FAIL: {renderer}: the log does not show the loaded setting {line}")
+            return False
+    say(f"PASS: {renderer}: the game loaded {', '.join(START_KEYS.splitlines()[:5])}")
+    return True
+
+
+def saved(game, want):
+    lines = (game.stage / "settings.toml").read_text().splitlines()
+    if missing := [line for line in want if line not in lines]:
+        say(f"FAIL: settings.toml after Save has no line {missing}")
+        return False
+    say(f"PASS: Save wrote {', '.join(want)}")
+    return True
+
+
+def display_vulkan(game, evidence):
+    width, height, setting, ultrawide = WINDOW_W, WINDOW_H, "auto", False
+    if not loaded_keys(game, "vulkan"):
+        return False
+    if not (m := re.search(r"vulkan: hdr = on has no effect.*", game.text())):
+        say("FAIL: vulkan: the log does not say that hdr = on has no effect")
+        return False
+    say(f"PASS: log line: {m.group(0)}")
+    if not measure(
+        game,
+        f"household, {width}x{height} window, aspect_ratio auto",
+        picture_box(setting, False, width, height),
+        width,
+        height,
+        evidence / "01-start.png",
+    ):
+        return False
+    panel = Panel(game)
+    if (opened := panel.open()) is None:
+        say("FAIL: vulkan: the game did not open the settings panel")
+        return False
+    labels, says = opened
+    if not check_rows(labels, says, "vulkan"):
+        return False
+    hdr_says = "HDR is off: the hdr setting needs the Direct3D 12 renderer."
+    if says["HDR"] != hdr_says:
+        say(f"FAIL: vulkan: the HDR row says {says['HDR']!r}, expected {hdr_says!r}")
+        return False
+    say(f"PASS: vulkan: the HDR row says {says['HDR']!r}")
+    wider = NO_UI_EFFECT not in says["Ultrawide"]
+    say(
+        f"  the Ultrawide row says {says['Ultrawide']!r}: the check expects "
+        f"{'a wider picture' if wider else 'a 16:9 picture with side bars'} on a shape wider than "
+        "16:9"
+    )
+    if (shot := fresh_present(game)) is None:
+        say("FAIL: vulkan: no capture of the window with the settings panel")
+        return False
+    Image.open(shot).convert("RGB").save(evidence / "02-panel-vulkan.png")
+    say(f"PASS: wrote {evidence / '02-panel-vulkan.png'}")
+    if not panel.send("close"):
+        return False
+
+    for number, command in enumerate(DISPLAY_CHANGES, 3):
+        key, value = command.split("=")
+        if key == "aspect_ratio":
+            setting = value
+        elif key == "ultrawide":
+            ultrawide = value == "1"
+        elif key == "resolution":
+            width, height = (int(n) for n in value.split("x"))
+        if not panel.send("open", command, "apply", "close"):
+            say(f"FAIL: the game did not take the panel command {command}")
+            return False
+        size = desktop(game) if command == "display_mode=Borderless" else (width, height)
+        mode = "borderless on the display" if size != (width, height) else "window"
+        label = (
+            f"{command}: {size[0]}x{size[1]} {mode}, aspect_ratio {setting}, ultrawide "
+            f"{'on' if ultrawide else 'off'}"
+        )
+        name = command.replace("=", "-").replace(":", "x")
+        if not measure(
+            game,
+            label,
+            picture_box(setting, ultrawide and wider, *size),
+            *size,
+            evidence / f"{number:02d}-{name}.png",
+            tries=8,
+        ):
+            return False
+
+    if not panel.send("open", "save", "close"):
+        say("FAIL: the game did not save the settings")
+        return False
+    time.sleep(0.5)
+    want = [
+        f"aspect_ratio = '{setting}'",
+        f"ultrawide = {'true' if ultrawide else 'false'}",
+        f"width = {width}",
+        f"height = {height}",
+        "hdr = 'on'",
+        "hdr_paper_white = 250",
+        "hdr_peak = 600",
+    ]
+    return saved(game, want)
+
+
+class LUID(ctypes.Structure):
+    _fields_ = [("low", wt.DWORD), ("high", wt.LONG)]
+
+
+class PathSource(ctypes.Structure):
+    _fields_ = [("adapter", LUID), ("id", wt.UINT), ("mode", wt.UINT), ("status", wt.UINT)]
+
+
+class PathTarget(ctypes.Structure):
+    _fields_ = [
+        ("adapter", LUID),
+        ("id", wt.UINT),
+        ("mode", wt.UINT),
+        ("technology", wt.UINT),
+        ("rotation", wt.UINT),
+        ("scaling", wt.UINT),
+        ("refresh_num", wt.UINT),
+        ("refresh_den", wt.UINT),
+        ("scan_line", wt.UINT),
+        ("available", wt.BOOL),
+        ("status", wt.UINT),
+    ]
+
+
+class PathInfo(ctypes.Structure):
+    _fields_ = [("source", PathSource), ("target", PathTarget), ("flags", wt.UINT)]
+
+
+class ModeInfo(ctypes.Structure):
+    _fields_ = [("type", wt.UINT), ("id", wt.UINT), ("adapter", LUID), ("data", ctypes.c_byte * 48)]
+
+
+class InfoHeader(ctypes.Structure):
+    _fields_ = [("type", wt.UINT), ("size", wt.UINT), ("adapter", LUID), ("id", wt.UINT)]
+
+
+class AdvancedColor(ctypes.Structure):
+    _fields_ = [
+        ("header", InfoHeader),
+        ("value", wt.UINT),
+        ("encoding", wt.UINT),
+        ("bits", wt.UINT),
+    ]
+
+
+class SourceName(ctypes.Structure):
+    _fields_ = [("header", InfoHeader), ("gdi_name", wt.WCHAR * 32)]
+
+
+class MonitorInfo(ctypes.Structure):
+    _fields_ = [
+        ("size", wt.DWORD),
+        ("monitor", wt.RECT),
+        ("work", wt.RECT),
+        ("flags", wt.DWORD),
+        ("device", wt.WCHAR * 32),
+    ]
+
+
+MonitorEnumProc = ctypes.WINFUNCTYPE(
+    wt.BOOL, wt.HMONITOR, wt.HDC, ctypes.POINTER(wt.RECT), wt.LPARAM
+)
+MONITOR_DEFAULTTOPRIMARY = 1
+user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+user32.MonitorFromWindow.restype = wt.HMONITOR
+QDC_ONLY_ACTIVE_PATHS = 2
+GET_SOURCE_NAME, GET_ADVANCED_COLOR_INFO = 1, 9
+ADVANCED_COLOR_ENABLED = 2
+
+
+def hdr_displays():
+    paths, modes = wt.UINT(), wt.UINT()
+    user32.GetDisplayConfigBufferSizes(
+        QDC_ONLY_ACTIVE_PATHS, ctypes.byref(paths), ctypes.byref(modes)
+    )
+    path = (PathInfo * paths.value)()
+    mode = (ModeInfo * modes.value)()
+    user32.QueryDisplayConfig(
+        QDC_ONLY_ACTIVE_PATHS, ctypes.byref(paths), path, ctypes.byref(modes), mode, None
+    )
+    found = []
+    for p in path[: paths.value]:
+        colour = AdvancedColor()
+        colour.header = InfoHeader(
+            GET_ADVANCED_COLOR_INFO, ctypes.sizeof(colour), p.target.adapter, p.target.id
+        )
+        name = SourceName()
+        name.header = InfoHeader(
+            GET_SOURCE_NAME, ctypes.sizeof(name), p.source.adapter, p.source.id
+        )
+        if (
+            user32.DisplayConfigGetDeviceInfo(ctypes.byref(colour)) == 0
+            and colour.value & ADVANCED_COLOR_ENABLED
+            and user32.DisplayConfigGetDeviceInfo(ctypes.byref(name)) == 0
+        ):
+            found.append(name.gdi_name)
+    return found
+
+
+def monitor_rects():
+    rects = {}
+
+    def each(handle, _dc, _rect, _param):
+        info = MonitorInfo()
+        info.size = ctypes.sizeof(info)
+        user32.GetMonitorInfoW(handle, ctypes.byref(info))
+        r = info.monitor
+        rects[info.device] = (r.left, r.top, r.right - r.left, r.bottom - r.top)
+        return True
+
+    user32.EnumDisplayMonitors(None, None, MonitorEnumProc(each), 0)
+    return rects
+
+
+def move_to_display(game, rect):
+    end = time.monotonic() + 30
+    while not game.windows() and time.monotonic() < end and game.alive():
+        time.sleep(0.2)
+    if not game.windows():
+        return False
+    hwnd = game.windows()[0]
+    box = wt.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(box))
+    w, h = box.right - box.left, box.bottom - box.top
+    x, y = rect[0] + max((rect[2] - w) // 2, 0), rect[1] + max((rect[3] - h) // 2, 0)
+    return bool(
+        user32.SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER)
+    )
+
+
+def hdr_state(game, panel, evidence, name, commands, want_log, want_says):
+    mark = len(game.lines()) if commands else 0
+    if commands and not panel.send("open", *commands, "apply", "close"):
+        say(f"FAIL: d3d12: the game did not take the panel commands {commands}")
+        return False
+    step = ", ".join(commands) if commands else "the move to the display"
+    if not (m := wait_line(game, want_log, mark)):
+        say(f"FAIL: d3d12: after {step} the log has no line {want_log!r}")
+        return False
+    say(f"PASS: d3d12: after {step}: {m.group(0)}")
+    if name is None:
+        return True
+    time.sleep(1.0)
+    if (opened := panel.open()) is None:
+        say("FAIL: d3d12: the game did not open the settings panel")
+        return False
+    labels, says = opened
+    if not check_rows(labels, says, "d3d12"):
+        return False
+    if not re.fullmatch(want_says, says["HDR"]):
+        say(f"FAIL: d3d12: the HDR row says {says['HDR']!r}, expected {want_says!r}")
+        return False
+    say(f"PASS: d3d12: the HDR row says {says['HDR']!r}")
+    time.sleep(1.0)
+    png = evidence / name
+    if (img := window_shot(game, png)) is None:
+        say("FAIL: d3d12: no game window to take a picture of")
+        return False
+    seen, text = panel_seen(img)
+    if not seen:
+        say(f"FAIL: d3d12: {png.name} does not show the settings panel: {text}")
+        return False
+    say(f"PASS: d3d12: wrote {png}, it shows the settings panel: {text}")
+    return panel.send("close")
+
+
+def display_d3d12(game, evidence, hdr_display):
+    if not loaded_keys(game, "d3d12"):
+        return False
+    before = window_shot(game, evidence / "20-household-d3d12.png")
+    if before is None or panel_seen(before)[0]:
+        say(
+            "FAIL: d3d12: the window before the panel opened is missing or already looks like the "
+            "panel"
+        )
+        return False
+    panel = Panel(game)
+    hdr10 = (
+        r"d3d12: hdr = {mode}, swap chain HDR10 \(R10G10B10A2, ST\.2084, BT\.2020\), display HDR "
+        r"{display}.*"
+        r"white at {white} nits.*"
+    )
+    sdr = r"d3d12: hdr = off, swap chain SDR \(B8G8R8A8\).*: hdr is off in the settings"
+    off_says = r"HDR is off: hdr is off in the settings\."
+    if hdr_display:
+        on_says = r"HDR is on: this display (peaks at \d+ nits|does not report its peak)\."
+        steps = [
+            ("21-f1-hdr-on.png", [], hdr10.format(mode="on", display="on", white=250), on_says),
+            ("22-f1-hdr-off.png", ["hdr=off"], sdr, off_says),
+            (
+                "23-f1-hdr-auto.png",
+                ["hdr=auto"],
+                hdr10.format(mode="auto", display="on", white=250),
+                on_says,
+            ),
+            (
+                None,
+                ["paper_white=300"],
+                hdr10.format(mode="auto", display="on", white=300),
+                on_says,
+            ),
+            (None, ["peak=200"], hdr10.format(mode="auto", display="on", white=200), on_says),
+            (
+                "24-f1-hdr.png",
+                ["hdr=on", "paper_white=300", "peak=800"],
+                hdr10.format(mode="on", display="on", white=300),
+                on_says,
+            ),
+        ]
+    else:
+        say(
+            "  no display runs in HDR: hdr = on is forced on this SDR display, and Paper white and "
+            "Peak brightness "
+            "cannot change the picture here"
+        )
+        on_says = r"HDR is on: forced on, but Windows runs this display in SDR\."
+        steps = [
+            ("21-f1-hdr-on.png", [], hdr10.format(mode="on", display="off", white=80), on_says),
+            ("22-f1-hdr-off.png", ["hdr=off"], sdr, off_says),
+            (
+                "24-f1-hdr.png",
+                ["hdr=on", "paper_white=300", "peak=800"],
+                hdr10.format(mode="on", display="off", white=80),
+                on_says,
+            ),
+        ]
+    for name, commands, want_log, want_says in steps:
+        if not hdr_state(game, panel, evidence, name, commands, want_log, want_says):
+            return False
+    if not panel.send("open", "save", "close"):
+        say("FAIL: the game did not save the settings")
+        return False
+    time.sleep(0.5)
+    return saved(game, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
+
+
+def display(args):
+    evidence = Path(args.evidence).resolve() / "display"
+    shutil.rmtree(evidence, ignore_errors=True)
+    evidence.mkdir(parents=True)
+    env = {"SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1", **switches(args)}
+    say("--- vulkan: the intro, then the household ---")
+    stage = Path(args.stage).resolve()
+    game = Game(
+        args.bin,
+        stage / "vulkan",
+        "vulkan",
+        env,
+        settings=START_KEYS,
+        width=WINDOW_W,
+        height=WINDOW_H,
+    )
+    try:
+        ok = (
+            intro_fills(game, evidence)
+            and walk_to_household(game) is not None
+            and display_vulkan(game, evidence)
+        )
+        ok = ok and game.alive() and not game.trapped()
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / "display-vulkan.log")
+    if not ok:
+        say("FAIL: display in vulkan")
+        return 1
+    hdr = hdr_displays()
+    rects = monitor_rects()
+    target = next((name for name in hdr if name in rects), None)
+    say(
+        "--- d3d12: the saved household, on "
+        f"{target + ', which Windows runs in HDR' if target else 'the main display'}"
+        " ---"
+    )
+    game = Game(
+        args.bin,
+        stage / "d3d12",
+        "d3d12",
+        env,
+        hdd=stage / "vulkan" / "hdd",
+        settings=START_KEYS,
+        width=WINDOW_W,
+        height=WINDOW_H,
+    )
+    try:
+        ok = True
+        if target and not move_to_display(game, rects[target]):
+            say(f"FAIL: d3d12: the game window could not be moved to {target}")
+            ok = False
+        ok = (
+            ok
+            and walk_to_household(game) is not None
+            and display_d3d12(game, evidence, target is not None)
+        )
+        ok = ok and game.alive() and not game.trapped()
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / "display-d3d12.log")
+    if not ok:
+        say("FAIL: display in d3d12")
+        return 1
+    say("PASS: display")
+    return 0
 
 
 # A line that only this renderer logs when it starts.
@@ -822,6 +1616,11 @@ def main():
             p.add_argument("--seconds", type=int, default=30)
             p.add_argument("--uncapped", action="store_true")
             p.add_argument("--draws", type=int, default=0)
+    d = sub.add_parser("display")
+    d.add_argument("--bin", required=True)
+    d.add_argument("--stage", required=True)
+    d.add_argument("--evidence", required=True)
+    d.add_argument("--env", action="append")
     a = sub.add_parser("ab")
     a.add_argument("--bin", required=True)
     a.add_argument("--stage", required=True)
@@ -844,7 +1643,7 @@ def main():
         say(f"{classify(img)}: {'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    return {"household": household, "perf": perf, "ab": ab}[args.mode](args)
+    return {"household": household, "perf": perf, "ab": ab, "display": display}[args.mode](args)
 
 
 if __name__ == "__main__":
