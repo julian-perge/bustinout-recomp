@@ -29,7 +29,7 @@ export DISPLAY="${DISPLAY:-:0}"
 if [ -z "${XAUTHORITY:-}" ]; then
     for x in /run/user/$(id -u)/xauth_*; do [ -e "$x" ] && export XAUTHORITY="$x" && break; done
 fi
-export XBE_PERF=1 XBE_MUTE=1
+export XBE_PERF=1 XBE_MUTE=1 XBE_SKIP_LAUNCHER=1
 
 mkdir -p out/shots
 # A packaged tree (release.sh) is given by absolute path and already carries its

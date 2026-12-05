@@ -206,7 +206,8 @@ class Game:
         env = {k: v for k, v in os.environ.items()
                if k not in ("SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD")}
         self.cap.mkdir(exist_ok=True)
-        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60"})
+        env.update({"XBE_MUTE": "1", "XBE_SKIP_LAUNCHER": "1", "XBE_CAPTURE_DIR": str(self.cap),
+                    "XBE_CAPTURE_EVERY": "60"})
         env.update(extra_env)
         self.logf = open(self.log, "wb")
         self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=self.logf,

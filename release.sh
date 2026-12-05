@@ -100,8 +100,9 @@ The build is not signed. After unpacking, clear the download flag once:
 
 Put your own copy of the game in assets/ - see assets/PUT_YOUR_GAME_HERE.txt.
 
-The first start prepares the game for this Mac. It translates the game's code from your
-copy and compiles it, behind a progress window. This needs Apple's Command Line Tools.
+The game opens its launcher. Choose a preset or change a setting, then press PLAY.
+The first PLAY prepares the game for this Mac. It translates the game's code from your
+copy and compiles it, and the launcher shows the progress. This needs Apple's Command Line Tools.
 When they are missing, macOS offers to install them, and the game waits for the install.
 EOF
     rm -f "$name.zip"
