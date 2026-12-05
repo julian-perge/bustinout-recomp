@@ -85,12 +85,12 @@ What these numbers show:
 
 | # | Hypothesis | Verdict |
 |---|---|---|
-| 1 | Pre-transformed vertices not scaled by the render scale | **Refuted.** The draw is a vertex program, `pretransformed 0`. Its positions do not depend on `render_percent`: `oPos`, clip and guest pixel are identical at 100 and 34 (§2). The cause is the guest's own **supersample** scale of 2. |
+| 1 | Pre-transformed vertices not scaled by the render scale | **Refuted.** The draw is a vertex program, `pretransformed 0`. Its positions do not depend on `render_percent`: `oPos`, clip and guest pixel are identical at 100 and 34 (section 2). The cause is the guest's own **supersample** scale of 2. |
 | 2 | Texture allocated larger than its visible size | **Refuted.** Exactly 640x448, `TotalSize` 1,146,880 = pitch x height, UVs 0..1 of it. |
-| 3 | Vertex attribute order | **Refuted.** Registers 0, 3 and 9 hold the expected data (`v0` the unit square, `v9` the texel corners), and after the fix the guest buffer matches the decoded frame at 52 dB (§5), which a swapped or missing attribute could not give. |
+| 3 | Vertex attribute order | **Refuted.** Registers 0, 3 and 9 hold the expected data (`v0` the unit square, `v9` the texel corners), and after the fix the guest buffer matches the decoded frame at 52 dB (section 5), which a swapped or missing attribute could not give. |
 | 4 | Viewport or screen space offset applied twice / not scaled | **Partly.** Viewport and screen space offset are correct, but the HLE added the Hor+ shift (+110) for a frame the Vulkan backend does not widen: a second, independent defect. |
 
-The cause is the one `MovieQuadAnalysis` found statically (`docs/movie-quad.md` §4). The device
+The cause is the one `MovieQuadAnalysis` found statically (`docs/movie-quad.md` section 4). The device
 asks for `MultiSampleType 0x2222`, and the run logs it:
 `d3d: Reset 640x480 format 1E buffers 1 multisample 2222 depth 1 format 2E ...`. The title's
 `sub_128BF0` returns a scale of 2.0 for every mode except 720p, so its vertex programs write
@@ -107,7 +107,7 @@ otherwise, and that clue should not be chased again.**
   coordinates and the same guest pixel for every corner. Only the host pixel differs, because the
   host target differs: 1920x1440 at 100, 653x490 at 34. Logs: `out/shots/before100.log`,
   `out/shots/before34.log`.
-- Matched against the decoded XMV (§5), both of the owner's screenshots show a 2.0x crop anchored
+- Matched against the decoded XMV (section 5), both of the owner's screenshots show a 2.0x crop anchored
   at guest (111.06, 33.06). Only the frame differs: `verify_20s.png` is XMV frame 303 at
   PSNR 48.7 dB, `scale34_20s.png` is XMV frame 291 at 48.1 dB. That is the same magnification at
   two moments of the movie, 12 frames (0.4 s) apart, and the camera moves between them. Our own
@@ -243,7 +243,7 @@ The fixed buffers match at 1.0x, and the pre-fix ones at exactly 2.0x with the +
 1.0x match at 34 is good but not near-exact (32.5 dB against 52 dB) because of resampling. At 34
 the video is drawn into a 653-wide target, a render scale of 1.02, and filtered back to 640 for
 the read-back. At 100 it is drawn at exactly 3x and box-filtered by 3. The framing is the same at
-both; the vertex log in §3 shows it directly.
+both; the vertex log in section 3 shows it directly.
 
 Inside the 640x448 picture, guest column 0 and row 16 are not covered (measured coverage 0.00;
 column 1 and row 17 are at 0.97..1.02 of the video's brightness). The title adds its own +0.53125
@@ -308,7 +308,7 @@ so the comparison stops above it.
   `render_percent = 100`, where the host target already has 3x the frame's pixels on each axis
   against the console's 2x; not compared with a console capture.]
 - **Direct3D 12 is uncompiled.** It needs one Windows build to confirm it compiles and draws the
-  movie whole; the widened-frame arithmetic in §3 is unverified on Windows.
+  movie whole; the widened-frame arithmetic in section 3 is unverified on Windows.
 - **No Hor+ on Vulkan.** The Vulkan backend still has no ultrawide Hor+. Before the fix the HLE
   moved the 2-D matrix (`c121.w`) and the world fold (`c98.x`) right by a widening the Vulkan
   target never had. With `WidensFrame()` false it moves neither, so by the code the world and the
@@ -318,5 +318,5 @@ so the comparison stops above it.
   every mode but 720p) and uses 1 for its render-to-texture views, the same split
   `UpdateSuperSample` makes. Every run for that fix ended inside the intro (about
   22 s), so menus and gameplay under the fix were not proven by those runs; they
-  have been since — menus, Create-a-Sim and the loaded household under the
+  have been since - menus, Create-a-Sim and the loaded household under the
   supersample fix are proven in `docs/playtest.md` and `docs/status.md`.

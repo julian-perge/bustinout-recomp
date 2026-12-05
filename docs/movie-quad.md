@@ -86,9 +86,9 @@ frame is one 1.09 MiB upload every other frame. That matches.
 
 `sub_175A60` stores the texture object at `movie+0x24` and its surface
 (`D3DTexture_GetSurfaceLevel` = `sub_2445C0`, `0x175EBE`) at `movie+0x28`. It locks
-the surface (`sub_244610` → `Lock2DSurface`, `0x175EDE`) and clears
+the surface (`sub_244610` -> `Lock2DSurface`, `0x175EDE`) and clears
 `pitch * height` bytes. Each frame, `sub_175930` calls the XMV decoder
-`sub_2B27E2(decoder, movie+0x28 surface, …)` to write the decoded frame straight into
+`sub_2B27E2(decoder, movie+0x28 surface, ...)` to write the decoded frame straight into
 that surface.
 
 ## 2. The quad
@@ -97,7 +97,7 @@ that surface.
 
 `sub_173220` is the renderer's movie command handler. It is registered at `0x24284E`
 (`dword_30BB5C`). It decodes a frame (`0x173230`), puts the movie texture in stage 0
-(`[edi+0F4h] = movie+0x24`, then `sub_16F8C0(0)` → `D3DDevice_SetTexture`), and
+(`[edi+0F4h] = movie+0x24`, then `sub_16F8C0(0)` -> `D3DDevice_SetTexture`), and
 selects the renderer's vertex shader:
 
 ```asm
@@ -112,7 +112,7 @@ selects the renderer's vertex shader:
 ```
 
 There is no `Begin`/`End` and no vertex buffer. All of `D3DDevice_Begin`'s callers
-(`0x16E745`, `0x170411`, …) are other paths.
+(`0x16E745`, `0x170411`, ...) are other paths.
 
 ### Vertex declaration and program
 
@@ -181,7 +181,7 @@ The constants are loaded at device setup (`sub_171A30`):
 0x171CE9/0x171D04                            ; P row 3 = (sx*ox, sy*oy, 0, 1)
 0x171DD2  call _sub_0022DDC0                 ; S * P
 0x171DDF  call _sub_0022DEBE                 ; transpose
-0x171DED  D3DDevice_SetVertexShaderConstant4(0x79 = 121, …)
+0x171DED  D3DDevice_SetVertexShaderConstant4(0x79 = 121, ...)
 ```
 
 They are re-pushed by `sub_16F740` (push-buffer constant load 121 at `0x16F81E`),
@@ -193,7 +193,7 @@ from `sub_128BF0` called on the object at `0x35D440` (`0x16F77E`; at boot
 0x128BF0  mov  eax, [ecx+270h]          ; video mode
 0x128BF6  movss xmm0, 1.0
 0x128BFE  sub  eax, 2
-0x128C05  jz   …                        ; mode 2 (720p): scale 1.0
+0x128C05  jz   ...                        ; mode 2 (720p): scale 1.0
 0x128C07  movss xmm0, 2.0               ; every other mode: scale 2.0
 0x128C2D  ox = int[+10h] + [+260h] + 0.53125
 0x128C42  oy = int[+14h] + [+264h] + 0.53125
@@ -248,7 +248,7 @@ the 1280x960 supersampled buffer that is the 640x448 picture at rows 16..464 of
 
 `sdk/runtime/xdk/d3d8.cpp` `SetupPresentation` makes a back buffer of the
 present-parameter width and height (640x480). The multisample type `pp+0x10` is only
-logged (`d3d: Reset … multisample %X`). Both backends then map `oPos` with
+logged (`d3d: Reset ... multisample %X`). Both backends then map `oPos` with
 `surf = SurfaceSize(back buffer)` = 640x480:
 `q.x = p.x * 2 / surf.x - 1` (`shaders.cpp` epilogue, `vulkan.cpp`
 `FillConstants`). Positions built for a 1280x960 supersampled buffer therefore cover
@@ -264,13 +264,13 @@ c[125..128] instead.
 
 `out/build/linux-verbose/cap/front_00960.bmp` (640x480 guest read-back):
 
-- The quad's top edge is at y = 33 (2 × 16.53).
+- The quad's top edge is at y = 33 (2x16.53).
 - Its bottom is clipped at y = 464.
-- Its left edge is at x = 111 (2 × 0.53 + the backend's ~110-pixel widen `dx`).
+- Its left edge is at x = 111 (2x0.53 + the backend's ~110-pixel widen `dx`).
 - It runs off the right edge.
 
 `ffmpeg` decoded `sims_intro.xmv` to 320x224 greyscale. I resized the capture region
-[111, 640) × [33, 464) for several candidate magnifications and matched it against the
+[111, 640) x [33, 464) for several candidate magnifications and matched it against the
 movie's top-left corner in every frame:
 
 | magnification | best MSE (frame) |

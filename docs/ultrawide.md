@@ -101,7 +101,7 @@ committed**, not in stages that each ship a broken picture. The three pieces tha
 must land together are:
 
 1. **The 2-D centre shift.** For world draws, the post-projection scale+offset
-   fold (vertex constants c97/c98, `docs/guest-projection.md` §2) and the XDK
+   fold (vertex constants c97/c98, `docs/guest-projection.md` section 2) and the XDK
    viewport centre offset must move by half the gained width. The
    640x448-normalised 2-D path (c121..c124) must stay centred on the guest
    picture, or every menu, HUD element and the movie moves with it.
@@ -206,10 +206,10 @@ The Linux formula treats a guest column as square, but the guest's 640 columns
 hold an anamorphic 16:9 picture. Presented across 3440 px:
 
 - Linux puts the authored 640 columns, and with them the HUD, into
-  640 / 1147 x 3440 ≈ 1919 px.
+  640 / 1147 x 3440 = about 1919 px.
 - `ultrawide=false` gives 2560 px (the 16:9 pillarbox).
 
-1919 / 2560 ≈ 0.75, so the HUD is about 25% narrower than with the setting off.
+1919 / 2560 = about 0.75, so the HUD is about 25% narrower than with the setting off.
 The D3D12 width keeps a column the same width as in the 16:9 picture
 (640 / 860 x 3440 = 2560 px), so the HUD keeps its authored size.
 

@@ -71,9 +71,9 @@ show the same pattern of a picture smaller than the buffer on both axes,
 which only makes sense centred:
 
 - mode 1 (`0x129509` branch): buffer 720x480 (`0x129517`, `0x12953E`),
-  picture 680x448 (`0x129527`, `0x129548`) — 40 spare columns, 32 spare rows.
+  picture 680x448 (`0x129527`, `0x129548`) - 40 spare columns, 32 spare rows.
 - mode 2 / HDTV (`0x1294C7` branch): buffer 1280x720 (`0x1294DF`, `0x1294E5`),
-  picture 1200x660 (`0x1294F9`, `0x129500`) — 80 spare columns, 60 spare rows.
+  picture 1200x660 (`0x1294F9`, `0x129500`) - 80 spare columns, 60 spare rows.
 
 ## 3. Viewport cross-check
 
@@ -83,7 +83,7 @@ Height/MinZ/MaxZ at device+`0xEE0` onward: `0x246CF0`, `0x246D04`,
 0xEE0`). Its only callers in the image are D3D-library-internal:
 `0x2490DE` (in `sub_2490C0`, the render-target save/restore path) and
 `0x24AE08`. **No game (`.text`) code calls `SetViewport`, and no game
-instruction stores a literal viewport of {0, 16, 640, 448}** — so the
+instruction stores a literal viewport of {0, 16, 640, 448}** - so the
 viewport evidence neither confirms a literal Y=16 nor contradicts the crop:
 the title never redefines the viewport away from the library default, and
 the 448-row extent comes from its own UI/picture size, not from a viewport.
@@ -94,12 +94,12 @@ no height evidence either way.
 
 Verdict on agreement: the UI reciprocals (448) and the mode set (480 buffer,
 448 picture) agree that the picture is 448 of 480 rows. The viewport path is
-silent — there is no explicit viewport instruction to agree or disagree.
+silent - there is no explicit viewport instruction to agree or disagree.
 
 ## 4. Top offset
 
 No guest instruction examined stores a literal 16 as a picture/viewport Y.
-The 16 is arithmetic, from the two proven numbers: (480 − 448) / 2 = 16.
+The 16 is arithmetic, from the two proven numbers: (480 - 448) / 2 = 16.
 Centring (rather than top-aligning) is supported by the mode table above:
 in modes 1 and 2 the picture is smaller than the buffer in **width** as
 well, where a top/left-aligned picture would leave all the spare space on
@@ -116,5 +116,5 @@ with a comment citing `0xCAEEA`, `0xCAF02`, `0x1294AE`, `0x12953E`,
 Residual risk, stated plainly: if the title in fact drew from row 0 and left
 the spare 32 rows at the bottom, this crop would cut 16 real rows off the
 bottom. The centred reading is the one consistent with the multi-mode
-picture/buffer table, but only a first on-screen run can settle it — and
+picture/buffer table, but only a first on-screen run can settle it - and
 that run has not happened yet.
