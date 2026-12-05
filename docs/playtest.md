@@ -1,5 +1,10 @@
 # Playtest verification
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Recorded 2026-10-19 on this machine (3440x1440 KDE Plasma Wayland, AMD BC-250/RADV),
 native Linux verbose build (`out/build/linux-verbose/SimsBustinOut`, no `NDEBUG`, so
 `LOGI` survives) unless a run says otherwise. Every claim below names the screenshot

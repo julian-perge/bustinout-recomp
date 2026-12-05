@@ -1,5 +1,10 @@
 # Frame rate and game speed
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Recorded 2026-10-19, from static analysis of `out/game.exe` only. **None of this has been
 verified in play yet, because the port has not been run.** Every address below is a guest
 address in that flat PE (guest addresses map 1:1), and every claim names the instruction

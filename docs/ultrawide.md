@@ -1,5 +1,10 @@
 # Ultrawide and aspect ratio: what works today, what was reverted, and why the gated Hor+ is not safe yet
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 > **Do NOT enable `SIMSBO_HORPLUS` until every item in
 > [Why the gated code is still not safe to enable](#why-the-gated-code-is-still-not-safe-to-enable)
 > has been worked.** The Hor+ code in the tree today would show a broken

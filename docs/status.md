@@ -1,5 +1,10 @@
 # Bring-up status
 
+> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Recorded 2026-10-19. Every number below was observed on this machine or read from a file in this
 repository; commands are reproducible from the repository root. Where a claim has not been exercised
 in play it is marked **not proven** — see the last section, which is the authoritative list.
