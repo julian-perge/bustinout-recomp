@@ -8,7 +8,7 @@ macOS is a native arm64 build: Vulkan on Metal through MoltenVK, and SDL3. It us
 virtual machine and no Rosetta.
 
 **This branch (`tgp482-sdk`) moves the SDK to TGP482's current `main`.** The `sdk` submodule is the
-branch `port/tgp482-main` of julian-perge/XboxXBERecomp: TGP482's `main`, the platform code for Linux and
+branch `main` of julian-perge/XboxXBERecomp: TGP482's `main`, the platform code for Linux and
 macOS, and TGP482's own Vulkan backend. On macOS, `tools/check_macos.sh household` and `pad` pass on it
 (loaded household at 1930 to 1950 draws per frame, 35 of 35 pad states). The rest of this README and
 `docs/` still describe the old SDK. On this branch:

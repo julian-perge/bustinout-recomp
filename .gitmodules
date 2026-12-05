@@ -1,4 +1,4 @@
 [submodule "sdk"]
 	path = sdk
 	url = https://github.com/julian-perge/XboxXBERecomp.git
-	branch = port/tgp482-main
+	branch = main
