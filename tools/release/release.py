@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = []
 # ///
 """Check, package and publish a release of this fork: its packages and SHA256SUMS.txt.
@@ -70,11 +70,12 @@ Nothing here runs on GitHub's machines: the build needs the owner's default.xbe,
 the owner's own machines. A release workflow runs package --only on the owner's self-hosted
 Linux runners, one job for each package, and then publish --no-macos with the two packages. No package carries translated game code, because each executable builds
 that code from the player's own disc at first start. The checks prove it for every package.
-"""
+"""  # noqa: E501
 
 import argparse
 import filecmp
 import hashlib
+import io
 import platform
 import re
 import shlex
@@ -164,30 +165,30 @@ def git(*arguments: str) -> str:
     return result.stdout.strip()
 
 
-def system_of(package: Path) -> str:
-    if package.name.endswith("-macos-arm64.zip"):
+def system_of(package_path: Path) -> str:
+    if package_path.name.endswith("-macos-arm64.zip"):
         return "macos"
-    if package.name.endswith(".tar.zst"):
+    if package_path.name.endswith(".tar.zst"):
         return "linux"
-    if package.name.endswith("-mingw.zip"):
+    if package_path.name.endswith("-mingw.zip"):
         return "mingw"
-    if package.name.endswith(".zip"):
+    if package_path.name.endswith(".zip"):
         return "windows"
-    refuse(f"{package} is not a .zip or a .tar.zst package")
+    refuse(f"{package_path} is not a .zip or a .tar.zst package")
 
 
-def read_package(package: Path, system: str) -> tuple[list[str], bytes | None]:
+def read_package(package_path: Path, system: str) -> tuple[list[str], bytes | None]:
     """Returns the names in a package, folders with a slash at the end, and its executable."""
     wanted = re.compile(EXECUTABLE[system][0])
     try:
         if system == "linux":
-            with tarfile.open(package, "r:zst") as tar:
+            with tarfile.open(package_path, "r:zst") as tar:
                 members = tar.getmembers()
                 names = [f"{m.name}/" if m.isdir() else m.name for m in members]
                 found = next((m for m in members if m.isfile() and wanted.fullmatch(m.name)), None)
                 file = tar.extractfile(found) if found else None
                 return names, file.read() if file else None
-        with zipfile.ZipFile(package) as zipped:
+        with zipfile.ZipFile(package_path) as zipped:
             names = zipped.namelist()
             found = next((name for name in names if wanted.fullmatch(name)), None)
             return names, zipped.read(found) if found else None
@@ -200,7 +201,7 @@ def read_package(package: Path, system: str) -> tuple[list[str], bytes | None]:
         zlib.error,
         ZstdError,
     ) as error:
-        refuse(f"{package} cannot be read: {error}")
+        refuse(f"{package_path} cannot be read: {error}")
 
 
 def kind_of(exe: bytes) -> str:
@@ -280,18 +281,18 @@ def game_code(exe: bytes) -> list[str]:
     return refusals
 
 
-def linux_elf_files(package: Path) -> list[tuple[str, bytes]]:
+def linux_elf_files(package_path: Path) -> list[tuple[str, bytes]]:
     """Returns the name and the content of each ELF file in a Linux package."""
     files = []
     try:
-        with tarfile.open(package, "r|zst") as tar:
+        with tarfile.open(package_path, "r|zst") as tar:
             for member in tar:
                 file = tar.extractfile(member) if member.isfile() else None
                 content = file.read() if file else b""
                 if content[:4] == b"\x7fELF":
                     files.append((member.name, content))
     except (OSError, EOFError, tarfile.TarError, ZstdError) as error:
-        refuse(f"{package} cannot be read: {error}")
+        refuse(f"{package_path} cannot be read: {error}")
     return files
 
 
@@ -355,15 +356,15 @@ def compare(names: list[str], list_name: str, record: bool) -> list[str]:
     return verdict(f"the {len(names)} names match {list_name}", differences(names, list_name))
 
 
-def check_package(package: Path, xbe_sha1: str, record: bool) -> list[str]:
+def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
     """Runs every check on one package and returns the FAIL lines."""
-    system = system_of(package)
-    names, exe = read_package(package, system)
-    print(f"== {package.name} ({system})")
+    system = system_of(package_path)
+    names, exe = read_package(package_path, system)
+    print(f"== {package_path.name} ({system})")
     failed = verdict("no game files and no game code", game_files(names))
     failed += compare(names, f"{system}-files.txt", record)
     if system == "linux":
-        elf_files = linux_elf_files(package)
+        elf_files = linux_elf_files(package_path)
         refusals = [
             line
             for name, content in elf_files
@@ -419,16 +420,23 @@ def check_packages(packages: list[Path], record: bool) -> None:
 
 
 def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
-    """Runs a command in the repo root, prints its output as it comes and keeps a copy in
-    out/<log_name>, and prints the time."""
+    """Runs a command in the repo root and prints its output as it comes.
+
+    It keeps a copy of the output in out/<log_name> and prints the time.
+    """
     log = ROOT / "out" / log_name
     log.parent.mkdir(exist_ok=True)
     started = time.monotonic()
     with log.open("w") as output:
         built = subprocess.Popen(
-            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            command,
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
             errors="replace",
         )
+        assert built.stdout is not None
         for line in built.stdout:
             print(line, end="")
             output.write(line)
@@ -463,7 +471,7 @@ def build_linux() -> Path:
     # The game files and the SDK are mounted too when assets or sdk is a link to a folder
     # outside this one.
     assets, sdk = (ROOT / "assets").resolve(), (ROOT / "sdk").resolve()
-    command = ["podman", "run", "--rm", "--platform", "linux/amd64"]
+    command: list[str | Path] = ["podman", "run", "--rm", "--platform", "linux/amd64"]
     command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
     command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
     command += [IMAGE, "bash", "-c", build]
@@ -482,9 +490,11 @@ def build_windows() -> Path:
 def sha256sums(packages: list[Path]) -> str:
     """Returns the text of SHA256SUMS.txt, which "shasum -a 256 -c" and "sha256sum -c" read."""
     lines = []
-    for package in packages:
-        with package.open("rb") as file:
-            lines.append(f"{hashlib.file_digest(file, 'sha256').hexdigest()}  {package.name}\n")
+    for package_path in packages:
+        with package_path.open("rb") as file:
+            lines.append(
+                f"{hashlib.file_digest(file, 'sha256').hexdigest()}  {package_path.name}\n"
+            )
     return "".join(lines)
 
 
@@ -659,7 +669,8 @@ def publish(
 
 def main() -> None:
     # In a CI job stdout is a pipe, so Python holds the printed lines until the end without this.
-    sys.stdout.reconfigure(line_buffering=True)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)
     if len(sys.argv) == 1:
         sys.exit(__doc__)
     parser = argparse.ArgumentParser(

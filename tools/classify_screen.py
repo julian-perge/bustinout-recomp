@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["numpy", "pillow"]
 # ///
 """Classify a screenshot of the running port's window into a walk state.
@@ -23,13 +23,14 @@ blue at the picture's top right, its greeting dialogue is a bright translucent
 panel in the centre, and Create-a-Sim is a warm brown room whose save question
 covers the centre in blue.
 """
-import sys
+
+import argparse
 
 import numpy as np
 from PIL import Image
 
 
-def picture(img):
+def picture(img: np.ndarray) -> np.ndarray | None:
     """The game picture inside the window capture, without its bars.
 
     Trims whole rows and columns that are essentially black: the pillarbox at
@@ -42,27 +43,32 @@ def picture(img):
     rows = np.where(lit.mean(axis=1) > 0.08)[0]
     if len(cols) < 50 or len(rows) < 50:
         return None
-    return img[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    return img[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
 
 
-def main() -> int:
-    img = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(int)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="classify a screenshot of the game window into a walk state"
+    )
+    parser.add_argument("png")
+    args = parser.parse_args(argv)
+    img = np.asarray(Image.open(args.png).convert("RGB")).astype(int)
     pic = picture(img)
     if pic is None or pic.shape[0] < 50:
         print("intro")  # a black frame: movies / loading
         return 0
     ph, pw, _ = pic.shape
 
-    def reg(fx0, fy0, fx1, fy1):
-        return pic[int(ph * fy0):int(ph * fy1), int(pw * fx0):int(pw * fx1)]
+    def reg(fx0: float, fy0: float, fx1: float, fy1: float) -> np.ndarray:
+        return pic[int(ph * fy0) : int(ph * fy1), int(pw * fx0) : int(pw * fx1)]
 
-    def mean(r):
+    def mean(r: np.ndarray) -> np.ndarray:
         return r.reshape(-1, 3).mean(axis=0)
 
-    def bluefrac(r):
+    def bluefrac(r: np.ndarray) -> float:
         return float(((r[:, :, 2] > 140) & (r[:, :, 2] > r[:, :, 0] + 40)).mean())
 
-    def whitefrac(r):
+    def whitefrac(r: np.ndarray) -> float:
         return float((r.min(axis=2) > 180).mean())
 
     centre = reg(0.35, 0.35, 0.65, 0.65)
