@@ -7,15 +7,14 @@
 
 Stdlib only. Streams file data, never loads a whole file into memory.
 
-    python tools/xiso_extract.py list    <iso>
-    python tools/xiso_extract.py extract <iso> <outdir> [--only PATH] [--force]
-    python tools/xiso_extract.py info    <iso>
+    uv run tools/xiso_extract.py list    <iso>
+    uv run tools/xiso_extract.py extract <iso> <outdir> [--only PATH] [--force]
+    uv run tools/xiso_extract.py info    <iso>
 """
-
-from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import os
 import struct
 import sys
@@ -234,11 +233,12 @@ def safe_join(outdir: str, rel: str) -> str:
 
 
 def human(n: int) -> str:
+    value: float = n
     for unit in ("B", "KiB", "MiB", "GiB"):
-        if n < 1024 or unit == "GiB":
-            return f"{n:.1f} {unit}" if unit != "B" else f"{n} B"
-        n /= 1024.0
-    return str(n)
+        if value < 1024 or unit == "GiB":
+            return f"{value:.1f} {unit}" if unit != "B" else f"{value} B"
+        value /= 1024.0
+    return str(value)
 
 
 def cmd_info(args: argparse.Namespace) -> int:
@@ -302,7 +302,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="XDVDFS (Xbox disc image) reader")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

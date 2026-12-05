@@ -6,19 +6,20 @@
 """Check an XBE against its own header: the SHA-1 digest of every section and
 the RSA-2048 signature of the header. Stdlib only.
 
-    python3 tools/xbe_verify.py assets/default.xbe
+    uv run tools/xbe_verify.py assets/default.xbe
 
 The method and the public key come from XboxDev/xbedump (xboxlib.c: shax,
 VerifySignaturex, Verifyhash, xboxPublicKeyData). Exit code 0 means that every
 section digest matches and the signature verifies with the Microsoft retail key.
 """  # noqa: D205
 
-from __future__ import annotations
-
+import argparse
 import hashlib
+import io
 import struct
 import sys
 from pathlib import Path
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from xbe_info import Xbe, XbeError
@@ -47,13 +48,33 @@ DIGEST_INFO_REVERSED = (
 )
 
 
+class SectionCheck(TypedDict):
+    name: str
+    raw_addr: int
+    raw_size: int
+    header: str
+    with_length: str
+    plain: str
+    complete: bool
+
+
+class SignatureCheck(TypedDict):
+    signed_range: tuple[int, int]
+    digest: str
+    decrypted_digest: str
+    decrypted_block: str
+    digest_ok: bool
+    padding_ok: bool
+    ok: bool
+
+
 def xbe_sha1(data: bytes) -> bytes:
     """The XBE digest rule: SHA-1 over the 32-bit length, then the data."""
     return hashlib.sha1(struct.pack("<I", len(data)) + data).digest()
 
 
-def check_sections(xbe: Xbe) -> list[dict]:
-    rows = []
+def check_sections(xbe: Xbe) -> list[SectionCheck]:
+    rows: list[SectionCheck] = []
     for sec in xbe.sections:
         raw = xbe.data[sec["raw_addr"] : sec["raw_addr"] + sec["raw_size"]]
         rows.append(
@@ -70,7 +91,7 @@ def check_sections(xbe: Xbe) -> list[dict]:
     return rows
 
 
-def check_signature(xbe: Xbe) -> dict:
+def check_signature(xbe: Xbe) -> SignatureCheck:
     signed = xbe.data[0x104 : xbe.size_of_headers]
     digest = xbe_sha1(signed)
     modulus = int.from_bytes(RETAIL_MODULUS_LE, "little")
@@ -116,17 +137,20 @@ def uncovered_ranges(xbe: Xbe) -> list[tuple[int, int, int]]:
     return [(a, b, sum(1 for byte in xbe.data[a:b] if byte)) for a, b in gaps]
 
 
-def main(argv: list[str]) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
-    if len(argv) != 2:
-        print(__doc__)
-        return 2
+def main(argv: list[str] | None = None) -> int:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(
+        description="check the section digests and the header signature of an XBE"
+    )
+    parser.add_argument("xbe")
+    args = parser.parse_args(argv)
     try:
-        xbe = Xbe(argv[1])
+        xbe = Xbe(args.xbe)
     except (XbeError, OSError, struct.error) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"file      {argv[1]}")
+    print(f"file      {args.xbe}")
     print(f"size      {len(xbe.data)} bytes")
     print(f"sha1      {xbe.sha1}")
     print()
@@ -170,4 +194,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    raise SystemExit(main())

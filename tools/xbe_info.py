@@ -11,22 +11,22 @@ Kernel ordinals are resolved through the SDK's own name table
 (`sdk/runtime/kernel/ordinals.cpp`) so the report names exactly what the host
 runtime has to answer for. Stdlib only.
 
-    python tools/xbe_info.py assets/default.xbe
-    python tools/xbe_info.py assets/default.xbe --json build/xbe_info.json
-    python tools/xbe_info.py assets/default.xbe --markdown docs/xbe-analysis.md
+    uv run tools/xbe_info.py assets/default.xbe
+    uv run tools/xbe_info.py assets/default.xbe --json build/xbe_info.json
+    uv run tools/xbe_info.py assets/default.xbe --markdown docs/xbe-analysis.md
 """
-
-from __future__ import annotations
 
 import argparse
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
 import struct
 import sys
 from pathlib import Path
+from typing import TypedDict
 
 # Entry point and kernel thunk are stored XOR'd; the key identifies the build type.
 ENTRY_KEYS = {"retail": 0xA8FC57AB, "debug": 0x94859D4B, "chihiro": 0x40B5C16E}
@@ -75,6 +75,114 @@ LIBRARY_FLAGS_APPROVED = {0: "unapproved", 1: "possibly_approved", 2: "approved"
 
 class XbeError(Exception):
     pass
+
+
+class Certificate(TypedDict):
+    size: int
+    timestamp: int
+    timestamp_iso: str
+    title_id: int
+    title_id_hex: str
+    publisher: str
+    serial: int
+    title_name: str
+    alt_title_ids: list[str]
+    allowed_media: str
+    allowed_media_flags: list[str]
+    game_region: str
+    game_region_flags: list[str]
+    game_ratings: str
+    disk_number: int
+    version: str
+
+
+class Section(TypedDict):
+    index: int
+    name: str
+    name_addr: int
+    flags: str
+    flag_names: list[str]
+    virtual_addr: int
+    virtual_size: int
+    raw_addr: int
+    raw_size: int
+    name_ref_count: int
+    head_shared_ref_addr: int
+    tail_shared_ref_addr: int
+    digest_sha1: str
+    virtual_addr_hex: str
+    executable: bool
+
+
+class Library(TypedDict):
+    name: str
+    major: int
+    minor: int
+    build: int
+    qfe: int
+    approved: str
+    debug_build: bool
+    version: str
+
+
+class Tls(TypedDict):
+    address: str
+    data_start: str
+    data_end: str
+    index_addr: str
+    callback_addr: str
+    zero_fill: int
+    characteristics: str
+
+
+class Import(TypedDict):
+    ordinal: int
+    thunk_addr: str
+
+
+class NamedImport(TypedDict):
+    ordinal: int
+    thunk_addr: str
+    name: str
+    known_to_sdk: bool
+
+
+class Report(TypedDict):
+    file: str
+    file_size: int
+    sha1: str
+    build_type: str
+    base_address: str
+    entry_point: str
+    entry_point_raw: str
+    kernel_thunk_addr: str
+    size_of_image: int
+    size_of_headers: int
+    timestamp: str
+    pe_timestamp: str
+    pe_base_address: str
+    pe_stack_commit: int
+    pe_heap_reserve: int
+    pe_heap_commit: int
+    init_flags: str
+    init_flag_names: list[str]
+    debug_pathname: str
+    debug_filename: str
+    logo_bitmap_size: int
+    certificate: Certificate
+    sections: list[Section]
+    code_sections: list[str]
+    libraries: list[Library]
+    xdk_build: int
+    xdk_builds_present: list[int]
+    tls: Tls | None
+    kernel_imports: list[NamedImport]
+    kernel_import_count: int
+    kernel_import_error: str | None
+    unresolved_ordinals: list[int]
+    sdk_xdk_builds: dict[str, dict[str, bool]]
+    sdk_supports_xdk_build: bool
+    sdk_has_layout_for_build: bool
 
 
 def flag_names(value: int, table: list[tuple[int, str]]) -> list[str]:
@@ -188,7 +296,7 @@ class Xbe:
         name = self.data[off + 0x0C : off + 0x5C].decode("utf-16-le").rstrip("\0")
         alt_ids = [v for v in struct.unpack_from("<16I", self.data, off + 0x5C) if v]
         media, region, ratings, disc, version = struct.unpack_from("<5I", self.data, off + 0x9C)
-        self.certificate = {
+        self.certificate: Certificate = {
             "size": size,
             "timestamp": cert_time,
             "timestamp_iso": unixtime(cert_time),
@@ -208,7 +316,7 @@ class Xbe:
         }
 
     def _parse_sections(self) -> None:
-        self.sections = []
+        self.sections: list[Section] = []
         base = self.file_off(self.section_headers_addr)
         for i in range(self.section_count):
             off = base + i * 0x38
@@ -224,13 +332,14 @@ class Xbe:
                 tail_refs,
             ) = struct.unpack_from("<9I", self.data, off)
             digest = self.data[off + 0x24 : off + 0x38].hex()
+            names = flag_names(flags, SECTION_FLAGS)
             self.sections.append(
                 {
                     "index": i,
                     "name": "",
                     "name_addr": name_addr,
                     "flags": f"0x{flags:08X}",
-                    "flag_names": flag_names(flags, SECTION_FLAGS),
+                    "flag_names": names,
                     "virtual_addr": vaddr,
                     "virtual_size": vsize,
                     "raw_addr": raddr,
@@ -239,6 +348,8 @@ class Xbe:
                     "head_shared_ref_addr": head_refs,
                     "tail_shared_ref_addr": tail_refs,
                     "digest_sha1": digest,
+                    "virtual_addr_hex": f"0x{vaddr:08X}",
+                    "executable": "executable" in names,
                 }
             )
         for sec in self.sections:
@@ -246,12 +357,9 @@ class Xbe:
                 sec["name"] = self.cstring(sec["name_addr"])
             except XbeError, ValueError:
                 sec["name"] = f"<section{sec['index']}>"
-        for sec in self.sections:
-            sec["virtual_addr_hex"] = f"0x{sec['virtual_addr']:08X}"
-            sec["executable"] = "executable" in sec["flag_names"]
 
     def _parse_libraries(self) -> None:
-        self.libraries = []
+        self.libraries: list[Library] = []
         if not self.library_versions_addr:
             return
         base = self.file_off(self.library_versions_addr)
@@ -276,7 +384,7 @@ class Xbe:
         self.xdk_builds = sorted(builds)
 
     def _parse_tls(self) -> None:
-        self.tls = None
+        self.tls: Tls | None = None
         if not self.tls_addr:
             return
         try:
@@ -297,8 +405,8 @@ class Xbe:
         }
 
     def _parse_kernel_imports(self) -> None:
-        self.imports: list[dict] = []
-        self.import_error = None
+        self.imports: list[Import] = []
+        self.import_error: str | None = None
         if not self.kernel_thunk_addr:
             self.import_error = "no kernel thunk table"
             return
@@ -355,10 +463,15 @@ def sdk_xdk_builds(sdk_dir: str) -> dict[int, dict[str, bool]]:
     return out
 
 
-def build_report(xbe: Xbe, sdk_dir: str) -> dict:
+def build_report(xbe: Xbe, sdk_dir: str) -> Report:
     names = load_ordinal_names(sdk_dir)
-    imports = [
-        {**imp, "name": names.get(imp["ordinal"], "?"), "known_to_sdk": imp["ordinal"] in names}
+    imports: list[NamedImport] = [
+        {
+            "ordinal": imp["ordinal"],
+            "thunk_addr": imp["thunk_addr"],
+            "name": names.get(imp["ordinal"], "?"),
+            "known_to_sdk": imp["ordinal"] in names,
+        }
         for imp in xbe.imports
     ]
     builds = sdk_xdk_builds(sdk_dir)
@@ -411,7 +524,7 @@ def safe_str(xbe: Xbe, va: int) -> str:
         return ""
 
 
-def print_report(r: dict) -> None:
+def print_report(r: Report) -> None:
     cert = r["certificate"]
     print(f"file              {r['file']}")
     print(f"size / sha1       {r['file_size']} bytes / {r['sha1']}")
@@ -463,7 +576,7 @@ def print_report(r: dict) -> None:
         print(f"  note: {r['kernel_import_error']}")
 
 
-def write_markdown(r: dict, path: str) -> None:
+def write_markdown(r: Report, path: str) -> None:
     cert = r["certificate"]
     lines: list[str] = []
     add = lines.append
@@ -555,7 +668,8 @@ def write_markdown(r: dict, path: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="XBE header / import reader")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk", help="path to the XboxXBERecomp SDK checkout")

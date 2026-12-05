@@ -7,9 +7,9 @@
 
 Usage, from the repo root (all paths have these defaults):
 
-    python3 tools/sig_bootstrap.py [--xbe assets/default.xbe]
-                                   [--ref sdk/xdk/5849/signatures.toml]
-                                   [--out sdk/xdk/<build>/signatures.toml]
+    uv run tools/sig_bootstrap.py [--xbe assets/default.xbe]
+                                  [--ref sdk/xdk/5849/signatures.toml]
+                                  [--out sdk/xdk/<build>/signatures.toml]
 
 Why: xbe_symbols picks sdk/xdk/<build>/signatures.toml by the XBE's D3D8 (else
 XAPILIB, else any library) build number. This title is XDK 5558 and the SDK only
@@ -53,17 +53,36 @@ real 5558 byte signatures to replace this seed.
 Standard library only.
 """
 
-from __future__ import annotations
-
 import argparse
 import struct
 import sys
 import tomllib
 from collections import Counter
 from pathlib import Path
+from typing import Any, TypedDict
 
 ENTRY_KEYS = (0xA8FC57AB, 0x94859D4B)  # retail, debug
 THUNK_KEYS = (0x5B6D40B6, 0xEFB1F152)
+
+
+type TomlTable = dict[str, Any]
+
+
+class Section(TypedDict):
+    name: str
+    flags: int
+    va: int
+    vsize: int
+    raw: int
+    rsize: int
+
+
+class Library(TypedDict):
+    name: str
+    major: int
+    minor: int
+    build: int
+    flags: int
 
 
 def u32(data: bytes, off: int) -> int:
@@ -90,7 +109,7 @@ class Xbe:
                 break
         else:
             raise SystemExit(f"{path}: entry point key not recognised")
-        self.sections: list[dict] = []
+        self.sections: list[Section] = []
         sec_addr = u32(d, 0x120)
         for i in range(u32(d, 0x11C)):
             o = sec_addr - self.base + i * 56
@@ -100,7 +119,7 @@ class Xbe:
             self.sections.append(
                 {"name": name, "flags": flags, "va": va, "vsize": vsize, "raw": raw, "rsize": rsize}
             )
-        self.libraries: list[dict] = []
+        self.libraries: list[Library] = []
         lib_addr = u32(d, 0x164)
         for i in range(u32(d, 0x160)):
             o = lib_addr - self.base + i * 16
@@ -142,7 +161,7 @@ def hx(v: int) -> str:
     return f"0x{v:X}"
 
 
-def seeded_symbol(name: str, ref: dict, xbe: Xbe, stats: Counter) -> str:
+def seeded_symbol(name: str, ref: TomlTable, xbe: Xbe, stats: Counter[str]) -> str:
     """One [symbols] line: the reference record with its byte signature removed."""
     parts: list[str] = []
     sec = ref.get("sec")
@@ -191,11 +210,11 @@ def main(argv: list[str] | None = None) -> int:
     build = xbe.build()
     out = args.out or root / f"sdk/xdk/{build}/signatures.toml"
     ref = tomllib.loads(args.ref.read_text(encoding="utf-8"))
-    ref_symbols: dict = ref.get("symbols", {})
-    ref_anchors: dict = ref.get("anchors", {})
-    ref_data: dict = ref.get("data", {})
+    ref_symbols: dict[str, TomlTable] = ref.get("symbols", {})
+    ref_anchors: dict[str, TomlTable] = ref.get("anchors", {})
+    ref_data: dict[str, TomlTable] = ref.get("data", {})
 
-    stats: Counter = Counter()
+    stats: Counter[str] = Counter()
 
     def shown(p: Path) -> str:
         try:

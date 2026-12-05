@@ -19,60 +19,67 @@ F1 F2 F3 ESC TAB, plus SLEEP:<seconds>. The mapping is the one input_kbm.cpp
 implements: Enter = Start, Space = A, Escape = B, arrows = D-pad, Tab = Back.
 """
 
+import argparse
+import importlib
 import sys
 import time
-
-from evdev import UInput
-from evdev import ecodes as e
-
-KEYS = {
-    "START": e.KEY_ENTER,
-    "ENTER": e.KEY_ENTER,
-    "A": e.KEY_SPACE,
-    "B": e.KEY_ESC,
-    "ESC": e.KEY_ESC,
-    "BACK": e.KEY_TAB,
-    "TAB": e.KEY_TAB,
-    "UP": e.KEY_UP,
-    "DOWN": e.KEY_DOWN,
-    "LEFT": e.KEY_LEFT,
-    "RIGHT": e.KEY_RIGHT,
-    "F1": e.KEY_F1,
-    "F2": e.KEY_F2,
-    "F3": e.KEY_F3,
-}
+from types import ModuleType
 
 
-def main(argv):
-    delay, wait, tokens = 0.9, 0.0, []
-    i = 0
-    while i < len(argv):
-        a = argv[i]
-        if a == "--delay":
-            delay = float(argv[i + 1])
-            i += 2
-        elif a == "--wait":
-            wait = float(argv[i + 1])
-            i += 2
-        else:
-            tokens.append(a.upper())
-            i += 1
+def key_codes(e: ModuleType) -> dict[str, int]:
+    return {
+        "START": e.KEY_ENTER,
+        "ENTER": e.KEY_ENTER,
+        "A": e.KEY_SPACE,
+        "B": e.KEY_ESC,
+        "ESC": e.KEY_ESC,
+        "BACK": e.KEY_TAB,
+        "TAB": e.KEY_TAB,
+        "UP": e.KEY_UP,
+        "DOWN": e.KEY_DOWN,
+        "LEFT": e.KEY_LEFT,
+        "RIGHT": e.KEY_RIGHT,
+        "F1": e.KEY_F1,
+        "F2": e.KEY_F2,
+        "F3": e.KEY_F3,
+    }
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="press pad actions in the running port with a virtual keyboard (Linux only)",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--delay", type=float, default=0.9)
+    parser.add_argument("--wait", type=float, default=0.0)
+    parser.add_argument("tokens", nargs="*", metavar="TOKEN")
+    args = parser.parse_intermixed_args(argv)
+    delay: float = args.delay
+    wait: float = args.wait
+    tokens = [t.upper() for t in args.tokens]
     if not tokens:
         print(__doc__, file=sys.stderr)
         return 2
+    if sys.platform != "linux":
+        print("drive_keys.py works on Linux only: it needs evdev and /dev/uinput", file=sys.stderr)
+        return 1
 
-    unknown = [t for t in tokens if t not in KEYS and not t.startswith("SLEEP:")]
+    evdev = importlib.import_module("evdev")
+    e = evdev.ecodes
+    keys = key_codes(e)
+
+    unknown = [t for t in tokens if t not in keys and not t.startswith("SLEEP:")]
     if unknown:
         print(f"unknown token(s): {' '.join(unknown)}", file=sys.stderr)
         return 2
 
-    with UInput({e.EV_KEY: sorted(set(KEYS.values()))}, name="simsbo-drive-kbd") as ui:
+    with evdev.UInput({e.EV_KEY: sorted(set(keys.values()))}, name="simsbo-drive-kbd") as ui:
         time.sleep(max(wait, 1.0))  # the device needs a moment to be picked up
         for t in tokens:
             if t.startswith("SLEEP:"):
                 time.sleep(float(t.split(":", 1)[1]))
                 continue
-            code = KEYS[t]
+            code = keys[t]
             ui.write(e.EV_KEY, code, 1)
             ui.syn()
             time.sleep(0.13)  # a real press, not a glitch

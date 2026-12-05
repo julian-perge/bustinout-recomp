@@ -75,6 +75,7 @@ that code from the player's own disc at first start. The checks prove it for eve
 import argparse
 import filecmp
 import hashlib
+import io
 import platform
 import re
 import shlex
@@ -435,6 +436,7 @@ def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
             text=True,
             errors="replace",
         )
+        assert built.stdout is not None
         for line in built.stdout:
             print(line, end="")
             output.write(line)
@@ -469,7 +471,7 @@ def build_linux() -> Path:
     # The game files and the SDK are mounted too when assets or sdk is a link to a folder
     # outside this one.
     assets, sdk = (ROOT / "assets").resolve(), (ROOT / "sdk").resolve()
-    command = ["podman", "run", "--rm", "--platform", "linux/amd64"]
+    command: list[str | Path] = ["podman", "run", "--rm", "--platform", "linux/amd64"]
     command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
     command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
     command += [IMAGE, "bash", "-c", build]
@@ -667,7 +669,8 @@ def publish(
 
 def main() -> None:
     # In a CI job stdout is a pipe, so Python holds the printed lines until the end without this.
-    sys.stdout.reconfigure(line_buffering=True)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)
     if len(sys.argv) == 1:
         sys.exit(__doc__)
     parser = argparse.ArgumentParser(

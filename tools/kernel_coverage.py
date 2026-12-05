@@ -12,13 +12,12 @@ table (`sdk/runtime/cpu/dispatch.cpp`), and an import with no entry logs
 "kernel import <n> (<name>) has no implementation" at boot and traps if called.
 This reports exactly which of *this* game's imports are covered.
 
-    python tools/kernel_coverage.py assets/default.xbe
-    python tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
+    uv run tools/kernel_coverage.py assets/default.xbe
+    uv run tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
 """
 
-from __future__ import annotations
-
 import argparse
+import io
 import re
 import sys
 from pathlib import Path
@@ -58,7 +57,8 @@ def sdk_exports(sdk_dir: str) -> dict[int, tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="kernel import coverage for an XBE")
     parser.add_argument("xbe")
     parser.add_argument("--sdk", default="sdk")
