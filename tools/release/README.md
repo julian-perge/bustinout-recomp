@@ -60,8 +60,7 @@ podman run --rm -v "$PWD:$PWD" -w "$PWD" localhost/recomp-release-linux:2 bash -
 With `--no-macos`, `package` and `publish` run on a Linux x64 machine. They build the Linux
 tarball and the Windows zip there, so that machine needs the tools of `Containerfile.linux` and of
 `sdk/tools/windows-cross/Containerfile`, on Ubuntu 22.04 (see the floor below). The self-hosted
-runner of the release workflow is such a machine. Until julian-perge/XboxXBERecomp#22 is done,
-releases come from there with no macOS zip:
+runner of the release workflow is such a machine. A release from there has no macOS zip:
 
 ```
 uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --dry-run
