@@ -13,6 +13,7 @@
   windows_drive.py ab        --bin EXE --stage DIR --evidence DIR --renderer R --save DIR
                              [--label NAME] [--seconds S] [--windows N] [--still] [--uncapped]
                              [--draws N] [--switch no_state_dirty|no_draw_reuse ...]
+  windows_drive.py launcher  --bin EXE --stage DIR --evidence DIR [--env NAME=VALUE ...]
   windows_drive.py frame FILE
 
 household walks a fresh game from the title into a loaded household with scripted pad pulses
@@ -41,6 +42,14 @@ second. It takes a frame capture before the measurement and after each turn, and
 measured second. --still fails the run when one of the later captures differs from the first in
 more than 2 percent of its pixels or in one line of its draw list. --draws N is the gate of perf.
 
+launcher starts the game as a fresh unzip does, with no settings.toml, and works its launcher with
+--launcher-script: the disc, each preset with the values it sets, the game's own settings, one
+change of a setting, and PLAY from the virtual pad. The launcher saves pictures of its pages
+(XBE_LAUNCHER_SHOTS). The home page must change when the disc is taken away, because the art and
+the colours of the skin come from the disc, and the launcher folder of the repository must hold
+style sheets and fonts only. After PLAY the settings.toml must hold what the launcher showed, and
+the walk of household must reach a loaded household.
+
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
 """
@@ -58,6 +67,7 @@ import statistics
 import subprocess
 import sys
 import time
+import tomllib
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Self, TypedDict
@@ -281,6 +291,8 @@ class Game:
         settings: str = "fps_cap = 60\nvsync = true\n",
         width: int = 1280,
         height: int = 960,
+        launcher_script: str | None = None,
+        launcher_shots: Path | None = None,
     ) -> None:
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
@@ -311,10 +323,16 @@ class Game:
         junction(cache, self.stage / "shadercache")
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
-        (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\n'
-            f"width = {width}\nheight = {height}\n{settings}"
-        )
+        command = [str(self.exe)]
+        if launcher_script is None:
+            (self.stage / "settings.toml").write_text(
+                f'renderer = "{renderer}"\ndisplay_mode = "windowed"\n'
+                f"width = {width}\nheight = {height}\n{settings}"
+            )
+        else:
+            script = self.stage / "launcher.txt"
+            script.write_text(launcher_script)
+            command += ["--launcher-script", str(script)]
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.cap = self.stage / "cap"
@@ -328,18 +346,21 @@ class Game:
         env.update(
             {
                 "XBE_MUTE": "1",
-                "XBE_SKIP_LAUNCHER": "1",
                 "XBE_CAPTURE_DIR": str(self.cap),
                 "XBE_CAPTURE_EVERY": "60",
                 STEP_SWITCH: str(self.step),
             }
         )
+        if launcher_script is None:
+            env["XBE_SKIP_LAUNCHER"] = "1"
+        else:
+            env["XBE_LAUNCHER_SHOTS"] = str(launcher_shots or self.stage)
         env.update(extra_env)
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32().SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():
             self.proc = subprocess.Popen(
-                [str(self.exe)],
+                command,
                 cwd=self.stage,
                 env=env,
                 stdout=subprocess.DEVNULL,
@@ -347,11 +368,13 @@ class Game:
             )
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
-            end = time.time() + 60
+            end = time.time() + (60 if launcher_script is None else LAUNCHER_SCRIPT_SECONDS)
             while time.time() < end and self.alive() and "XBE_MUTE" not in self.text():
                 time.sleep(0.2)
             if "XBE_MUTE" not in self.text():
                 self.stop()
+                if launcher_script is not None:
+                    launcher_script_passed(self.lines())
                 raise SystemExit("FAIL: the game did not log that its sound is off (XBE_MUTE)")
 
     def alive(self) -> bool:
@@ -619,6 +642,275 @@ def household(args: argparse.Namespace) -> int:
         game.stop()
         if game.log.exists():
             shutil.copy2(game.log, evidence / f"household-{args.renderer}.log")
+
+
+LAUNCHER_SCRIPT_SECONDS = 240
+NO_DISC_WHY = "Choose the game disc first: its disc image, or the folder with its files."
+LAUNCHER_PRESETS: dict[str, dict[str, str]] = {
+    "Recommended": {
+        "display_mode": "borderless",
+        "resolution": "desktop",
+        "render_percent": "100",
+        "fps_cap": "60",
+        "vsync": "true",
+        "anisotropic_filtering": "16",
+        "aspect_ratio": "auto",
+        "custom_textures": "true",
+        "keyboard_mouse": "true",
+    },
+    "Original Xbox": {
+        "render_percent": "100",
+        "fps_cap": "60",
+        "vsync": "true",
+        "anisotropic_filtering": "0",
+        "aspect_ratio": "4:3",
+        "custom_textures": "false",
+        "hdr": "off",
+        "keyboard_mouse": "false",
+    },
+    "Steam Deck": {
+        "display_mode": "fullscreen",
+        "resolution": "1280x800",
+        "render_percent": "100",
+        "fps_cap": "60",
+        "vsync": "true",
+        "anisotropic_filtering": "4",
+        "aspect_ratio": "auto",
+        "hdr": "off",
+        "keyboard_mouse": "true",
+    },
+}
+LAUNCHER_PRESET_CLICKS = ((1, "Original Xbox"), (2, "Steam Deck"), (0, "Recommended"))
+LAUNCHER_SHOTS = (
+    "launcher-home.png",
+    "launcher-nodisc.png",
+    "launcher-preset-original-xbox.png",
+    "launcher-preset-steam-deck.png",
+    "launcher-preset-recommended.png",
+    "launcher-controls.png",
+    "launcher-display.png",
+)
+SAVED_BY_PLAY: dict[str, object] = {
+    "display_mode": "windowed",
+    "width": 1280,
+    "height": 720,
+    "aspect_ratio": "auto",
+    "fps_cap": 60,
+    "vsync": True,
+    "anisotropic_filtering": 16,
+    "keyboard_mouse": True,
+    "mouse_camera": 125,
+}
+SKIN_FILE_KINDS = (".rcss", ".rml", ".ttf", ".otf", ".txt")
+MIN_DISC_LOOK_SHARE = 0.25
+LAUNCHER_LINE_RE = re.compile(r"launcher-script: (PASS|FAIL) (.*)")
+
+
+def preset_expects(name: str) -> list[str]:
+    return [f"expect setting:{key} {value}" for key, value in LAUNCHER_PRESETS[name].items()]
+
+
+def launcher_commands(disc: Path) -> str:
+    lines = [
+        "wait 1000",
+        "expect page home",
+        "expect disc-state ready",
+        "expect play on",
+        "expect preset Recommended",
+        *preset_expects("Recommended"),
+        "expect setting:mouse_camera 100",
+        "expect picture:logo 256x256",
+        "expect style disc",
+        "wait 300",
+        "shot launcher-home",
+        "disc none",
+        "expect play off",
+        f"expect play-why {NO_DISC_WHY}",
+        "expect style none",
+        "wait 300",
+        "shot launcher-nodisc",
+        f"disc {disc}",
+        "expect disc-state ready",
+        "expect play on",
+        "expect style disc",
+    ]
+    for index, name in LAUNCHER_PRESET_CLICKS:
+        lines += [
+            f"click #preset:{index}",
+            f"expect preset {name}",
+            *preset_expects(name),
+            "wait 300",
+            f"shot launcher-preset-{name.lower().replace(' ', '-')}",
+        ]
+    lines += [
+        "click #tab:Controls",
+        "expect page settings:Controls",
+        "mouse #set:keyboard_mouse",
+        "expect focus set:keyboard_mouse",
+        "key Right",
+        "expect setting:keyboard_mouse false",
+        "expect preset Custom",
+        "key R",
+        "expect setting:keyboard_mouse true",
+        "expect preset Recommended",
+        "mouse #set:mouse_camera",
+        "expect focus set:mouse_camera",
+        "key Right",
+        "expect setting:mouse_camera 125",
+        "expect preset Recommended",
+        "wait 300",
+        "shot launcher-controls",
+        "click #tab:Display",
+        "expect page settings:Display",
+        "mouse #set:display_mode",
+        "expect focus set:display_mode",
+        "key Right",
+        "expect setting:display_mode windowed",
+        "mouse #set:resolution",
+        "expect focus set:resolution",
+        "key Left",
+        "expect setting:resolution 1280x720",
+        "expect preset Custom",
+        "wait 300",
+        "shot launcher-display",
+        "click #tab:home",
+        "expect page home",
+        "expect play on",
+        "pad start",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def launcher_script_passed(lines: list[str]) -> bool:
+    results = [m.groups() for line in lines if (m := LAUNCHER_LINE_RE.search(line))]
+    for verdict, text in results:
+        say(f"{verdict}: launcher: {text}")
+    failed = sum(verdict == "FAIL" for verdict, _ in results)
+    finished = any("launcher-script: finished with 0 failures" in line for line in lines)
+    if failed or not finished:
+        say(
+            f"FAIL: the launcher script did not finish with 0 failures"
+            f" ({failed} of its {len(results)} checks failed)"
+        )
+        return False
+    say(f"PASS: the launcher script finished with 0 failures, {len(results)} checks")
+    return True
+
+
+def skin_in_repo(repo: Path) -> bool:
+    folder = repo / "launcher"
+    if not (folder / "skin.rcss").is_file():
+        say("FAIL: the repository has no skin at launcher/skin.rcss")
+        return False
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    other = [str(p.relative_to(repo)) for p in files if p.suffix.lower() not in SKIN_FILE_KINDS]
+    if other:
+        say(f"FAIL: launcher/ holds files that are no style sheet and no font: {other}")
+        return False
+    say(
+        f"PASS: launcher/ holds style sheets and fonts only ({len(files)} files),"
+        " so the art can only come from the disc"
+    )
+    return True
+
+
+def disc_look_share(with_disc: Path, without_disc: Path) -> float:
+    a, b = load(with_disc), load(without_disc)
+    if a.shape != b.shape:
+        return 1.0
+    return float((np.abs(a - b).max(axis=2) > 24).mean())
+
+
+def saved_by_play(game: Game) -> bool:
+    try:
+        written = tomllib.loads((game.stage / "settings.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        say(f"FAIL: PLAY left no settings.toml that can be read: {e}")
+        return False
+    wrong = {k: written.get(k) for k, value in SAVED_BY_PLAY.items() if written.get(k) != value}
+    disc = written.get("disc", "")
+    try:
+        same_disc = bool(disc) and Path(disc).samefile(game.stage / "assets")
+    except OSError:
+        same_disc = False
+    if not same_disc:
+        wrong["disc"] = disc
+    if wrong:
+        say(f"FAIL: settings.toml after PLAY has other values than the launcher showed: {wrong}")
+        return False
+    say(f"PASS: PLAY wrote settings.toml with {SAVED_BY_PLAY} and the disc {disc}")
+    return True
+
+
+def launcher(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence).resolve()
+    household_shot = evidence / "launcher-household.png"
+    for name in (*LAUNCHER_SHOTS, household_shot.name):
+        (evidence / name).unlink(missing_ok=True)
+    ok = skin_in_repo(Path(__file__).resolve().parent.parent)
+    stage = Path(args.stage).resolve()
+    game = Game(
+        args.bin,
+        stage,
+        "",
+        switches(args),
+        launcher_script=launcher_commands(stage / "assets"),
+        launcher_shots=evidence,
+    )
+    try:
+        lines = game.lines()
+        opened = re.search(r"launcher: open, (.*)", game.text())
+        if opened:
+            say(f"PASS: a start with no settings.toml opens the launcher: {opened.group(1)}")
+        else:
+            say("FAIL: the game did not open its launcher")
+            ok = False
+        ok = launcher_script_passed(lines) and ok
+        broken = [line.strip() for line in lines if "launcher: rmlui:" in line]
+        if broken:
+            say(f"FAIL: the launcher reports errors in its pages or its style: {broken[:5]}")
+            ok = False
+        else:
+            say("PASS: the launcher reports no error in its pages or its style")
+        missing = [name for name in LAUNCHER_SHOTS if not (evidence / name).exists()]
+        if missing:
+            say(f"FAIL: the launcher saved no picture {missing}")
+            ok = False
+        else:
+            say(
+                f"PASS: the launcher saved {len(LAUNCHER_SHOTS)} pictures of its pages"
+                f" in {evidence}"
+            )
+            share = disc_look_share(evidence / LAUNCHER_SHOTS[0], evidence / LAUNCHER_SHOTS[1])
+            text = (
+                f"{share:.0%} of the home page changes when the disc is taken away"
+                f" (at least {MIN_DISC_LOOK_SHARE:.0%})"
+            )
+            if share >= MIN_DISC_LOOK_SHARE:
+                say(f"PASS: the launcher takes its look from the disc: {text}")
+            else:
+                say(f"FAIL: the launcher does not take its look from the disc: {text}")
+                ok = False
+        if any(line.rstrip().endswith("launcher: PLAY") for line in lines):
+            say("PASS: PLAY from the virtual pad started the game")
+        else:
+            say("FAIL: PLAY from the virtual pad did not start the game")
+            ok = False
+        ok = saved_by_play(game) and ok
+        path = walk_to_household(game)
+        if path is None:
+            return 1
+        picture, text = save_png(path, household_shot)
+        if not picture:
+            say(f"FAIL: the household frame is not a picture: {text}")
+            return 1
+        say(f"PASS: household frame is a picture ({text})")
+        say(f"PASS: wrote {household_shot}")
+        return 0 if ok else 1
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / "launcher.log")
 
 
 PERF_FRAME_RE = re.compile(
@@ -1665,11 +1957,12 @@ def main() -> int:
             p.add_argument("--seconds", type=int, default=30)
             p.add_argument("--uncapped", action="store_true")
             p.add_argument("--draws", type=int, default=0)
-    d = sub.add_parser("display")
-    d.add_argument("--bin", required=True)
-    d.add_argument("--stage", required=True)
-    d.add_argument("--evidence", required=True)
-    d.add_argument("--env", action="append")
+    for mode in ("display", "launcher"):
+        d = sub.add_parser(mode)
+        d.add_argument("--bin", required=True)
+        d.add_argument("--stage", required=True)
+        d.add_argument("--evidence", required=True)
+        d.add_argument("--env", action="append")
     a = sub.add_parser("ab")
     a.add_argument("--bin", required=True)
     a.add_argument("--stage", required=True)
@@ -1694,7 +1987,14 @@ def main() -> int:
     if sys.platform != "win32":
         sys.exit(f"windows_drive.py: the {args.mode} mode runs on Windows only")
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    return {"household": household, "perf": perf, "ab": ab, "display": display}[args.mode](args)
+    modes = {
+        "household": household,
+        "perf": perf,
+        "ab": ab,
+        "display": display,
+        "launcher": launcher,
+    }
+    return modes[args.mode](args)
 
 
 if __name__ == "__main__":
