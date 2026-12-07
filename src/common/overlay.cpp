@@ -484,6 +484,9 @@ void DrawQuality() {
 // the fixed keyboard-and-mouse bindings (input_kbm.cpp): shown, not edited - the layout is the
 // port's control scheme, not a per-player setting
 void DrawInput() {
+    Row("Keyboard and mouse");
+    Note(kbm::keyboard_mouse_on ? "On. The Controls page of the launcher turns them off."
+                                : "Off while a controller is connected. The Controls page of the launcher turns them on.");
     Row("Move / menus");
     Note("W A S D moves (left stick); arrow keys are the D-pad.");
     Row("Camera");

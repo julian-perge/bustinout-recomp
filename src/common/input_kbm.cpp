@@ -70,13 +70,16 @@
 
 namespace kbm {
 
+bool keyboard_mouse_on = true;
+uint32_t mouse_camera_percent = 100;
+
 namespace {
 
 // the wheel is a notch, not a position: each notch holds the zoom axis for a while
 std::atomic<int64_t> g_zoom_until{0};  // steady-clock milliseconds
 std::atomic<int> g_zoom_dir{0};        // +1 in, -1 out
 
-constexpr float kDragRadius = 140.0f;  // pixels from the press point for a fully deflected stick
+constexpr float kDragRadiusAtFullSpeed = 140.0f;
 constexpr int64_t kZoomMsPerNotch = 90;
 constexpr int64_t kZoomMsMax = 450;  // a spun wheel does not queue up seconds of zoom
 
@@ -368,7 +371,9 @@ bool WatchMouse(void*, SDL_Event* e) {
 
 void Apply(int port, input::Pad& pad) {
     if (port != 0) return;
-    pad.connected = true;  // the keyboard is the port 0 pad when no controller is plugged in
+    const bool controller_plays = pad.connected;
+    pad.connected = true;
+    if (!keyboard_mouse_on && controller_plays) return;
     // no focus: nothing is held. The overlay's settings panel owns both devices while it is up
     if (!PlatformFocused() || overlay::SettingsOpen()) return;
 
@@ -387,9 +392,10 @@ void Apply(int port, input::Pad& pad) {
     float rx = Axis(state.Down(Key::CamLeft), state.Down(Key::CamRight));
     float ry = Axis(state.Down(Key::CamOut), state.Down(Key::CamIn));
     if (state.rmb) {
-        rx += (state.mouse_x - state.anchor_x) / kDragRadius;
-        // screen y grows downward, the stick's upward
-        ry -= (state.mouse_y - state.anchor_y) / kDragRadius;
+        const float pixels_for_full_stick =
+            kDragRadiusAtFullSpeed * 100.0f / float(std::clamp<uint32_t>(mouse_camera_percent, 25, 300));
+        rx += (state.mouse_x - state.anchor_x) / pixels_for_full_stick;
+        ry -= (state.mouse_y - state.anchor_y) / pixels_for_full_stick;
     }
     if (NowMs() < g_zoom_until.load(std::memory_order_relaxed))
         ry += float(g_zoom_dir.load(std::memory_order_relaxed));
