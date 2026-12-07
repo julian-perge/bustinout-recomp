@@ -720,6 +720,8 @@ def launcher_commands(disc: Path) -> str:
         *preset_expects("Recommended"),
         "expect setting:mouse_camera 100",
         "expect picture:logo 256x256",
+        "expect picture:backdrop 256x256",
+        "expect picture:hero 512x256",
         "expect style disc",
         "wait 300",
         "shot launcher-home",

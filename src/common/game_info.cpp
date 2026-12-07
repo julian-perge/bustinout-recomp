@@ -7,6 +7,7 @@
 #include "app/app.h"
 #include "app/setting_list.h"
 #include "common/input_kbm.h"
+#include "common/launcher_skin.h"
 #include "common/overlay.h"
 #include "core/input.h"
 #include "core/log.h"
@@ -177,6 +178,8 @@ void LauncherSettings(app::SettingList& list) {
 
 const app::Launcher kLauncher{
     .settings = &LauncherSettings,
+    .picture = &launcher_skin::Picture,
+    .style = &launcher_skin::Style,
 };
 
 // what the runtime asks of the game; strings must be set, hooks may stay null
