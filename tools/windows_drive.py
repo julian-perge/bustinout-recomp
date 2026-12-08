@@ -41,8 +41,8 @@ draw before already. --uncapped runs the game without frame cap and vsync, to re
 second. It takes a frame capture before the measurement and after each turn, and no capture in a
 measured second. --still fails the run when one of the later captures differs from the first in
 more than 2 percent of its pixels or in one line of its draw list. --draws N is the reference
-draw count of ab: a run on another frame is kept, and the medians of the ms columns that grow
-with each draw are also given scaled to N draws. The run fails when its draw count is more than
+draw count of ab: a run on another frame is kept, and the medians of state and draw are also
+given scaled to N draws. The run fails when its draw count is more than
 20 percent away from N, which is another scene.
 
 launcher starts the game as a fresh unzip does, with no settings.toml, and works its launcher with
@@ -1105,7 +1105,7 @@ SWITCH_RE = re.compile(
 )
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
 DRAWS_MAX_OFF = 0.20
-PER_DRAW_COLUMNS = ("recording", "state", "draw", "assemble", "bind")
+PER_DRAW_COLUMNS = ("state", "draw")
 
 
 def draws_near(draws: float, reference: int) -> bool:
@@ -1275,7 +1275,7 @@ def ab(args: argparse.Namespace) -> int:
         }
     result["median"] = stats
     scaled: dict[str, PerfSample] = {}
-    if args.draws:
+    if args.draws and middle:
         scaled = {
             code: {name: stats[code][name] * args.draws / middle for name in PER_DRAW_COLUMNS}
             for code in ("old", "new")
@@ -1293,7 +1293,7 @@ def ab(args: argparse.Namespace) -> int:
             f"  {code + ' code, median':<16} "
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
         )
-    if scaled:
+    if scaled and middle != args.draws:
         say(
             f"  scaled from {middle:.0f} to {args.draws} draws per frame:"
             + "".join(

@@ -37,7 +37,7 @@
 #            The check reads the lines the game logs once a second with XBE_PERF and writes
 #            their median, lowest and highest value to <evidence>/perf-<label>.json.
 #            Options: --seconds N (default 30), --uncapped (no frame cap and no vsync),
-#            --draws N (fail when the scene does not have about N draws per frame, 2080 here),
+#            --draws N (fail when the scene does not have about N draws per frame, 2078 here),
 #            --env NAME=VALUE (a switch for the game, can be given more than once).
 #            $SIMSBO_SAVE_DIR names another stage folder with a save.
 # ab         ab <renderer> <label> [options]. The same start as perf. Then the code from before
