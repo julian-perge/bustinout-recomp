@@ -481,8 +481,6 @@ void DrawQuality() {
     Note("Forced only where the game already filters across mip levels.");
 }
 
-// the fixed keyboard-and-mouse bindings (input_kbm.cpp): shown, not edited - the layout is the
-// port's control scheme, not a per-player setting
 void DrawInput() {
     Row("Keyboard and mouse");
     Note(kbm::keyboard_mouse_on ? "On. The Controls page of the launcher turns them off."
