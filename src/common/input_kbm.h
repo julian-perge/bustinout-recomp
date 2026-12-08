@@ -19,8 +19,9 @@ bool Message(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* resu
 void NoteWheel(int notches);
 #endif
 
-// app::GameInfo::pad: any guest thread, each poll. ORs the keyboard and mouse into port 0 and
-// reports that port connected, pad or no pad. Never clears what a real controller pressed.
+extern bool keyboard_mouse_on;
+extern uint32_t mouse_camera_percent;
+
 void Apply(int port, input::Pad& pad);
 
 }  // namespace kbm

@@ -1,0 +1,256 @@
+body {
+    color: #ffffff;
+    background-color: $(dark);
+}
+
+#backdrop {
+    decorator: image(disc:backdrop fill);
+}
+
+#side {
+    background-color: $(ink)55;
+    border-right: 0;
+}
+
+#brand {
+    padding: 0 20dp 4dp 20dp;
+}
+
+#brand-art.shown {
+    width: 250dp;
+    height: 250dp;
+    margin: -18dp 0 -6dp 0;
+    decorator: image(disc:logo contain);
+}
+
+#brand-title {
+    display: none;
+}
+
+.tab {
+    color: #ffffffd0;
+    font-effect: shadow(1dp 2dp $(ink)90);
+}
+
+.tab.active {
+    color: #ffffff;
+    background-color: #ffffff38;
+}
+
+.building .tab {
+    color: #ffffff60;
+}
+
+.tab.focus {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+#side-foot {
+    color: #ffffff90;
+}
+
+.page-title, #disc-title, #help-title, #dialog-title {
+    color: #ffffff;
+    font-effect: shadow(2dp 3dp $(ink)a0);
+}
+
+.section-title, .group {
+    color: #ffffffe0;
+    font-effect: shadow(1dp 2dp $(ink)90);
+}
+
+.page-text, #preset-help, #help-text, #dialog-text, #build-stage {
+    color: #ffffff;
+    font-effect: shadow(1dp 1dp $(ink)80);
+}
+
+.card, #help {
+    background-color: $(panel)50;
+    border: 2dp #ffffff60;
+}
+
+.card.focus {
+    border-color: #ffffff;
+    background-color: $(panel)80;
+}
+
+#disc-art {
+    background-color: #ffffff30;
+}
+
+#disc-state.ready {
+    color: #ffffff;
+}
+
+#disc-path {
+    color: #ffffffb0;
+}
+
+.card-go, .button {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(tint-light) $(tint));
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+.button.focus {
+    border-color: #ffffff;
+}
+
+.button.primary {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+}
+
+.button.check.on .box {
+    background-color: $(accent);
+    border-color: #ffffff;
+}
+
+.preset {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(tint-light) $(tint));
+    border: 2dp #ffffff70;
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+.preset.current {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    border-color: #ffffffc0;
+}
+
+.preset.focus {
+    border-color: #ffffff;
+}
+
+.preset.custom {
+    color: #ffffffb0;
+    font-effect: shadow(1dp 2dp $(ink)90);
+    decorator: none;
+    background-color: #ffffff18;
+    border: 2dp #ffffff50;
+}
+
+.preset.custom.current {
+    color: #ffffff;
+    border-color: $(accent);
+    background-color: #ffffff30;
+}
+
+#play-area {
+    align-items: flex-end;
+}
+
+#play {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    border: 3dp #ffffffc0;
+    font-effect: outline(2dp $(ink)), shadow(2dp 3dp $(ink)a0);
+}
+
+#play.focus {
+    border-color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent) $(accent-deep));
+}
+
+#play.off {
+    color: #ffffff90;
+    decorator: none;
+    background-color: #ffffff20;
+    border-color: #ffffff40;
+    font-effect: none;
+}
+
+#play-why {
+    flex: none;
+    margin-left: auto;
+    width: 440dp;
+    height: 220dp;
+    padding: 14dp 18dp;
+    box-sizing: border-box;
+    border-radius: 6dp;
+    border: 5dp #ffffff;
+    color: #ffffff;
+    font-effect: shadow(1dp 2dp #000000c0);
+    decorator: image(disc:hero cover);
+}
+
+.row, .entry {
+    background-color: $(panel)38;
+}
+
+.row.focus, .entry.focus {
+    border-color: #ffffff;
+    background-color: $(panel)70;
+}
+
+.row .text, .entry .name {
+    color: #ffffff;
+}
+
+.row .arrow {
+    color: #ffffff80;
+}
+
+.row.focus .arrow {
+    color: $(accent-light);
+}
+
+.row.locked .label, .row.locked .text {
+    color: #ffffff70;
+}
+
+.entry .kind, .entry .detail, #browse-path, #help-note, #build-numbers {
+    color: #ffffffb0;
+}
+
+.entry .state.ready {
+    color: #ffffff;
+}
+
+#build-bar {
+    background-color: #ffffff30;
+}
+
+#build-fill {
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+}
+
+#hints {
+    background-color: $(ink)c0;
+    border-top: 0;
+    color: #ffffffc0;
+}
+
+.glyph {
+    color: $(ink);
+    background-color: #ffffff;
+}
+
+#dialog {
+    background-color: $(ink)b0;
+}
+
+#dialog-box {
+    background-color: transparent;
+    decorator: vertical-gradient($(pill) $(pill-deep));
+    border: 2dp #ffffffa0;
+}
+
+scrollbarvertical slidertrack {
+    background-color: #ffffff20;
+}
+
+scrollbarvertical sliderbar {
+    background-color: #ffffff80;
+}

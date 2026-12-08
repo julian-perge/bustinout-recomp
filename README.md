@@ -79,10 +79,17 @@ keyboard and the mouse act as the first controller:
 The game reads keys only while its window has focus. While the F1 panel is open, the panel has
 the keyboard and the mouse, and the game sees neither.
 
+The Controls page of the launcher has two settings for them. When **Keyboard and mouse**
+is off, a connected controller alone plays. With no controller the keyboard always plays. **Mouse
+camera speed** sets how fast the camera follows the mouse, from 25% to 300%.
+
 ## Settings
 
-**The launcher** opens before the game. It has the pages Display, Graphics, Audio and Launcher,
-and three presets that set many settings at once: Recommended, Original Xbox and Steam Deck.
+**The launcher** opens before the game. It has the pages Display, Graphics, Audio, Controls and
+Launcher, and three presets that set many settings at once: Recommended, Original Xbox and Steam
+Deck. When your disc is chosen, the launcher takes its logo, its background, a loading picture
+and its colours from the disc. The repository and the release hold none of them, so the launcher
+has a plain look until a disc is chosen.
 PLAY saves the settings to `settings.toml` beside the game. To start straight into the game,
 turn on **Skip the launcher** on the Launcher page. Hold Shift, or Back on a controller, while
 the game starts to see the launcher again.
@@ -125,6 +132,9 @@ This port stands on the work of other people:
   that this port builds on now: TGP482's `main` with the Linux and macOS platform code, the
   launcher and the build of the game code at the first start.
 - [GiZcesi/OpenTricky](https://github.com/GiZcesi/OpenTricky) is the model for the launcher.
+- The launcher's type is [Fredoka One](https://github.com/hafontia/Fredoka-One) by Milena
+  Brandao and [Varela Round](https://fonts.google.com/specimen/Varela+Round) by Joe Prince, both
+  under the SIL Open Font License (`launcher/fonts`).
 - [julian-perge/bustin-out-recomp](https://github.com/julian-perge/bustin-out-recomp) is a
   byte-matching decompilation of the same XBE. Its `config/symbols.txt` names the `sub_`
   addresses that this port uses. It takes its names from
