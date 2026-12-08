@@ -272,8 +272,6 @@ class Game:
         self.vpad = self.stage / "vpad.txt"
         self.cap = self.stage / "cap"
         self.log = self.stage / log
-        # Switches from the caller's shell that would press buttons, load the validation layer or
-        # flood the log.
         env = {
             k: v
             for k, v in os.environ.items()
@@ -610,6 +608,8 @@ SWITCH_RE = re.compile(
 DEVICE_RE = re.compile(r"Vulkan device: (.*)")
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
 STILL_MAX_CHANGE = 0.02
+STEADY_MS = 0.2
+STEADY_PART = 0.15
 PERF_COLUMNS = (
     "frame",
     "recording",
@@ -709,11 +709,11 @@ def ab(args: argparse.Namespace) -> int:
     switch = args.switch or ["no_state_dirty", "no_draw_reuse"]
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / f"ab-{args.label}.json").unlink(missing_ok=True)
     save = Path(args.save).resolve()
     if not (save / "hdd" / "E" / "UDATA").is_dir():
         say(f"FAIL: no hard disk with a save at {save / 'hdd'}: run the household check first")
         return 1
-    (evidence / f"ab-{args.label}.json").unlink(missing_ok=True)
     settings = None
     if args.uncapped:
         capped = WINDOW_SETTINGS.format(width=1280, height=960)
@@ -765,6 +765,12 @@ def ab(args: argparse.Namespace) -> int:
         game.stop()
         shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
     failed = False
+    rate = ("fps_cap = 0", "vsync = false") if args.uncapped else ("fps_cap = 60", "vsync = true")
+    if any(
+        not re.search(rf"\]\s+{re.escape(line)}\s*$", game.text(), re.MULTILINE) for line in rate
+    ):
+        say(f"FAIL: the game did not log {rate[0]} and {rate[1]} at its start")
+        failed = True
     device = vulkan_device(game)
     if device is None:
         say("FAIL: the game log does not name the Vulkan device it draws with")
@@ -782,6 +788,18 @@ def ab(args: argparse.Namespace) -> int:
     if any(part[0]["t"] - 1.5 <= t <= part[-1]["t"] for _, part in windows for t in captured):
         say("FAIL: the game took a frame capture in a measured second")
         failed = True
+    for code in ("old", "new"):
+        for column in ("state", "draw"):
+            middles = [
+                statistics.median(s[column] for s in part) for c, part in windows if c == code
+            ]
+            low, high = min(middles), max(middles)
+            if high - low > max(STEADY_MS, STEADY_PART * low):
+                say(
+                    f"FAIL: the machine was not quiet: the windows of the {code} code have "
+                    f"{column} medians from {low:.2f} to {high:.2f} ms"
+                )
+                failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
         say(
@@ -978,7 +996,7 @@ def gaps_of_one_walk(args: argparse.Namespace, number: int, out: list[str]) -> W
     at_load = [first < s["t"] and s["t"] - 1 < last for s in seconds]
     fps_load = [s["fps"] for s, inside in zip(seconds, at_load, strict=True) if inside]
     fps_rest = [s["fps"] for s, inside in zip(seconds, at_load, strict=True) if not inside]
-    compiled += int(sum(s["shaders"] for s in seconds))
+    compiled = max(compiled, int(sum(s["shaders"] for s in seconds)))
     warm = compiled == 0
     out.append(f"## Walk {number}")
     out.append("")

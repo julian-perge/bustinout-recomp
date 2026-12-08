@@ -175,7 +175,9 @@ Three modes measure and are not part of `all`. Each takes the options of
   (`ab-<label>-frame-<n>.png`) and the game log (`ab-<label>.log`). `--still` fails the run when
   the draw list of a later frame differs from the first, or more than 2 percent of its pixels
   do. `--draws N` fails it when the scene is more than 1 percent from N draws per frame (2078
-  here).
+  here). A run also fails when the windows of one code do not agree (their medians of `state`
+  or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
+  numbers.
 - `verify`: a new game walk into a loaded household with `XBE_STATE_VERIFY=1`. It fails when the
   log names a change of draw state that no mark covered. The log is `verify-<label>.log`.
 - `gaps`: three new game walks into a loaded household. The game captures every 60th frame, so
