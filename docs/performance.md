@@ -21,13 +21,64 @@ the game runs at the same speed.
 
 ## macOS, current SDK
 
-M2 Pro. `tools/check_macos.sh household` on 2026-12-05: 1831 to 2030 draws per frame in the
-loaded household. The check proves the draw count and the frame, not the frame rate.
+M2 Pro, release build, Vulkan on MoltenVK. `tools/check_macos.sh household` on 2026-12-07: 1831
+to 2032 draws per frame in the loaded household. The check proves the draw count and the frame,
+not the frame rate.
 
-With `XBE_CAPTURE_EVERY=60` the loaded household gave one capture each 1.19 s, so about 50
-frames per second with the cost of the captures included. The menus gave 60. The rate without
-captures is not measured
-([XboxXBERecomp#35](https://github.com/julian-perge/XboxXBERecomp/issues/35)).
+### Frame rate and the two speed-ups of XboxXBERecomp#28
+
+Measured on 2026-12-07 at SDK commit `a84b307` with
+`tools/check_macos.sh ab --still --draws 2078 --windows 3`. The scene is the household behind
+its first message (2080 to 2083 draws per frame). The old and the new code ran in turns in one
+game, 3 windows of 15 s for each, with no frame capture in a window. The frame capture from
+before the measurement and the one from after each turn have the same draw list. The numbers
+are medians in ms per frame, old code -> new code. `state` is the time of the title thread to
+find and send changed draw state, `draw` the time of the render thread in the draws.
+
+| Run | Switched | Frames per second | `state` | `draw` |
+| --- | --- | --- | --- | --- |
+| 60 fps cap and vsync (the default) | both speed-ups | 60.0 | 1.57 -> 0.70 | 2.46 -> 2.61 |
+| 60 fps cap and vsync | Vulkan draw reuse only | 60.0 | 0.72 -> 0.71 | 2.83 -> 2.61 |
+| `--uncapped` | both speed-ups | 120.0 | 1.49 -> 0.59 | 2.51 -> 2.16 |
+| `--uncapped` | Vulkan draw reuse only | 120.0 | 0.62 -> 0.61 | 2.39 -> 2.23 |
+
+- The loaded household runs at 60.0 frames per second without captures. With
+  `XBE_CAPTURE_EVERY=60` a capture arrives each 1.18 to 1.22 s: the capture of a frame with 2000
+  draws takes about 0.2 s.
+- With no frame cap and no vsync the game runs at 120.0 frames per second, the refresh rate of
+  the display. The present waits 3.0 to 5.7 ms in each frame there. So this Mac has no number
+  for the rate without a limit.
+- The draw state marks take 0.9 ms from `state`, more than half.
+- The Vulkan draw reuse takes 0.22 ms from `draw` at the cap and 0.16 ms at 120 frames per
+  second.
+- At the cap, `draw` is 0.37 ms longer with the draw state marks on (2.46 against 2.83, both
+  without the draw reuse, from two runs), so both speed-ups together give 2.46 -> 2.61 there. At 120 frames per
+  second the marks do not make `draw` longer. The cause is not proven. A guess: with the marks
+  the title thread works less, and at the cap macOS then runs the render thread at a lower clock
+  rate.
+
+[XboxXBERecomp#35](https://github.com/julian-perge/XboxXBERecomp/issues/35) has the numbers of
+both games and the Windows numbers beside them.
+
+### The load of the first household
+
+`tools/check_macos.sh gaps` walks into the household 3 times on a warm shader cache (0 shaders
+compiled, 58 read) and lists the time between the captures of every 60th frame.
+
+| SDK commit | Loading screen | Worst gap at the load | Worst gap in the rest of the walk |
+| --- | --- | --- | --- |
+| `bbb84ab` | 8 to 9 captures, 8 to 9 s | 1.244 to 1.252 s | 1.203 to 1.208 s |
+| `a84b307` | 4 to 5 captures, 4 to 5 s | 1.235 to 1.255 s | 1.210 to 1.218 s |
+
+At `bbb84ab` the loader thread waited for the D3D lock while the render thread slept for the
+frame cap with that lock held. `a84b307` releases the lock before the sleep
+([XboxXBERecomp#64](https://github.com/julian-perge/XboxXBERecomp/pull/64)).
+
+The gap at the load is still 17 to 41 ms longer than the worst gap of the rest. The first frame
+of the household comes 90 to 94 ms after the frame before it, and the capture of the next frame
+falls in the same gap. A profile of that frame shows the game's render thread in the game's own
+code in the XGRPH section of the XBE, not in the SDK
+([#20](https://github.com/julian-perge/bustinout-recomp/issues/20)).
 
 ## macOS, old SDK base
 
