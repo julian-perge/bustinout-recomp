@@ -46,7 +46,9 @@
 #            <evidence>/ab-<label>.json, with the first and the last captured frame as pictures.
 #            The game captures a frame before the measurement and after each turn.
 #            Options: --still (fail when a frame captured after a turn is not the frame from
-#            before the measurement), --draws N (as in perf), --uncapped (no frame cap and no
+#            before the measurement), --draws N (the reference draw count, 2078 here: a run on
+#            another frame is kept, and its medians are also given scaled to N draws. More than
+#            20 percent away from N fails), --uncapped (no frame cap and no
 #            vsync, prints frames per second), --seconds N (the length of a turn, default 15),
 #            --windows N (turns for each code, default 2), --switch no_state_dirty or --switch
 #            no_draw_reuse (only that speed-up changes. The default is both in vulkan and

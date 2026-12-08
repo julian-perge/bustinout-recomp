@@ -218,7 +218,9 @@ of focus.
   waits behind its first message. The check reads the `perf:` lines of the log and writes their
   median, lowest and highest value to `perf-<label>.json`.
 - `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
-  that one game, so both draw the same frames.
+  that one game, so both draw the same frames. Some starts land on a frame with 1975 draws where
+  the others have about 2078. `--draws 2078` keeps such a run and also gives its medians scaled
+  to 2078 draws, and it fails a run more than 20 percent away from 2078.
 - `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
