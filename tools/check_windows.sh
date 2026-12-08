@@ -2,7 +2,7 @@
 # Proof that the native Windows build runs the owner's disc into a loaded household, and the
 # frame times the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|household|display|perf|ab|all]     (default: all)
+#   tools/check_windows.sh [build|household|display|launcher|perf|ab|all]     (default: all)
 #
 # build      out/build/release/SimsBustinOut.exe exists, was made from assets/default.xbe and
 #            has its game code DLL beside it. The check does not build: run build.bat first.
@@ -22,6 +22,14 @@
 #            picture of the window must show the panel. On an HDR display the white level in that
 #            log line must follow Paper white and Peak brightness. Save must write the rows to
 #            settings.toml. The pictures go to <evidence>/display.
+# launcher   The game starts as a fresh unzip does, with no settings.toml, and opens its launcher.
+#            A script (--launcher-script) works it: the disc is taken away and chosen again, each
+#            preset must set its values, the game's own settings must be on the Controls page, four
+#            settings are changed, and PLAY comes from the virtual pad. The home page must change
+#            when the disc is taken away, because the skin takes its art and its colours from the
+#            disc, and launcher/ in the repository must hold style sheets, fonts and licence texts only. After
+#            PLAY the settings.toml must hold what the launcher showed, and the game is walked into
+#            a loaded household. The pictures go to <evidence>/launcher-*.png.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that
 #            "household vulkan" left, goes into the household and waits for its first message.
 #            The game waits behind that message, so every run draws the same scene. Two runs
@@ -43,7 +51,7 @@
 #            --windows N (turns for each code, default 2), --switch no_state_dirty or --switch
 #            no_draw_reuse (only that speed-up changes. The default is both in vulkan and
 #            no_state_dirty in d3d12, which reused the state of the draw before already).
-# all        build, then household in vulkan and in d3d12, then display.
+# all        build, then household in vulkan and in d3d12, then display, then launcher.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence
 # when that is unset. Each mode prints PASS or FAIL lines and exits 0 only when every
@@ -102,6 +110,12 @@ check_display() {
     drive display --bin "$BIN" --stage out/check/display --evidence "$EVIDENCE" "$@"
 }
 
+check_launcher() {
+    need_xbe
+    need_binary
+    drive launcher --bin "$BIN" --stage out/check/launcher --evidence "$EVIDENCE" "$@"
+}
+
 check_perf() {
     [ "$#" -ge 2 ] || { echo "usage: tools/check_windows.sh perf <renderer> <label> [options]" >&2; exit 2; }
     local renderer="$1" label="$2"
@@ -134,11 +148,12 @@ case "$MODE" in
         fi
         ;;
     display) shift; check_display "$@" ;;
+    launcher) shift; check_launcher "$@" ;;
     perf) shift; check_perf "$@" ;;
     ab) shift; check_ab "$@" ;;
     all)
         rc=0
-        for m in build "household vulkan" "household d3d12" display; do
+        for m in build "household vulkan" "household d3d12" display launcher; do
             echo "=== tools/check_windows.sh $m ==="
             # shellcheck disable=SC2086
             ( "$SELF" $m ) || rc=1
@@ -147,5 +162,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|household|display|perf|ab|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|household|display|launcher|perf|ab|all]" >&2; exit 2 ;;
 esac

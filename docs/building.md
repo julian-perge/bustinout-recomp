@@ -168,7 +168,7 @@ of focus.
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|household|display|perf|ab|all]`, from MSYS2 or Git Bash after
+`tools/check_windows.sh [build|household|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash after
 `build.bat`.
 
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
@@ -184,12 +184,20 @@ of focus.
   display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
   row must follow each change, and on an HDR display the white level in the log must follow Paper
   white and Peak brightness. Save must write the rows to `settings.toml`.
+- `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
+  launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
+  preset and expects the values it sets, changes the two settings of the Controls page and the
+  window settings, and presses PLAY on the virtual controller. The logo, the background and the
+  loading picture must come from the disc, the home page must change when the disc is taken away,
+  and `launcher/` must hold style sheets, fonts and their licence texts only. After PLAY the `settings.toml` must
+  hold what the launcher showed, and the game is walked into a loaded household. The pictures of
+  the launcher go to the evidence folder as `launcher-*.png`.
 - `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and
   waits behind its first message. The check reads the `perf:` lines of the log and writes their
   median, lowest and highest value to `perf-<label>.json`.
 - `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
   that one game, so both draw the same frames.
-- `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`.
+- `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.

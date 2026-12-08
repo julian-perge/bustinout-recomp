@@ -5,7 +5,9 @@
 #include <cstring>
 
 #include "app/app.h"
+#include "app/setting_list.h"
 #include "common/input_kbm.h"
+#include "common/launcher_skin.h"
 #include "common/overlay.h"
 #include "core/input.h"
 #include "core/log.h"
@@ -153,9 +155,32 @@ void PadHook(int port, input::Pad& pad) {
     kbm::Apply(port, pad);
 }
 
+void LauncherSettings(app::SettingList& list) {
+    list.Add(app::Toggle("keyboard_mouse", kbm::keyboard_mouse_on),
+             {"Controls", "Keyboard and mouse", "Keyboard and mouse",
+              "The keyboard and the mouse play as the controller of player 1. Off has an effect only while a "
+              "controller is connected: with no controller the keyboard always plays."});
+    app::SettingDef camera = app::Number("mouse_camera", kbm::mouse_camera_percent, 25, 300, 25);
+    camera.unit = "%";
+    list.Add(std::move(camera),
+             {"Controls", "Keyboard and mouse", "Mouse camera speed",
+              "How fast the camera turns and zooms when you hold the right mouse button and move the mouse. "
+              "No preset changes this value."});
+    list.AddPreset({"Recommended", "", {{"keyboard_mouse", "true"}}});
+    list.AddPreset({"Original Xbox",
+                    "The game as the console showed it: a 4:3 picture, textures filtered as the game asks, no "
+                    "texture packs, and a connected controller alone plays.",
+                    {{"keyboard_mouse", "false"}}});
+    list.AddPreset({"Steam Deck", "", {{"keyboard_mouse", "true"}}});
+}
+
 }  // namespace
 
-const app::Launcher kLauncher{};
+const app::Launcher kLauncher{
+    .settings = &LauncherSettings,
+    .picture = &launcher_skin::Picture,
+    .style = &launcher_skin::Style,
+};
 
 // what the runtime asks of the game; strings must be set, hooks may stay null
 const app::GameInfo app::kGame = {
@@ -167,7 +192,7 @@ const app::GameInfo app::kGame = {
     .splash = L"splash",                     // optional splash.png or splash.bmp beside the exe
     .missing = L"Put the game in the assets folder: its disc image (.iso), or default.xbe with its DATA and movies folders beside it.",
     .images = {{"default.xbe", "SimsBustinOut"}},  // each recompiled xbe and its exe, for title launches
-    .options = {},                                 // no game-specific settings yet
+    .options = {},
     .load = nullptr,                         // reads more from the settings file's toml::table
     .save = nullptr,                         // writes more into it
     .init = nullptr,                         // after the settings load, before the window and boot
