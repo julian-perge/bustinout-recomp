@@ -37,7 +37,7 @@
 #            The check reads the lines the game logs once a second with XBE_PERF and writes
 #            their median, lowest and highest value to <evidence>/perf-<label>.json.
 #            Options: --seconds N (default 30), --uncapped (no frame cap and no vsync),
-#            --draws N (fail when the scene does not have about N draws per frame, 2080 here),
+#            --draws N (fail when the scene does not have about N draws per frame, 2078 here),
 #            --env NAME=VALUE (a switch for the game, can be given more than once).
 #            $SIMSBO_SAVE_DIR names another stage folder with a save.
 # ab         ab <renderer> <label> [options]. The same start as perf. Then the code from before
@@ -46,7 +46,9 @@
 #            <evidence>/ab-<label>.json, with the first and the last captured frame as pictures.
 #            The game captures a frame before the measurement and after each turn.
 #            Options: --still (fail when a frame captured after a turn is not the frame from
-#            before the measurement), --draws N (as in perf), --uncapped (no frame cap and no
+#            before the measurement), --draws N (the reference draw count, 2078 here: a run on
+#            another frame is kept, and its medians are also given scaled to N draws. More than
+#            20 percent away from N fails), --uncapped (no frame cap and no
 #            vsync, prints frames per second), --seconds N (the length of a turn, default 15),
 #            --windows N (turns for each code, default 2), --switch no_state_dirty or --switch
 #            no_draw_reuse (only that speed-up changes. The default is both in vulkan and

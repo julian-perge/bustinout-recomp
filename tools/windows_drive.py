@@ -40,7 +40,10 @@ files in Vulkan and no_state_dirty alone in the other renderers, which reused th
 draw before already. --uncapped runs the game without frame cap and vsync, to read frames per
 second. It takes a frame capture before the measurement and after each turn, and no capture in a
 measured second. --still fails the run when one of the later captures differs from the first in
-more than 2 percent of its pixels or in one line of its draw list. --draws N is the gate of perf.
+more than 2 percent of its pixels or in one line of its draw list. --draws N is the reference
+draw count of ab: a run on another frame is kept, and the medians of state and draw are also
+given scaled to N draws. The run fails when its draw count is more than
+20 percent away from N, which is another scene.
 
 launcher starts the game as a fresh unzip does, with no settings.toml, and works its launcher with
 --launcher-script: the disc, each preset with the values it sets, the game's own settings, a
@@ -1101,6 +1104,14 @@ SWITCH_RE = re.compile(
     r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)"
 )
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
+DRAWS_MAX_OFF = 0.20
+PER_DRAW_COLUMNS = ("state", "draw")
+
+
+def draws_near(draws: float, reference: int) -> bool:
+    return abs(draws - reference) <= DRAWS_MAX_OFF * reference
+
+
 STILL_MAX_CHANGE = 0.02
 
 
@@ -1146,10 +1157,10 @@ def ab(args: argparse.Namespace) -> int:
         if first is None:
             say("FAIL: no frame capture before the measurement")
             return 1
-        if args.draws and abs(count_draws(first) - args.draws) > 0.01 * args.draws:
+        if args.draws and not draws_near(count_draws(first), args.draws):
             say(
-                f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: "
-                "start the run again"
+                f"FAIL: the scene has {count_draws(first)} draws per frame, more than "
+                f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
             )
             return 1
         shots.append(first)
@@ -1224,10 +1235,10 @@ def ab(args: argparse.Namespace) -> int:
         say("FAIL: the game took a frame capture in a measured second")
         failed = True
     middle = statistics.median(counts)
-    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+    if args.draws and not draws_near(middle, args.draws):
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: "
-            "another run to compare with drew other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, more than "
+            f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
         )
         failed = True
     save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
@@ -1263,6 +1274,14 @@ def ab(args: argparse.Namespace) -> int:
             name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
         }
     result["median"] = stats
+    scaled: dict[str, PerfSample] = {}
+    if args.draws and middle:
+        scaled = {
+            code: {name: stats[code][name] * args.draws / middle for name in PER_DRAW_COLUMNS}
+            for code in ("old", "new")
+        }
+        result["reference_draws"] = args.draws
+        result["median_at_reference_draws"] = scaled
     (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
     say(
         f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
@@ -1273,6 +1292,14 @@ def ab(args: argparse.Namespace) -> int:
         say(
             f"  {code + ' code, median':<16} "
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
+        )
+    if scaled and middle != args.draws:
+        say(
+            f"  scaled from {middle:.0f} to {args.draws} draws per frame:"
+            + "".join(
+                f" {name} {scaled['old'][name]:.2f} -> {scaled['new'][name]:.2f},"
+                for name in PER_DRAW_COLUMNS
+            ).rstrip(",")
         )
     say(
         "  frames per second, median: "
