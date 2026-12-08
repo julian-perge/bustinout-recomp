@@ -37,8 +37,13 @@ body {
     background-color: #ffffff38;
 }
 
+.building .tab {
+    color: #ffffff60;
+}
+
 .tab.focus {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(accent-light) $(accent));
     font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
 }
@@ -86,17 +91,18 @@ body {
 
 .card-go, .button {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(tint-light) $(tint));
     font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
 }
 
 .button.focus {
     border-color: #ffffff;
-    decorator: vertical-gradient($(accent-light) $(accent));
 }
 
 .button.primary {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(accent-light) $(accent));
 }
 
@@ -107,6 +113,7 @@ body {
 
 .preset {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(tint-light) $(tint));
     border: 2dp #ffffff70;
     font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
@@ -114,6 +121,7 @@ body {
 
 .preset.current {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(accent-light) $(accent));
     border-color: #ffffffc0;
 }
@@ -142,6 +150,7 @@ body {
 
 #play {
     color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(accent-light) $(accent));
     border: 3dp #ffffffc0;
     font-effect: outline(2dp $(ink)), shadow(2dp 3dp $(ink)a0);
@@ -149,6 +158,7 @@ body {
 
 #play.focus {
     border-color: #ffffff;
+    background-color: transparent;
     decorator: vertical-gradient($(accent) $(accent-deep));
 }
 
@@ -212,6 +222,7 @@ body {
 }
 
 #build-fill {
+    background-color: transparent;
     decorator: vertical-gradient($(accent-light) $(accent));
 }
 
@@ -231,6 +242,7 @@ body {
 }
 
 #dialog-box {
+    background-color: transparent;
     decorator: vertical-gradient($(pill) $(pill-deep));
     border: 2dp #ffffffa0;
 }

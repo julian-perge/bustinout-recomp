@@ -43,12 +43,12 @@ measured second. --still fails the run when one of the later captures differs fr
 more than 2 percent of its pixels or in one line of its draw list. --draws N is the gate of perf.
 
 launcher starts the game as a fresh unzip does, with no settings.toml, and works its launcher with
---launcher-script: the disc, each preset with the values it sets, the game's own settings, one
-change of a setting, and PLAY from the virtual pad. The launcher saves pictures of its pages
+--launcher-script: the disc, each preset with the values it sets, the game's own settings, a
+change of four settings, and PLAY from the virtual pad. The launcher saves pictures of its pages
 (XBE_LAUNCHER_SHOTS). The home page must change when the disc is taken away, because the art and
 the colours of the skin come from the disc, and the launcher folder of the repository must hold
-style sheets and fonts only. After PLAY the settings.toml must hold what the launcher showed, and
-the walk of household must reach a loaded household.
+style sheets, fonts and their licence texts only. After PLAY the settings.toml must hold what the
+launcher showed, and the walk of household must reach a loaded household.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -374,7 +374,7 @@ class Game:
             if "XBE_MUTE" not in self.text():
                 self.stop()
                 if launcher_script is not None:
-                    launcher_script_passed(self.lines())
+                    launcher_script_passed(self.lines(), launcher_script)
                 raise SystemExit("FAIL: the game did not log that its sound is off (XBE_MUTE)")
 
     def alive(self) -> bool:
@@ -701,7 +701,7 @@ SAVED_BY_PLAY: dict[str, object] = {
     "keyboard_mouse": True,
     "mouse_camera": 125,
 }
-SKIN_FILE_KINDS = (".rcss", ".rml", ".ttf", ".otf", ".txt")
+SKIN_FILE_KINDS = (".rcss", ".ttf", ".otf", ".txt")
 MIN_DISC_LOOK_SHARE = 0.25
 LAUNCHER_LINE_RE = re.compile(r"launcher-script: (PASS|FAIL) (.*)")
 
@@ -783,19 +783,20 @@ def launcher_commands(disc: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def launcher_script_passed(lines: list[str]) -> bool:
+def launcher_script_passed(lines: list[str], script: str) -> bool:
+    expected = sum(line.startswith("expect ") for line in script.splitlines())
     results = [m.groups() for line in lines if (m := LAUNCHER_LINE_RE.search(line))]
     for verdict, text in results:
         say(f"{verdict}: launcher: {text}")
-    failed = sum(verdict == "FAIL" for verdict, _ in results)
+    passed = sum(verdict == "PASS" for verdict, _ in results)
     finished = any("launcher-script: finished with 0 failures" in line for line in lines)
-    if failed or not finished:
+    if passed != expected or len(results) != expected or not finished:
         say(
-            f"FAIL: the launcher script did not finish with 0 failures"
-            f" ({failed} of its {len(results)} checks failed)"
+            f"FAIL: the launcher script did not pass each of its {expected} checks"
+            f" ({passed} passed, {len(results) - passed} failed)"
         )
         return False
-    say(f"PASS: the launcher script finished with 0 failures, {len(results)} checks")
+    say(f"PASS: the launcher script passed each of its {expected} checks")
     return True
 
 
@@ -807,19 +808,19 @@ def skin_in_repo(repo: Path) -> bool:
     files = sorted(p for p in folder.rglob("*") if p.is_file())
     other = [str(p.relative_to(repo)) for p in files if p.suffix.lower() not in SKIN_FILE_KINDS]
     if other:
-        say(f"FAIL: launcher/ holds files that are no style sheet and no font: {other}")
+        say(f"FAIL: launcher/ holds files that are no style sheet, font or licence text: {other}")
         return False
     say(
-        f"PASS: launcher/ holds style sheets and fonts only ({len(files)} files),"
-        " so the art can only come from the disc"
+        f"PASS: launcher/ holds style sheets, fonts and their licence texts only"
+        f" ({len(files)} files), so the repository gives the launcher no picture"
     )
     return True
 
 
-def disc_look_share(with_disc: Path, without_disc: Path) -> float:
+def disc_look_share(with_disc: Path, without_disc: Path) -> float | None:
     a, b = load(with_disc), load(without_disc)
     if a.shape != b.shape:
-        return 1.0
+        return None
     return float((np.abs(a - b).max(axis=2) > 24).mean())
 
 
@@ -847,18 +848,20 @@ def saved_by_play(game: Game) -> bool:
 def launcher(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     household_shot = evidence / "launcher-household.png"
-    for name in (*LAUNCHER_SHOTS, household_shot.name):
+    log_copy = evidence / "launcher.log"
+    for name in (*LAUNCHER_SHOTS, household_shot.name, log_copy.name):
         (evidence / name).unlink(missing_ok=True)
     ok = skin_in_repo(Path(__file__).resolve().parent.parent)
     stage = Path(args.stage).resolve()
-    game = Game(
-        args.bin,
-        stage,
-        "",
-        switches(args),
-        launcher_script=launcher_commands(stage / "assets"),
-        launcher_shots=evidence,
-    )
+    script = launcher_commands(stage / "assets")
+    try:
+        game = Game(
+            args.bin, stage, "", switches(args), launcher_script=script, launcher_shots=evidence
+        )
+    except SystemExit:
+        with contextlib.suppress(OSError):
+            shutil.copy2(stage / "logs" / GAME_LOG, log_copy)
+        raise
     try:
         lines = game.lines()
         opened = re.search(r"launcher: open, (.*)", game.text())
@@ -867,13 +870,13 @@ def launcher(args: argparse.Namespace) -> int:
         else:
             say("FAIL: the game did not open its launcher")
             ok = False
-        ok = launcher_script_passed(lines) and ok
+        ok = launcher_script_passed(lines, script) and ok
         broken = [line.strip() for line in lines if "launcher: rmlui:" in line]
         if broken:
-            say(f"FAIL: the launcher reports errors in its pages or its style: {broken[:5]}")
+            say(f"FAIL: RmlUi warns about the pages or the style of the launcher: {broken[:5]}")
             ok = False
         else:
-            say("PASS: the launcher reports no error in its pages or its style")
+            say("PASS: RmlUi logs no warning and no error about the pages or the style")
         missing = [name for name in LAUNCHER_SHOTS if not (evidence / name).exists()]
         if missing:
             say(f"FAIL: the launcher saved no picture {missing}")
@@ -884,19 +887,26 @@ def launcher(args: argparse.Namespace) -> int:
                 f" in {evidence}"
             )
             share = disc_look_share(evidence / LAUNCHER_SHOTS[0], evidence / LAUNCHER_SHOTS[1])
-            text = (
-                f"{share:.0%} of the home page changes when the disc is taken away"
-                f" (at least {MIN_DISC_LOOK_SHARE:.0%})"
-            )
-            if share >= MIN_DISC_LOOK_SHARE:
-                say(f"PASS: the launcher takes its look from the disc: {text}")
+            if share is None:
+                say("FAIL: the home page with the disc and without it have different sizes")
+                ok = False
+            elif share >= MIN_DISC_LOOK_SHARE:
+                say(
+                    f"PASS: the launcher takes its look from the disc: {share:.0%} of the home"
+                    f" page changes when the disc is taken away (at least"
+                    f" {MIN_DISC_LOOK_SHARE:.0%})"
+                )
             else:
-                say(f"FAIL: the launcher does not take its look from the disc: {text}")
+                say(
+                    f"FAIL: the launcher does not take its look from the disc: {share:.0%} of the"
+                    f" home page changes when the disc is taken away (at least"
+                    f" {MIN_DISC_LOOK_SHARE:.0%})"
+                )
                 ok = False
         if any(line.rstrip().endswith("launcher: PLAY") for line in lines):
-            say("PASS: PLAY from the virtual pad started the game")
+            say("PASS: PLAY in the launcher started the game")
         else:
-            say("FAIL: PLAY from the virtual pad did not start the game")
+            say("FAIL: PLAY in the launcher did not start the game")
             ok = False
         ok = saved_by_play(game) and ok
         path = walk_to_household(game)

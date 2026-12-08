@@ -24,10 +24,10 @@
 #            settings.toml. The pictures go to <evidence>/display.
 # launcher   The game starts as a fresh unzip does, with no settings.toml, and opens its launcher.
 #            A script (--launcher-script) works it: the disc is taken away and chosen again, each
-#            preset must set its values, the game's own settings must be on the Controls page, one
-#            setting is changed, and PLAY comes from the virtual pad. The home page must change
+#            preset must set its values, the game's own settings must be on the Controls page, four
+#            settings are changed, and PLAY comes from the virtual pad. The home page must change
 #            when the disc is taken away, because the skin takes its art and its colours from the
-#            disc, and launcher/ in the repository must hold style sheets and fonts only. After
+#            disc, and launcher/ in the repository must hold style sheets, fonts and licence texts only. After
 #            PLAY the settings.toml must hold what the launcher showed, and the game is walked into
 #            a loaded household. The pictures go to <evidence>/launcher-*.png.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that

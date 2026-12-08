@@ -189,7 +189,7 @@ of focus.
   preset and expects the values it sets, changes the two settings of the Controls page and the
   window settings, and presses PLAY on the virtual controller. The logo, the background and the
   loading picture must come from the disc, the home page must change when the disc is taken away,
-  and `launcher/` must hold style sheets and fonts only. After PLAY the `settings.toml` must
+  and `launcher/` must hold style sheets, fonts and their licence texts only. After PLAY the `settings.toml` must
   hold what the launcher showed, and the game is walked into a loaded household. The pictures of
   the launcher go to the evidence folder as `launcher-*.png`.
 - `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and

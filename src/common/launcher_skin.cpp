@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -146,20 +148,21 @@ bool Texture(const Bytes& arc, const Entry& entry, app::Picture& out) {
     constexpr size_t kNameAt = 20, kHeader = 20;
     constexpr uint8_t kDxt3 = 0x90;
     if (entry.size < kNameAt || std::memcmp(arc.data() + entry.offset, "TXFL", 4) != 0) return false;
+    const Bytes file(arc.begin() + ptrdiff_t(entry.offset), arc.begin() + ptrdiff_t(entry.offset + entry.size));
     size_t at = 0;
-    if (!EndOfName(arc, entry.offset + kNameAt, at)) return false;
+    if (!EndOfName(file, kNameAt, at)) return false;
     at += 1;
-    if (!Fits(arc, at, kHeader)) return false;
-    const uint8_t format = arc[at], bits = arc[at + 1];
-    out.width = Le16(arc, at + 2);
-    out.height = Le16(arc, at + 4);
+    if (!Fits(file, at, kHeader)) return false;
+    const uint8_t format = file[at], bits = file[at + 1];
+    out.width = Le16(file, at + 2);
+    out.height = Le16(file, at + 4);
     if (!out.width || !out.height || out.width > kLargestSide || out.height > kLargestSide) return false;
     out.rgba.assign(size_t(out.width) * out.height * 4, 0);
     at += kHeader;
     bool decoded = false;
-    if (bits == 32) decoded = Swizzled32(arc, at, out);
-    else if (bits == 4) decoded = Blocks(arc, at, false, out);
-    else if (bits == 8 && format == kDxt3) decoded = Blocks(arc, at, true, out);
+    if (bits == 32) decoded = Swizzled32(file, at, out);
+    else if (bits == 4) decoded = Blocks(file, at, false, out);
+    else if (bits == 8 && format == kDxt3) decoded = Blocks(file, at, true, out);
     if (decoded) FlipRows(out);
     return decoded;
 }
@@ -169,10 +172,10 @@ struct Art {
     std::map<std::string, app::Picture, std::less<>> pictures;
 };
 
-const Art& ArtOf(const app::DiscFiles& disc) {
+const Art& ArtOf(const app::DiscFiles& disc, bool read_again) {
     static Art art;
     static bool loaded = false;
-    if (loaded && art.disc == disc.Path()) return art;
+    if (loaded && !read_again && art.disc == disc.Path()) return art;
     static const int load_screen = int(std::time(nullptr) / 86400 % kLoadScreens);
     const std::pair<std::string, std::string> wanted[] = {
         {"logo", "ui_logo256_english_light"},
@@ -277,15 +280,17 @@ int Distance(int a, int b) {
 }
 
 bool MainHue(const Hues& hues, int away_from, Colour& out, int& bin) {
-    size_t best = 0;
+    size_t best = 0, all = 0;
     for (int i = 0; i < kHueBins; i++) {
+        all += hues.count[size_t(i)];
         if (away_from >= 0 && Distance(i, away_from) < kHueBins / 4) continue;
         if (hues.count[size_t(i)] > best) {
             best = hues.count[size_t(i)];
             bin = i;
         }
     }
-    if (!best) return false;
+    constexpr size_t kLeastShareOfVividPixels = 50;
+    if (!best || best * kLeastShareOfVividPixels < all) return false;
     constexpr float kBright = 0.92f;
     const Colour sum = hues.sum[size_t(bin)];
     const float weight = hues.weight[size_t(bin)];
@@ -302,7 +307,7 @@ void ReplaceAll(std::string& text, std::string_view what, std::string_view with)
 }  // namespace
 
 bool Picture(const char* name, const app::DiscFiles& disc, app::Picture& out) {
-    const Art& art = ArtOf(disc);
+    const Art& art = ArtOf(disc, false);
     auto found = art.pictures.find(std::string_view(name));
     if (found == art.pictures.end()) return false;
     out = found->second;
@@ -310,7 +315,7 @@ bool Picture(const char* name, const app::DiscFiles& disc, app::Picture& out) {
 }
 
 bool Style(const app::DiscFiles& disc, std::string& rcss) {
-    const Art& art = ArtOf(disc);
+    const Art& art = ArtOf(disc, true);
     auto logo = art.pictures.find("logo"), backdrop = art.pictures.find("backdrop");
     if (logo == art.pictures.end() || backdrop == art.pictures.end() || !art.pictures.contains("hero")) return false;
     const Colour white{1, 1, 1};
@@ -320,7 +325,10 @@ bool Style(const app::DiscFiles& disc, std::string& rcss) {
     Colour first, second;
     int first_bin = -1, second_bin = -1;
     if (!MainHue(hues, -1, first, first_bin)) return false;
-    if (!MainHue(hues, first_bin, second, second_bin)) second = Mix(first, white, 0.4f);
+    if (!MainHue(hues, first_bin, second, second_bin)) {
+        second = Mix(first, white, 0.4f);
+        second_bin = -1;
+    }
     int backdrop_bin = -1;
     const bool backdrop_has_hue = HueBin(Mix(sky, ground, 0.5f), 0.1f, backdrop_bin);
     if (backdrop_has_hue && second_bin >= 0 && Distance(second_bin, backdrop_bin) > Distance(first_bin, backdrop_bin))

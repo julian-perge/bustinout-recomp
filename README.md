@@ -79,8 +79,8 @@ keyboard and the mouse act as the first controller:
 The game reads keys only while its window has focus. While the F1 panel is open, the panel has
 the keyboard and the mouse, and the game sees neither.
 
-The Controls page of the launcher has two settings for them. **Keyboard and mouse** turns both
-off while a controller is connected. With no controller the keyboard always plays. **Mouse
+The Controls page of the launcher has two settings for them. When **Keyboard and mouse**
+is off, a connected controller alone plays. With no controller the keyboard always plays. **Mouse
 camera speed** sets how fast the camera follows the mouse, from 25% to 300%.
 
 ## Settings
