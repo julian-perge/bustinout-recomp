@@ -53,6 +53,7 @@ XBE="assets/default.xbe"
 # The redump USA disc. docs/xbe-redump.md explains why this is not the upstream hash.
 WANT_SHA1="${SIMSBO_XBE_SHA1:-cd46fd3bf40471823076ca795fec9b1feda4f984}"
 EVIDENCE="${SIMSBO_EVIDENCE_DIR:-out/evidence}"
+SAVE="${SIMSBO_SAVE_DIR:-out/check/household}"
 # The executable is 10.8 MB without the game's translated code and was 22.6 MB with it.
 MAX_EXE_BYTES=16000000
 # CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt
@@ -119,12 +120,13 @@ check_build() {
 
 run_driver() {
     local mode="$1"
+    shift
     need_macos
     need_xbe
     need_binary
     command -v uv >/dev/null 2>&1 || fail "uv is not installed (tools/macos_drive.py runs through uv)"
     mkdir -p "$EVIDENCE"
-    uv run --quiet --script tools/macos_drive.py "$mode" --bin "$BIN" --stage "out/check/$mode" --evidence "$EVIDENCE"
+    uv run --quiet --script tools/macos_drive.py "$mode" --bin "$BIN" --stage "out/check/$mode" --evidence "$EVIDENCE" "$@"
     local rc=$?
     [ "$rc" -eq 0 ] || fail "$mode (driver exited $rc)"
     pass "$mode"
@@ -160,6 +162,9 @@ case "$MODE" in
     tools) run_driver tools ;;
     update) run_driver update ;;
     package) check_package ;;
+    ab) shift; run_driver ab --save "$SAVE" "$@" ;;
+    verify) shift; run_driver verify "$@" ;;
+    gaps) shift; run_driver gaps "$@" ;;
     all)
         rc=0
         for m in build household pad display firststart interrupt tools update package; do
@@ -170,5 +175,9 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]" >&2; exit 2 ;;
+    *)
+        echo "usage: tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]" >&2
+        echo "       tools/check_macos.sh ab|verify|gaps [options]   (tools/macos_drive.py <mode> --help lists them)" >&2
+        exit 2
+        ;;
 esac
