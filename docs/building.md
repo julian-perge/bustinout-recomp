@@ -239,6 +239,10 @@ PEP 723 header and runs with `uv run tools/<script>.py`.
 exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
 `--external` it fetches each http link too.
 
+### Merge gate
+
+A pull request merges into `master` only when the commit status `recomp-build/windows` is `success` on its head commit and its branch is up to date with `master`. The ruleset "protect default branch" of this repo enforces both. A session on a Windows computer posts the status with `recomp_build.py bustinout-recomp <commit> --status` from the `recomp-task` skill. A Mac posts `recomp-build/macos` the same way, and that status does not block the merge.
+
 ## Release
 
 `uv run tools/release/release.py publish <tag> --windows-zip <zip>` checks, packs and publishes a
