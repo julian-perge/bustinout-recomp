@@ -170,6 +170,7 @@ generated/     the recompiler's output (never committed)
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](docs/building.md) |
 | Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](docs/building.md#work-on-the-port) |
+| Merge a pull request into `master`: it needs a passing `recomp-build/windows` status | [docs/building.md](docs/building.md) |
 | Make a release with `tools/release/release.py` | [tools/release/README.md](tools/release/README.md) |
 | Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](docs/sdk.md) |
 | Know one platform: packages, limits, what was tested | [docs/windows.md](docs/windows.md), [docs/linux.md](docs/linux.md), [docs/macos.md](docs/macos.md) |
