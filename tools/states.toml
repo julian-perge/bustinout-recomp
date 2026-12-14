@@ -1,0 +1,82 @@
+# Static guest addresses of default.xbe (The Sims Bustin' Out, NTSC), measured in three runs; evidence in the slice 2b report of issue #73.
+
+# STRT start-screen state machine is active: its enter (0x000F4A10) stores a heap pointer here, its exit (0x000F4750) clears it.
+[title]
+type = "u32"
+address = 0x00321E00
+op = "!="
+value = 0
+
+# Field +0 of the static front-end object at 0x00321C40 (F-0053): slot 3 of the main-menu state (0x000F8770) writes 1 when that state becomes current.
+[main_menu]
+type = "u32"
+address = 0x00321C40
+op = "=="
+value = 1
+
+# Same field: slot 3 of the save-slot state (0x000E3A80) writes 3 when that state becomes current, and it stays 3 after the save-slot screen.
+[save_select]
+type = "u32"
+address = 0x00321C40
+op = "=="
+value = 3
+
+# Create-a-Sim wrapper pointer: CreateASimBaseState::Update stores it, the CAS state exit (0x000E2450) clears it.
+[create_a_sim]
+type = "u32"
+address = 0x00321CA4
+op = "!="
+value = 0
+
+# Slot 1 of the Flash handler stack at 0x00322E88 (FUN_000FCD50 push, FUN_000FC7A0 remove): an overlay such as the name keyboard sits above the CAS screen.
+[name_entry]
+type = "u32"
+address = 0x00322E8C
+op = "!="
+value = 0
+
+# Mode at +0x4570 of the CAS screen (wrapper +0x4): StartCAS writes 6 while the name keyboard is up, and it reads 0 for about 1 s during the CAS load.
+[name_keyboard]
+type = "u32"
+address = 0x00321CA4
+offsets = [0x4, 0x4570]
+op = "=="
+value = 6
+
+# Same CAS mode: ShowCAS writes 9 when the Create-a-Sim screen shows.
+[cas]
+type = "u32"
+address = 0x00321CA4
+offsets = [0x4, 0x4570]
+op = "=="
+value = 9
+
+# Field +0x45A4 of the same CAS screen reads 40 for 30 to 42 frames after the first switch to mode 9, then 0; walks that pressed RIGHT before then lost a press (measured only).
+[cas_ready]
+type = "u32"
+address = 0x00321CA4
+offsets = [0x4, 0x45A4]
+op = "=="
+value = 0
+
+# Same CAS mode reads 12 on the "Are you sure?" question after CAS and on the cancel warning, measured only; no writer found in the decomp.
+[question]
+type = "u32"
+address = 0x00321CA4
+offsets = [0x4, 0x4570]
+op = "=="
+value = 12
+
+# HUD object pointer: FUN_000E3830 stores the HUD built by 0x00096000, live-mode teardown (0x0008C700, 0x0008D5F0) clears it.
+[household_loaded]
+type = "u32"
+address = 0x00310C54
+op = "!="
+value = 0
+
+# Same Flash handler stack slot 1, read in live mode: a dialog box (ShowDialog) or context prompt sits above the HUD.
+[live_dialogue]
+type = "u32"
+address = 0x00322E8C
+op = "!="
+value = 0
