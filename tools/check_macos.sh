@@ -6,9 +6,13 @@
 # build      ./build.sh with no argument exits 0, and the built SimsBustinOut is a Mach-O
 #            executable that was made from assets/default.xbe. It holds none of the game's
 #            translated code, loads no library from Homebrew and runs on macOS 12.
-# household  The built game boots that XBE, is walked from the title into a loaded household
-#            with scripted pad pulses (SIMSBO_STEP), and the frame it presents there is not
-#            black. The frame is written to <evidence>/household.png.
+# household  The built game boots that XBE on an empty hard disk and is walked from the title
+#            into a loaded household through its bridge (XBE_BRIDGE): tools/household_walk.py
+#            uses only xbe-drive press and wait on the states of tools/states.toml, then waits
+#            for the first message of the household. The frame that xbe-drive frame takes there
+#            must not be black. It is written to <evidence>/household.png, and each xbe-drive
+#            call and reply to <evidence>/household-walk.log. One walk per run; a FAIL line
+#            names the state that did not match.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu.
@@ -38,7 +42,8 @@
 #            second PLAY.
 #
 # SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
-# for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
+# for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. SIMSBO_STATES names the states.toml that
+# household walks with (default tools/states.toml).
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.

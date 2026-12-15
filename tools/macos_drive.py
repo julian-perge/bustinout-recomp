@@ -27,6 +27,11 @@ It checks the place and size of the picture in the window after each change (XBE
 that the panel has no HDR row, that an hdr setting is logged as without effect, and that Save
 writes the rows to settings.toml and keeps the HDR keys.
 
+household walks with household_walk.py, through the bridge of the game (XBE_BRIDGE): xbe-drive
+presses that stop when a state of tools/states.toml holds (SIMSBO_STATES names another file),
+then the first message of the household, then xbe-drive frame. The xbe-drive calls and replies
+go to <evidence>/household-walk.log. The other modes walk with the pad pulses below.
+
 SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
 example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
 
@@ -56,6 +61,7 @@ import time
 from pathlib import Path
 from typing import Any, TypedDict
 
+import household_walk
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
@@ -569,20 +575,40 @@ def walk_to_household(
     return False
 
 
+def why_stopped(game: Game) -> str | None:
+    """Why the game cannot go on: it exited, or its log reports a crash. None while it runs."""
+    if not game.alive():
+        return f"the game exited with code {game.proc.returncode}"
+    if line := game.trapped():
+        return f"the game log reports a crash: {line.strip()}"
+    return None
+
+
 def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    (evidence / "household.png").unlink(missing_ok=True)
-    for attempt in (1, 2, 3):
-        say(f"--- household walk, attempt {attempt} of 3 ---")
-        game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"})
-        try:
-            ok = walk_to_household(game, evidence, attempt)
-        finally:
-            game.stop()
+    evidence.mkdir(parents=True, exist_ok=True)
+    shot = evidence / "household.png"
+    shot.unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
+    try:
+        with (evidence / "household-walk.log").open("w") as log:
+            bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+            household_walk.walk(bridge, to_message=True)
+            bridge.frame(shot)
+    except household_walk.WalkError as failure:
+        say(f"FAIL: household walk: {failure}")
+        return 1
+    finally:
+        game.stop()
         shutil.copy2(game.log, evidence / "household.log")
-        if ok:
-            return 0
-    return 1
+    say("PASS: loaded household with its first message open")
+    ok, text = picture_verdict(load(shot))
+    if not ok:
+        say(f"FAIL: the household frame is not a picture: {text}")
+        return 1
+    say(f"PASS: household frame is a picture ({text})")
+    say(f"PASS: wrote {shot}")
+    return 0
 
 
 PERF_FRAME_RE = re.compile(
