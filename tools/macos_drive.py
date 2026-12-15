@@ -483,9 +483,10 @@ def walk_household(
 
     The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
     a family, which the game saves. Without stay the message stays open and the scene stands still.
-    With stay, A closes the message and the household runs stay frames more before the frame. The
-    frame goes to shot and each xbe-drive call and reply to log. False, with a FAIL line, when a
-    state did not match or the frame is not a picture.
+    With stay, A closes the message and the household runs stay frames more before the frame, and
+    the walk fails when live_dialogue still holds then. The frame goes to shot and each xbe-drive
+    call and reply to log. False, with a FAIL line, when a state did not match or the frame is not a
+    picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
     after = (household_walk.Tap("a", 1), household_walk.Hold(stay)) if stay else ()
@@ -493,6 +494,10 @@ def walk_household(
         with log.open("w", encoding="utf-8") as out:
             bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
             household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE, *after))
+            if stay and bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
+                raise household_walk.WalkError(
+                    f"state live_dialogue still holds {stay} frames after A on the first message"
+                )
             bridge.frame(shot)
     except household_walk.WalkError as failure:
         say(f"FAIL: household walk: {failure}")
