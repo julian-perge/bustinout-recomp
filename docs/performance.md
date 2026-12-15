@@ -62,8 +62,42 @@ both games and the Windows numbers beside them.
 
 ### The load of the first household
 
-`tools/check_macos.sh gaps` walks into the household 3 times on a warm shader cache (0 shaders
-compiled, 58 read) and lists the time between the captures of every 60th frame.
+`tools/check_macos.sh household` counts the late frames of its walk one by one. With `XBE_PERF=1`
+the SDK logs each frame whose guest work and present take more than 25 ms at the frame cap of 60
+(`perf: late frame N: guest G ms, present P ms`, SDK `05fb35f` and later). The check pauses
+the frame captures, because each capture makes a late frame of its own, about 0.2 s.
+
+The late frames of one new game walk, 4 runs on 2026-12-15 on the M2 Pro, release build, warm
+shader cache:
+
+| Part of the walk | Late frames | Time of each |
+| --- | --- | --- |
+| The start of the game | frames 3 and 4 | 28 to 104 ms |
+| The start of Create-a-Sim | 1 | 72 to 82 ms |
+| The saving and the loading screen | 1 | 26 to 35 ms |
+| The first frame of the household | 1 | 82 to 85 ms |
+| About 5 s later, before the first message | 1 | 27 to 30 ms |
+| 1200 frames after A closed the first message | 0 (0 in 3600 frames, one run) | |
+
+The first frame of the household holds 16 vertex shader splices of the game's XGraphics code
+(a trial build logged them, one run). That one late frame is accepted
+([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)). With `XBE_STATE_VERIFY=1`
+and the display switches the walk had the same late frames.
+
+The rule of `household`: from the A that loads the household to the end of the first message,
+at most one frame of 50 ms or more, and under 110 ms, and at most 2 frames under 50 ms. None of
+the 1200 frames after A closed the first message is late.
+
+4 runs of `tools/check_macos.sh household` on 2026-12-15 passed. Each had 2 late frames in the
+load: the loading screen at 27.3 to 35.3 ms and the first frame of the household at 94.8 to
+97.0 ms. None had the late frame before the first message, and none had a late frame in the 1200
+frames. The first frame of the household takes about 12 ms longer in the check than in the 4
+walks above. The cause is not known; the check starts in a 1280x720 window with the display
+switches, the walks in a 1280x960 window.
+
+Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
+on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of
+every 60th frame.
 
 | SDK commit | Loading screen | Worst gap at the load | Worst gap in the rest of the walk |
 | --- | --- | --- | --- |
@@ -74,13 +108,13 @@ At `bbb84ab` the loader thread waited for the D3D lock while the render thread s
 frame cap with that lock held. `a84b307` releases the lock before the sleep
 ([XboxXBERecomp#64](https://github.com/julian-perge/XboxXBERecomp/pull/64)).
 
-The gap at the load is still 17 to 41 ms longer than the worst gap of the rest. The first frame
-of the household comes 90 to 94 ms after the frame before it, and the capture of the next frame
-falls in the same gap. A profile of that frame shows the game's render thread in the game's own
+The gap at the load was still 17 to 41 ms longer than the worst gap of the rest. The first frame
+of the household came 90 to 94 ms after the frame before it, and the capture of the next frame
+fell in the same gap. A profile of that frame shows the game's render thread in the game's own
 code in the XGRPH section of the XBE, not in the SDK
-([#20](https://github.com/julian-perge/bustinout-recomp/issues/20)). That one late frame is accepted,
-and the XGraphics work stays as it is ([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)).
-`gaps` allows the gap at the load to be up to 0.1 s longer than the worst gap of the rest.
+([#20](https://github.com/julian-perge/bustinout-recomp/issues/20)). The XGraphics work stays as
+it is. `gaps` allowed the gap at the load to be up to 0.1 s longer than the worst gap of the
+rest.
 
 ## macOS, old SDK base
 
