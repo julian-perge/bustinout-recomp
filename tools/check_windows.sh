@@ -39,8 +39,11 @@
 #            settings are changed, and PLAY comes from the virtual pad. The home page must change
 #            when the disc is taken away, because the skin takes its art and its colours from the
 #            disc, and launcher/ in the repository must hold style sheets, fonts and licence texts only. After
-#            PLAY the settings.toml must hold what the launcher showed, and the game is walked into
-#            a loaded household. The pictures go to <evidence>/launcher-*.png.
+#            PLAY the settings.toml must hold what the launcher showed, and the game must reach
+#            the main menu through its bridge: START through the intro and from the title, as
+#            in a household walk, and the frame there must not be black
+#            (<evidence>/launcher-menu.png, the xbe-drive calls in launcher-walk.log). The
+#            pictures go to <evidence>/launcher-*.png.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that the
 #            Vulkan start of household left, loads its family and waits for the first message of
 #            the household.

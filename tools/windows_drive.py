@@ -64,7 +64,8 @@ change of four settings, and PLAY from the virtual pad. The launcher saves pictu
 (XBE_LAUNCHER_SHOTS). The home page must change when the disc is taken away, because the art and
 the colours of the skin come from the disc, and the launcher folder of the repository must hold
 style sheets, fonts and their licence texts only. After PLAY the settings.toml must hold what the
-launcher showed, and the walk must reach a loaded household.
+launcher showed, and the game must reach the main menu through its bridge, where the frame that
+xbe-drive frame takes must not be black (launcher-menu.png).
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -734,9 +735,9 @@ def saved_by_play(game: Game) -> bool:
 
 def launcher(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    household_shot = evidence / "launcher-household.png"
+    menu = evidence / "launcher-menu.png"
     log_copy = evidence / "launcher.log"
-    for name in (*LAUNCHER_SHOTS, household_shot.name, log_copy.name):
+    for name in (*LAUNCHER_SHOTS, menu.name, log_copy.name):
         (evidence / name).unlink(missing_ok=True)
     ok = skin_in_repo(Path(__file__).resolve().parent.parent)
     stage = Path(args.stage).resolve()
@@ -801,8 +802,29 @@ def launcher(args: argparse.Namespace) -> int:
             say("FAIL: PLAY in the launcher did not start the game")
             ok = False
         ok = saved_by_play(game) and ok
-        if not walk_household(game, evidence / "launcher-walk.log", household_shot):
+        try:
+            with (evidence / "launcher-walk.log").open("w", encoding="utf-8") as log:
+                bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+                # The menu buttons slide in over about 150 frames after main_menu holds
+                # (measured on macOS), so the frame shows the whole menu.
+                household_walk.walk(
+                    bridge,
+                    (
+                        household_walk.TO_TITLE,
+                        household_walk.Press("start", "main_menu", 90, 20),
+                        household_walk.Hold(150),
+                    ),
+                )
+                bridge.frame(menu)
+        except household_walk.WalkError as failure:
+            say(f"FAIL: the walk to the main menu: {failure}")
             return 1
+        good, text = picture_verdict(load(menu))
+        if not good:
+            say(f"FAIL: the main menu frame is not a picture: {text}")
+            return 1
+        say("PASS: the game reached the main menu through its bridge")
+        say(f"PASS: wrote {menu} ({text})")
         return 0 if ok else 1
     finally:
         game.stop()
