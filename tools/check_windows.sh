@@ -12,7 +12,11 @@
 #            wait on the states of tools/states.toml ($SIMSBO_STATES names another file), then
 #            waits for the first message of the household. The frame that xbe-drive frame takes
 #            there must not be black, and a FAIL line names the state that did not match. Both
-#            starts are in a 1280x720 window with aspect_ratio "auto" and hdr "on".
+#            starts are in a 1280x720 window with aspect_ratio "auto" and hdr "on". In each, A
+#            closes the message and the household runs 1200 frames: in Vulkan before the rows of the
+#            F1 panel are changed, in Direct3D 12 after it, because the panel is see-through and
+#            its pictures there need the still scene behind the open message. The timed frame
+#            captures are paused during the walk and those frames.
 #            Vulkan, on an empty hard disk: the intro movie must fill the window, and a new game
 #            is walked into the household, which saves the family in out/check/household/vulkan.
 #            The game must draw with Vulkan. The aspect ratio, ultrawide, resolution and display
@@ -20,19 +24,25 @@
 #            picture the game presents (XBE_CAPTURE_PRESENT) must have the place and size that the
 #            settings give it. What the Ultrawide row says decides what a shape wider than 16:9
 #            must show.
+#            Frames on time in Vulkan (XBE_PERF, #97): from the A that loads the household to the
+#            first message no late frame of 50 ms or more and at most one under 50 ms (the loading
+#            screen); none in the 1200 frames. A cold shader cache fails the run. The window stays
+#            on top of the others, without the focus, while it is measured (XboxXBERecomp#91).
 #            Direct3D 12, on a copy of that save and on a display that Windows runs in HDR when one
 #            is connected: the walk loads the saved family, and the game must draw with Direct3D
 #            12. The HDR rows are changed: the swap chain line of the log and the status line of
 #            the HDR row must follow each change, and a picture of the window must show the
 #            panel. On an HDR display the white level in that log line must follow Paper white
-#            and Peak brightness. In each renderer Save must write the rows to settings.toml.
+#            and Peak brightness. Its late frames are listed and not judged (#97).
+#            In each renderer Save must write the rows to settings.toml, and a log with no late
+#            frame line fails.
 #            Evidence: <evidence>/household-<renderer>.png (the frame of the walk),
 #            household-walk-<renderer>.log (each xbe-drive call and reply),
-#            household-<renderer>.log (the game log), and the pictures of the rows in
-#            <evidence>/display.
+#            household-<renderer>.log (the game log), household-frames-<renderer>.txt (every late
+#            frame of the run), and the pictures of the rows in <evidence>/display.
 #            With a name: one new game walk in that renderer on an empty hard disk, with the
-#            same frame test and the same evidence names. The save stays in
-#            out/check/household-<renderer>.
+#            same picture test and the same evidence names, and no list of late frames. The save
+#            stays in out/check/household-<renderer>.
 # launcher   The game starts as a fresh unzip does, with no settings.toml, and opens its launcher.
 #            A script (--launcher-script) works it: the disc is taken away and chosen again, each
 #            preset must set its values, the game's own settings must be on the Controls page, four

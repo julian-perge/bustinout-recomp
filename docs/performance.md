@@ -19,6 +19,35 @@ each thread. [#15](https://github.com/julian-perge/bustinout-recomp/issues/15) c
 MinGW build with the `windows-cross` build: the first start of the MinGW zip takes longer, and
 the game runs at the same speed.
 
+### The load of the first household on Windows
+
+The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK `05fb35f`,
+1280x720 window, warm cache, frame captures paused
+([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)).
+[The macOS part](#the-load-of-the-first-household) says what a late frame is.
+
+| Renderer | Walk | Late frames in the load | 1200 frames after A |
+| --- | --- | --- | --- |
+| Vulkan | new game, 2 runs | 1 in each, 32.4 and 32.6 ms | 0 |
+| Vulkan | saved game, 2 runs | 1 in each, 31.7 and 31.9 ms | 0 |
+| Direct3D 12 | new game, 2 runs | 5 of 50 ms or more in each, up to 1.1 s in one run and 1.55 s in the other | 0 |
+| Direct3D 12 | saved game, 2 runs | 7 of 50 ms or more in each, up to 1.1 s | 0 |
+
+- Vulkan: the late frame falls in the loading screen. An earlier walk had one of 40.2 ms there.
+  With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). So the rule of
+  `household` is no frame of 50 ms or more and at most 1 under 50 ms in the load, and none in the
+  1200 frames.
+- A Vulkan window that another window covers can lock at 40 fps: every second frame then waits 33
+  to 46 ms for the GPU. It comes and goes
+  ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
+  4 of 4 covered starts had it and 0 of 4 starts with the window on top. So the check keeps the
+  Vulkan window on top of the others, without the focus, for the walk and the 1200 frames.
+- Direct3D 12: the SDK compiles the HLSL of a shader on the render thread when a draw first needs
+  it, and keeps nothing on disk, so each start compiles again
+  ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of
+  1.55 s was in the first run from a new folder, when the cache of the driver was cold. The check
+  lists these frames and does not judge them.
+
 ## macOS, current SDK
 
 M2 Pro, release build, Vulkan on MoltenVK. `tools/check_macos.sh household` on 2026-12-07: 1831

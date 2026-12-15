@@ -134,27 +134,41 @@ CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
 LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
+CACHE_RE = re.compile(
+    r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
+    r"(\d+) pipelines made in (\d+) ms"
+)
+
+
+# The late frames that a printed line names. The file of the run has all of them.
+LISTED_MAX = 10
+
+
+@dataclass(frozen=True)
+class FrameLimits:
+    """The load of the household: no frame of long_ms or more, at most short_max late ones under."""
+
+    long_ms: float
+    short_max: int
+
+
 # The late frames of the load in 5 walks of the household check on macOS (M2 Pro, 1280x720 window,
 # warm shader cache, frame captures paused): 0, 1, 1, 1 and 2, each 25.2 to 38.9 ms, in the
 # loading screen (#94). With the game's vertex shader optimizer (SIMSBO_SPLICE_OPTIMIZE=1) the
 # first frame of the household took 95.5 ms (one run). None in the 1200 frames after A closed the
-# message. Frames 3 and 4 of every start are late. Windows is not checked (#97): one walk there
-# had 2 frames of 79 and 86 ms at the load, before the optimizer went (XboxXBERecomp#87).
-LONG_MS = 50.0
-SHORT_MAX = 2
+# message. Frames 3 and 4 of every start are late.
+MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
+# The same in Vulkan on Windows (RTX 3090 Ti), 2 walks of a new game and 2 of a saved one: 1 late
+# frame in each, 31.7 to 32.6 ms, in the loading screen (#97). A walk before them had 1 of 40.2 ms,
+# and one with SIMSBO_SPLICE_OPTIMIZE=1 had 3: 41.1, 77.6 and 25.7 ms (#98). None in the 1200
+# frames. Frame 3 of every start is late there.
+WINDOWS_VULKAN_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
 
 
 @dataclass(frozen=True)
 class LateFrame:
     frame: int
     ms: float  # guest work and present
-
-
-@dataclass(frozen=True)
-class FrameVerdict:
-    load: list[LateFrame]
-    settled: list[LateFrame]
-    failures: list[str]
 
 
 def late_frames(lines: Iterable[str]) -> list[LateFrame]:
@@ -165,47 +179,134 @@ def late_frames(lines: Iterable[str]) -> list[LateFrame]:
     ]
 
 
-def log_windows(marks: Sequence[tuple[Step, int]], end: int) -> tuple[slice, slice]:
+def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
+    return next(at for taken, at in marks if taken == step)
+
+
+def log_windows(
+    marks: Sequence[tuple[Step, int]], end: int, rows: int | None = None
+) -> tuple[slice, slice]:
     """The load and the settled window of the game log, as slices of its lines.
 
     marks holds each step of the walk with the number of log lines when it began (the before hook
     of walk), end the number after the walk. The load runs from TO_HOUSEHOLD to A on the first
-    message, the settled window over the frames of CLOSE_MESSAGE after that A.
+    message, the settled window over the frames of CLOSE_MESSAGE after that A. When the display rows
+    ran before that A, rows is the number of log lines when they began, and the load ends there.
     """
-
-    def began(step: Step) -> int:
-        return next(at for taken, at in marks if taken == step)
-
     close, settle = CLOSE_MESSAGE
-    return slice(began(TO_HOUSEHOLD), began(close)), slice(began(settle), end)
+    loaded = mark_of(marks, close) if rows is None else rows
+    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(mark_of(marks, settle), end)
 
 
-def frame_rule(log: Sequence[str], load: slice, settled: slice) -> FrameVerdict:
-    """The late frames of the two windows of the game log, and a text for each rule they break."""
+def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
+    """A text for each rule that the late frames of the two windows of the game log break."""
     loading, still = late_frames(log[load]), late_frames(log[settled])
-    failures = []
-    if not late_frames(log):
-        failures.append(
-            "the log has no 'perf: late frame' line, though frames 3 and 4 of every start are "
-            "late: the sdk does not log late frames (it needs 05fb35f or later, with XBE_PERF=1)"
-        )
-    failures += [
-        f"frame {f.frame} took {f.ms} ms in the load of the household, none of {LONG_MS:g} ms "
-        "or more allowed (#94)"
+    failures = [
+        f"frame {f.frame} took {f.ms} ms in the load of the household, none of "
+        f"{limits.long_ms:g} ms or more allowed (#94)"
         for f in loading
-        if f.ms >= LONG_MS
+        if f.ms >= limits.long_ms
     ]
-    if (short := sum(f.ms < LONG_MS for f in loading)) > SHORT_MAX:
+    if (short := sum(f.ms < limits.long_ms for f in loading)) > limits.short_max:
         failures.append(
-            f"{short} late frames under {LONG_MS:g} ms in the load of the household, at most "
-            f"{SHORT_MAX} (the loading screen)"
+            f"{short} late frames under {limits.long_ms:g} ms in the load of the household, at "
+            f"most {limits.short_max} (the loading screen)"
         )
     if still:
         failures.append(
             f"{len(still)} late frames in the {SETTLED_FRAMES} frames after A closed the first "
             "message, none allowed"
         )
-    return FrameVerdict(loading, still, failures)
+    return failures
+
+
+def list_late_frames(
+    lines: Sequence[str],
+    marks: Sequence[tuple[Step, int]],
+    end: int,
+    out: Path,
+    rows: int | None = None,
+) -> bool:
+    """Write every late frame of the run to out, and print those of the two windows.
+
+    marks, end and rows are those of log_windows. False, with a FAIL line, when the log has no late
+    frame line, because then it proves nothing.
+    """
+    loading, settled = log_windows(marks, end, rows)
+    closing = mark_of(marks, CLOSE_MESSAGE[0])
+    parts = (
+        ("the walk up to the load", slice(0, loading.start)),
+        ("load of the household", loading),
+        ("display rows", slice(loading.stop, closing)),
+        ("A on the first message", slice(closing, settled.start)),
+        (f"{SETTLED_FRAMES} frames after A", settled),
+        ("display rows" if rows is None else "end of the run", slice(end, len(lines))),
+    )
+    out.write_text(
+        "".join(
+            f"frame {f.frame}\t{f.ms} ms\t{name}\n"
+            for name, part in parts
+            for f in late_frames(lines[part])
+        ),
+        encoding="utf-8",
+    )
+
+    def listed(part: slice) -> str:
+        late = late_frames(lines[part])
+        more = f" and {len(late) - LISTED_MAX} more" if len(late) > LISTED_MAX else ""
+        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in late[:LISTED_MAX]) + more or "none"
+
+    print(f"late frames in the load of the household: {listed(loading)}", flush=True)
+    print(
+        f"late frames in the {SETTLED_FRAMES} frames after A closed the first message: "
+        f"{listed(settled)}",
+        flush=True,
+    )
+    if not late_frames(lines):
+        print(
+            "FAIL: frames on time: the log has no 'perf: late frame' line, though frames 3 and 4 "
+            "of every start are late: the sdk does not log late frames (it needs 05fb35f or "
+            "later, with XBE_PERF=1)",
+            flush=True,
+        )
+        return False
+    return True
+
+
+def frames_on_time(
+    lines: Sequence[str],
+    marks: Sequence[tuple[Step, int]],
+    end: int,
+    out: Path,
+    limits: FrameLimits,
+) -> bool:
+    """list_late_frames, and then frame_rule on a warm shader cache."""
+    on_time = list_late_frames(lines, marks, end, out)
+    for failure in frame_rule(lines, *log_windows(marks, end), limits):
+        print(f"FAIL: frames on time: {failure}", flush=True)
+        on_time = False
+    if on_time:
+        print(
+            f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
+            f"more and at most {limits.short_max} under it; none in the {SETTLED_FRAMES} frames "
+            "after A closed the first message",
+            flush=True,
+        )
+    print(f"PASS: wrote {out}", flush=True)
+    cache = CACHE_RE.findall("\n".join(lines))
+    if not cache:
+        print("FAIL: the log has no shader cache line", flush=True)
+        return False
+    compiled, read = int(cache[-1][0]), int(cache[-1][1])
+    if compiled:
+        print(
+            f"FAIL: the shader cache was cold ({compiled} shaders compiled, {read} read), so the "
+            "frame times do not count: run the mode again",
+            flush=True,
+        )
+        return False
+    print(f"PASS: the shader cache was warm (0 shaders compiled, {read} read)", flush=True)
+    return on_time
 
 
 def note_walk(name: str) -> None:
