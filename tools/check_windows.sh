@@ -68,7 +68,9 @@
 #            --windows N (turns for each code, default 2), --switch no_state_dirty or --switch
 #            no_draw_reuse (only that speed-up changes. The default is both in vulkan and
 #            no_state_dirty in d3d12, which reused the state of the draw before already).
-# all        build, household and launcher.
+# all        build, household and launcher. Each walk into the household adds a line to the file
+#            SIMSBO_WALKS names (out/check/walks.txt), and the round fails when it walked into the
+#            household more than 2 times.
 #
 # Every mode that reaches a household walks there as household does, through the bridge and up
 # to the first message, and writes the xbe-drive calls of the walk to <evidence>/<name>-walk.log.
@@ -163,11 +165,24 @@ case "$MODE" in
     ab) shift; check_ab "$@" ;;
     all)
         rc=0
+        # Each walk into the household costs most of a minute; household_walk.py notes each one.
+        # The path is relative to the repository root, the working folder of this script and of
+        # windows_drive.py, so the native Python that uv starts reads the same path as bash.
+        mkdir -p out/check
+        SIMSBO_WALKS=out/check/walks.txt
+        export SIMSBO_WALKS
+        : > "$SIMSBO_WALKS"
         for m in build household launcher; do
             echo "=== tools/check_windows.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
         done
+        walks="$(wc -l < "$SIMSBO_WALKS" | tr -d ' ')"
+        echo "walks into the household in this round: $walks"
+        if [ "$walks" -gt 2 ]; then
+            echo "FAIL: this round walked into the household $walks times, a round has 2 (household in vulkan and in d3d12): put a new household criterion into the household mode of tools/windows_drive.py, not into a mode with its own walk"
+            rc=1
+        fi
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
