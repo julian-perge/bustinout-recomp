@@ -7,10 +7,15 @@
 # build      out/build/release/SimsBustinOut.exe exists, was made from assets/default.xbe and
 #            has its game code DLL beside it. The check does not build: run build.bat first.
 # household  household [vulkan|d3d12|d3d11]. The built game boots that XBE in the named renderer
-#            (without a name: vulkan, then d3d12), is walked from the title into a loaded
-#            household with scripted pad pulses (SIMSBO_STEP), and the frame it presents there
-#            is not black. The frame is written to <evidence>/household-<renderer>.png. The
-#            walk saves the family, and that save stays in out/check/household-<renderer>.
+#            (without a name: vulkan, then d3d12) on an empty hard disk, and is walked from the
+#            title into a loaded household through its bridge (XBE_BRIDGE): tools/household_walk.py
+#            uses only xbe-drive press and wait on the states of tools/states.toml
+#            ($SIMSBO_STATES names another file), then waits for the first message of the
+#            household. The frame that xbe-drive frame takes there must not be black. It is
+#            written to <evidence>/household-<renderer>.png, and each xbe-drive call and reply to
+#            <evidence>/household-walk-<renderer>.log. One walk per run; a FAIL line names the
+#            state that did not match. The walk saves the family, and that save stays in
+#            out/check/household-<renderer>.
 # display    The game starts in a 1280x720 window with aspect_ratio "auto" and hdr "on". In Vulkan
 #            the intro movie and the loaded household must fill the window, and the aspect ratio,
 #            ultrawide, resolution and display mode rows of the F1 panel are changed through

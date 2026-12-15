@@ -74,7 +74,14 @@ address = 0x00310C54
 op = "!="
 value = 0
 
-# Same Flash handler stack slot 1, read in live mode: a dialog box (ShowDialog) or context prompt sits above the HUD.
+# Same Flash handler stack slot 1 reads 0: no handler sits above the bottom one. At household_loaded the loading screen is still slot 0 and the HUD slot 1, for about 0.7 s; then the HUD is slot 0 and this holds until the first message of the household opens (measured only).
+[no_overlay]
+type = "u32"
+address = 0x00322E8C
+op = "=="
+value = 0
+
+# Same Flash handler stack slot 1, read in live mode after no_overlay: a dialog box (ShowDialog) or context prompt sits above the HUD. Before no_overlay it holds the HUD itself, under the loading screen.
 [live_dialogue]
 type = "u32"
 address = 0x00322E8C

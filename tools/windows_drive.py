@@ -16,10 +16,14 @@
   windows_drive.py launcher  --bin EXE --stage DIR --evidence DIR [--env NAME=VALUE ...]
   windows_drive.py frame FILE
 
-household walks a fresh game from the title into a loaded household with scripted pad pulses
-(SIMSBO_STEP) and tests the frame it presents there. The game is its own camera: XBE_CAPTURE_EVERY
-writes a folder for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw).
-The walk saves the family, and the hard disk with that save stays in the stage folder.
+household walks a fresh game from the title into a loaded household with household_walk.py,
+through the bridge of the game (XBE_BRIDGE): xbe-drive presses that stop when a state of
+tools/states.toml holds (SIMSBO_STATES names another file). It waits for the first message of the
+household, takes the frame with xbe-drive frame and tests it. The xbe-drive calls and replies go
+to <evidence>/household-walk-<renderer>.log. The walk saves the family, and the hard disk with that
+save stays in the stage folder. The other modes walk with scripted pad pulses (SIMSBO_STEP) and
+see through the game's own camera: XBE_CAPTURE_EVERY writes a folder for a frame (final.bmp, the
+picture it presents, and frame.txt, one line per draw).
 
 perf starts the game on a copy of such a hard disk (--save), walks into the saved household and
 waits there for the first message of the game ("Hey Pat!"). The game stops behind that message:
@@ -75,6 +79,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Self, TypedDict
 
+import household_walk
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageGrab
@@ -621,16 +626,28 @@ def switches(args: argparse.Namespace) -> dict[str, str]:
     return {name: value for name, _, value in pairs}
 
 
+def why_stopped(game: Game) -> str | None:
+    """Why the game cannot go on: it exited, or its log reports a crash. None while it runs."""
+    if not game.alive():
+        return f"the game exited with code {game.proc.returncode}"
+    if line := game.trapped():
+        return f"the game log reports a crash: {line.strip()}"
+    return None
+
+
 def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
     shot = evidence / f"household-{args.renderer}.png"
     shot.unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, args.renderer, switches(args))
+    game = Game(args.bin, args.stage, args.renderer, {**switches(args), "XBE_BRIDGE": "1"})
     try:
-        path = walk_to_household(game)
-        if path is None:
-            return 1
-        ok, text = save_png(path, shot)
+        with (evidence / f"household-walk-{args.renderer}.log").open("w") as log:
+            bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+            household_walk.walk(bridge, to_message=True)
+            bridge.frame(shot)
+        say("PASS: loaded household with its first message open")
+        ok, text = picture_verdict(load(shot))
         if not ok:
             say(f"FAIL: the household frame is not a picture: {text}")
             return 1
@@ -641,6 +658,9 @@ def household(args: argparse.Namespace) -> int:
             return 1
         say(f"PASS: the game draws with {args.renderer}")
         return 0
+    except household_walk.WalkError as failure:
+        say(f"FAIL: household walk: {failure}")
+        return 1
     finally:
         game.stop()
         if game.log.exists():

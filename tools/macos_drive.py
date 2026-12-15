@@ -27,6 +27,11 @@ It checks the place and size of the picture in the window after each change (XBE
 that the panel has no HDR row, that an hdr setting is logged as without effect, and that Save
 writes the rows to settings.toml and keeps the HDR keys.
 
+household walks with household_walk.py, through the bridge of the game (XBE_BRIDGE): xbe-drive
+presses that stop when a state of tools/states.toml holds (SIMSBO_STATES names another file),
+then the first message of the household, then xbe-drive frame. The xbe-drive calls and replies
+go to <evidence>/household-walk.log. The other modes walk with the pad pulses below.
+
 SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
 example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
 
@@ -56,6 +61,7 @@ import time
 from pathlib import Path
 from typing import Any, TypedDict
 
+import household_walk
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
@@ -221,6 +227,8 @@ class Game:
     keep runs the game again in the folder of an earlier run, with what that run left there.
     xbe puts these bytes in the stage as assets/default.xbe, in place of the owner's game files.
     quarantined gives the staged files the mark that macOS puts on a download.
+    ready_page keeps the ready page of the first-start build: settings.toml skips the launcher with
+    skip_launcher, because XBE_SKIP_LAUNCHER also starts the game at once after that build.
     """
 
     def __init__(
@@ -237,6 +245,7 @@ class Game:
         launcher_script: str | None = None,
         hdd: Path | None = None,
         keep_captures: bool = False,
+        ready_page: bool = False,
     ) -> None:
         self.keep_captures = keep_captures
         self.binary = Path(binary).resolve()
@@ -252,7 +261,7 @@ class Game:
         self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / self.exe.name
         if not keep:
-            self.fill(code, xbe, settings)
+            self.fill(code, xbe, settings, ready_page)
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
         if quarantined:
@@ -298,10 +307,11 @@ class Game:
             }
         )
         command = [str(self.exe)]
-        if launcher_script is None:
+        if launcher_script is None and not ready_page:
             env["XBE_SKIP_LAUNCHER"] = "1"
         else:
             env.pop("XBE_SKIP_LAUNCHER", None)
+        if launcher_script is not None:
             script = self.stage / "launcher.txt"
             script.write_text(launcher_script)
             env["XBE_LAUNCHER_SHOTS"] = str(self.stage)
@@ -320,7 +330,7 @@ class Game:
         self.started = time.time()
         say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
-    def fill(self, code: str, xbe: bytes | None, settings: str | None) -> None:
+    def fill(self, code: str, xbe: bytes | None, settings: str | None, ready_page: bool) -> None:
         """A fresh stage folder.
 
         The game looks for its hard disk, logs and settings beside the executable.
@@ -354,6 +364,8 @@ class Game:
                 + os.environ.get("SIMSBO_SETTINGS", "")
                 + "\n"
             )
+        if ready_page:
+            settings += "skip_launcher = true\n"
         (self.stage / "settings.toml").write_text(settings)
 
     def alive(self) -> bool:
@@ -569,20 +581,40 @@ def walk_to_household(
     return False
 
 
+def why_stopped(game: Game) -> str | None:
+    """Why the game cannot go on: it exited, or its log reports a crash. None while it runs."""
+    if not game.alive():
+        return f"the game exited with code {game.proc.returncode}"
+    if line := game.trapped():
+        return f"the game log reports a crash: {line.strip()}"
+    return None
+
+
 def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    (evidence / "household.png").unlink(missing_ok=True)
-    for attempt in (1, 2, 3):
-        say(f"--- household walk, attempt {attempt} of 3 ---")
-        game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt"})
-        try:
-            ok = walk_to_household(game, evidence, attempt)
-        finally:
-            game.stop()
+    evidence.mkdir(parents=True, exist_ok=True)
+    shot = evidence / "household.png"
+    shot.unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
+    try:
+        with (evidence / "household-walk.log").open("w") as log:
+            bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+            household_walk.walk(bridge, to_message=True)
+            bridge.frame(shot)
+    except household_walk.WalkError as failure:
+        say(f"FAIL: household walk: {failure}")
+        return 1
+    finally:
+        game.stop()
         shutil.copy2(game.log, evidence / "household.log")
-        if ok:
-            return 0
-    return 1
+    say("PASS: loaded household with its first message open")
+    ok, text = picture_verdict(load(shot))
+    if not ok:
+        say(f"FAIL: the household frame is not a picture: {text}")
+        return 1
+    say(f"PASS: household frame is a picture ({text})")
+    say(f"PASS: wrote {shot}")
+    return 0
 
 
 PERF_FRAME_RE = re.compile(
@@ -1452,6 +1484,7 @@ def firststart(args: argparse.Namespace) -> int:
         args.stage,
         {"SIMSBO_STEP": "step.txt", "XBE_VIRTUAL_PAD": "vpad.txt"},
         code="compiler",
+        ready_page=True,
     )
     ok = False
     try:
@@ -1713,6 +1746,7 @@ def tools(args: argparse.Namespace) -> int:
         args.stage,
         {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": "vpad.txt"},
         code="compiler",
+        ready_page=True,
     )
     try:
         if not wait_for(game, r"Game code: no Command Line Tools on this Mac", 60):
