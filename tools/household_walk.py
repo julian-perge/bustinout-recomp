@@ -140,6 +140,10 @@ CACHE_RE = re.compile(
 )
 
 
+# The late frames that a printed line names. The file of the run has all of them.
+LISTED_MAX = 10
+
+
 @dataclass(frozen=True)
 class FrameLimits:
     """The load of the household: no frame of long_ms or more, at most short_max late ones under."""
@@ -248,7 +252,9 @@ def list_late_frames(
     )
 
     def listed(part: slice) -> str:
-        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in late_frames(lines[part])) or "none"
+        late = late_frames(lines[part])
+        more = f" and {len(late) - LISTED_MAX} more" if len(late) > LISTED_MAX else ""
+        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in late[:LISTED_MAX]) + more or "none"
 
     print(f"late frames in the load of the household: {listed(loading)}", flush=True)
     print(
