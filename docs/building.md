@@ -209,39 +209,50 @@ of focus.
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|household|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash after
-`build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and the Direct3D 12
-part of `display` load a saved family.
+`tools/check_windows.sh [build|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]`, from MSYS2 or
+Git Bash after `build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and
+the Direct3D 12 start of `household` load a saved family.
 
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
-- `household [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the
-  title into a loaded household, and the frame that `xbe-drive frame` takes there is not black.
-  The walk saves the family.
-- `display`: the game starts in a 1280x720 window. In Vulkan the intro movie and the loaded
-  household must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
-  rows of the F1 panel are changed. After
-  each change the presented picture must have the place and size that the settings give it. What
-  the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
-  display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
-  row must follow each change, and on an HDR display the white level in the log must follow Paper
-  white and Peak brightness. Save must write the rows to `settings.toml`.
+- `household`: two starts of the game carry every criterion that needs a household, each in a
+  1280x720 window. In each the frame that `xbe-drive frame` takes at the first message is not
+  black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
+  - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
+    which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
+    Resolution and Display mode rows of the F1 panel are changed. After each change the presented
+    picture must have the place and size that the settings give it. What the Ultrawide row says
+    decides what a shape wider than 16:9 must show.
+  - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
+    that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
+    rows are changed: the log and the HDR row must follow each change, and on an HDR display the
+    white level in the log must follow Paper white and Peak brightness.
+  - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
+    `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
+    logs to `household-<renderer>.log`.
+- `household <renderer>`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
+  with the same frame test. The family is saved in `out/check/household-<renderer>`.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
   preset and expects the values it sets, changes the two settings of the Controls page and the
   window settings, and presses PLAY on the virtual controller. The logo, the background and the
   loading picture must come from the disc, the home page must change when the disc is taken away,
   and `launcher/` must hold style sheets, fonts and their licence texts only. After PLAY the `settings.toml` must
-  hold what the launcher showed, and the game is walked into a loaded household. The pictures of
-  the launcher go to the evidence folder as `launcher-*.png`.
-- `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and
+  hold what the launcher showed, and the game must reach the main menu through its bridge, where
+  the frame is not black (`launcher-menu.png`). It does not walk into a household, so it does not
+  prove that a household loads after PLAY. The pictures of the launcher go to the evidence
+  folder as `launcher-*.png`.
+- `perf <renderer> <label>`: the game starts on a copy of the save of the Vulkan start of
+  `household` (`$SIMSBO_SAVE_DIR` names another stage folder), goes into the household and
   waits behind its first message. The check reads the `perf:` lines of the log and writes their
   median, lowest and highest value to `perf-<label>.json`.
 - `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
   that one game, so both draw the same frames. Some starts land on a frame with 1975 draws where
   the others have about 2078. `--draws 2078` keeps such a run and also gives its medians scaled
   to 2078 draws, and it fails a run more than 20 percent away from 2078.
-- `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
+- `all`: `build`, `household` and `launcher`. Each walk into the household adds a line to
+  `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household
+  more than 2 times: a new criterion that needs a household goes into `household`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.

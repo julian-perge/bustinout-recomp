@@ -51,7 +51,7 @@ The settings are `aspect_ratio` and `ultrawide` in `settings.toml`
   changes nothing.
 - **The F1 panel says so.** While `hor_plus` is false the Ultrawide row says "No
   effect in this build: the game has no wider view yet, so a shape wider than
-  16:9 gets a 16:9 picture with side bars." `tools/check_windows.sh display`
+  16:9 gets a 16:9 picture with side bars." `tools/check_windows.sh household`
   reads that text, and with `ultrawide` on it checks that a 1680x720 window
   shows a 1280x720 picture in its middle. `tools/check_macos.sh household`
   checks the rows on macOS.
