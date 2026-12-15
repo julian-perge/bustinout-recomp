@@ -32,6 +32,8 @@ game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml
 (SIMSBO_STATES names another file), then the first message of the household, then xbe-drive frame.
 The xbe-drive calls and replies of a walk go to a file <name>-walk.log in the evidence folder. ab
 starts on the hard disk that household left and loads its family; the other modes make a family.
+verify and gaps then close the message with A and watch the running household for 1200 and 360
+frames; the other modes leave it open, and the scene stands still behind it.
 
 SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
 example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
@@ -475,25 +477,30 @@ def walk_household(
     log: Path,
     shot: Path,
     from_save: bool = False,
-    then: tuple[household_walk.Step, ...] = (),
+    stay: int = 0,
 ) -> bool:
-    """Walk the game into its household with the first message open, and test the frame there.
+    """Walk the game into its household up to its first message, and test the frame there.
 
     The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
-    a family, which the game saves. The steps then follow the walk. The frame goes to shot and each
-    xbe-drive call and reply to log. False, with a FAIL line, when a state did not match or the
-    frame is not a picture.
+    a family, which the game saves. Without stay the message stays open and the scene stands still.
+    With stay, A closes the message and the household runs stay frames more before the frame. The
+    frame goes to shot and each xbe-drive call and reply to log. False, with a FAIL line, when a
+    state did not match or the frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
+    after = (household_walk.Tap("a", 1), household_walk.Hold(stay)) if stay else ()
     try:
         with log.open("w", encoding="utf-8") as out:
             bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
-            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE, *then))
+            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE, *after))
             bridge.frame(shot)
     except household_walk.WalkError as failure:
         say(f"FAIL: household walk: {failure}")
         return False
-    say("PASS: loaded household with its first message open")
+    if stay:
+        say(f"PASS: loaded household, closed its first message and ran {stay} frames there")
+    else:
+        say("PASS: loaded household with its first message open")
     ok, text = picture_verdict(load(shot))
     if not ok:
         say(f"FAIL: the household frame is not a picture: {text}")
@@ -830,7 +837,7 @@ def verify(args: argparse.Namespace) -> int:
             game,
             evidence / f"verify-{args.label}-walk.log",
             evidence / f"verify-{args.label}.png",
-            then=(household_walk.Hold(VERIFY_STAY_FRAMES),),
+            stay=VERIFY_STAY_FRAMES,
         )
         stopped = not game.alive() or game.trapped() is not None
     finally:
@@ -854,7 +861,7 @@ def verify(args: argparse.Namespace) -> int:
         return 1
     say(
         f"PASS: no line with '{UNMARKED}' in {len(lines)} log lines of a new game walk into the "
-        f"household and {VERIFY_STAY_FRAMES} frames there"
+        f"household and {VERIFY_STAY_FRAMES} frames there after its first message closed"
     )
     say(f"PASS: wrote {evidence / f'verify-{args.label}.log'}")
     return 0
@@ -865,6 +872,8 @@ CACHE_RE = re.compile(
     r"(\d+) pipelines made in (\d+) ms"
 )
 LOADING_MAX_DRAWS = 100
+# 6 s at the frame cap of 60: household captures after the load, with the message closed
+GAPS_STAY_FRAMES = 360
 HOUSE_SETTLE_CAPTURES = 2
 
 
@@ -915,6 +924,7 @@ def gaps_of_one_walk(args: argparse.Namespace, number: int, out: list[str]) -> W
             game,
             evidence / f"gaps-{args.label}-{number}-walk.log",
             evidence / f"gaps-{args.label}-{number}.png",
+            stay=GAPS_STAY_FRAMES,
         )
         rows = capture_timeline(game) if walked else []
     finally:
@@ -2149,11 +2159,13 @@ def main() -> int:
             "measured second."
         ),
         "verify": (
-            "Walks a new game into a loaded household with XBE_STATE_VERIFY=1 and fails when "
-            "the log names a change of draw state that no mark covered."
+            "Walks a new game into a loaded household with XBE_STATE_VERIFY=1, closes its first "
+            "message and stays 1200 frames there. Fails when the log names a change of draw "
+            "state that no mark covered."
         ),
         "gaps": (
-            "Walks a new game into a loaded household and reads the time between two frame "
+            "Walks a new game into a loaded household, closes its first message and stays 360 "
+            "frames there. Reads the time between two frame "
             "captures from the log. The game captures every 60th frame, so a gap over one "
             "second means frames that came late. Fails when the shader cache was not warm, or "
             "when the worst gap at the load of the household is longer than the worst gap of "
