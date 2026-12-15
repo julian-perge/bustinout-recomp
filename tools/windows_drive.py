@@ -28,8 +28,12 @@ household, which makes a family and saves it, and the display rows of the F1 pan
 there (SIMSBO_PANEL); after each change the presented picture (XBE_CAPTURE_PRESENT) must have the
 place and size the settings give it. In Direct3D 12, on a display that Windows runs in HDR when
 there is one, the walk loads that family and the HDR rows are changed. Each start must draw with
-its renderer. The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is
-one new game walk in that renderer, and its save stays in the stage folder.
+its renderer. In each, A closes the message and the household runs 1200 frames: in Vulkan before the
+rows, in Direct3D 12 after them, because the panel is see-through and its pictures there need the
+still scene behind the open message. The late frames of the load and of those 1200 (XBE_PERF) must
+keep to the Windows limits of household_walk.py in Vulkan, and are only listed in Direct3D 12 (#97).
+The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is one new game walk
+in that renderer, and its save stays in the stage folder.
 
 Apart from the walk the game is its own camera: XBE_CAPTURE_EVERY writes a folder for a frame
 (final.bmp, the picture it presents, and frame.txt, one line per draw).

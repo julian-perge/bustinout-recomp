@@ -218,20 +218,31 @@ the Direct3D 12 start of `household` load a saved family.
 - `household`: two starts of the game carry every criterion that needs a household, each in a
   1280x720 window. In each the frame that `xbe-drive frame` takes at the first message is not
   black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
+  A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
+  in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
+  scene behind the open message. The frame captures are paused during the walk and those frames.
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
     which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
+  - Frames on time in Vulkan: the same rule as on macOS, but at most one late frame under 50 ms in
+    the load. On a cold shader cache run the mode again.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
-    white level in the log must follow Paper white and Peak brightness.
+    white level in the log must follow Paper white and Peak brightness. The late frames of this
+    start are listed and not judged: whether it gets a rule is open in
+    [#97](https://github.com/julian-perge/bustinout-recomp/issues/97).
+  - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
+    frame line fails. [performance.md](performance.md#the-load-of-the-first-household-on-windows)
+    has the measurements.
   - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
     `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
     logs to `household-<renderer>.log`.
 - `household <renderer>`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
-  with the same frame test. The family is saved in `out/check/household-<renderer>`.
+  with the same picture test and no list of late frames. The family is saved in
+  `out/check/household-<renderer>`.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
   preset and expects the values it sets, changes the two settings of the Controls page and the
