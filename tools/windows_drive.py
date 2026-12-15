@@ -5,7 +5,7 @@
 # ///
 """Drive the native Windows build for tools/check_windows.sh and judge what it shows.
 
-  windows_drive.py household --bin EXE --stage DIR --evidence DIR --renderer vulkan|d3d12|d3d11
+  windows_drive.py household --bin EXE --stage DIR --evidence DIR [--renderer vulkan|d3d12|d3d11]
                              [--env NAME=VALUE ...]
   windows_drive.py perf      --bin EXE --stage DIR --evidence DIR --renderer R --save DIR
                              [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
@@ -20,10 +20,19 @@ Every mode that reaches a household walks there with household_walk.py, through 
 game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
 (SIMSBO_STATES names another file). The walk waits for the first message of the household, takes
 the frame with xbe-drive frame and tests it. The xbe-drive calls and replies of a walk go to a file
-<name>-walk.log in the evidence folder. household walks a fresh game, which makes a family and
-saves it, and the hard disk with that save stays in the stage folder. Apart from the walk the game
-is its own camera: XBE_CAPTURE_EVERY writes a folder for a frame (final.bmp, the picture it
-presents, and frame.txt, one line per draw).
+<name>-walk.log in the evidence folder.
+
+household without --renderer carries every criterion that needs a household, in two starts in a
+1280x720 window. In Vulkan the intro movie must fill the window, a new game is walked into the
+household, which makes a family and saves it, and the display rows of the F1 panel are changed
+there (SIMSBO_PANEL); after each change the presented picture (XBE_CAPTURE_PRESENT) must have the
+place and size the settings give it. In Direct3D 12, on a display that Windows runs in HDR when
+there is one, the walk loads that family and the HDR rows are changed. Each start must draw with
+its renderer. The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is
+one new game walk in that renderer, and its save stays in the stage folder.
+
+Apart from the walk the game is its own camera: XBE_CAPTURE_EVERY writes a folder for a frame
+(final.bmp, the picture it presents, and frame.txt, one line per draw).
 
 perf starts the game on a copy of such a hard disk (--save), loads the saved family and waits in
 its household for the first message of the game ("Hey Pat!"). The game stops behind that message:
@@ -505,7 +514,8 @@ def walk_household(game: Game, log: Path, shot: Path, from_save: bool = False) -
     return True
 
 
-def household(args: argparse.Namespace) -> int:
+def household_in(args: argparse.Namespace) -> int:
+    """One new game walk into the household in the renderer of --renderer."""
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     shot = evidence / f"household-{args.renderer}.png"
@@ -514,11 +524,7 @@ def household(args: argparse.Namespace) -> int:
     try:
         if not walk_household(game, evidence / f"household-walk-{args.renderer}.log", shot):
             return 1
-        if not draws_with(game, args.renderer):
-            say(f"FAIL: the game log does not show that it draws with {args.renderer}")
-            return 1
-        say(f"PASS: the game draws with {args.renderer}")
-        return 0
+        return 0 if check_renderer(game, args.renderer) else 1
     finally:
         game.stop()
         if game.log.exists():
@@ -1797,17 +1803,28 @@ def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
     return saved(game, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
 
 
-def display(args: argparse.Namespace) -> int:
-    evidence = Path(args.evidence).resolve() / "display"
-    shutil.rmtree(evidence, ignore_errors=True)
-    evidence.mkdir(parents=True)
+def household(args: argparse.Namespace) -> int:
+    """Every criterion that needs a household, in two starts; with --renderer household_in.
+
+    vulkan: the intro must fill the window, a new game is walked into the household, and the
+    display rows are changed there. d3d12: the family that the vulkan start saved is loaded, and
+    the HDR rows are changed there. Each start must draw with its renderer.
+    """
+    if args.renderer is not None:
+        return household_in(args)
+    evidence = Path(args.evidence).resolve()
+    pictures = evidence / "display"
+    shutil.rmtree(pictures, ignore_errors=True)
+    pictures.mkdir(parents=True)
+    for renderer in ("vulkan", "d3d12"):
+        (evidence / f"household-{renderer}.png").unlink(missing_ok=True)
     env = {
         "SIMSBO_PANEL": "panel.txt",
         "XBE_CAPTURE_PRESENT": "1",
         "XBE_BRIDGE": "1",
         **switches(args),
     }
-    say("--- vulkan: the intro, then the household ---")
+    say("--- vulkan: the intro, then a new game into the household ---")
     stage = Path(args.stage).resolve()
     game = Game(
         args.bin,
@@ -1820,19 +1837,20 @@ def display(args: argparse.Namespace) -> int:
     )
     try:
         ok = (
-            intro_fills(game, evidence)
+            intro_fills(game, pictures)
             and walk_household(
-                game, evidence / "vulkan-walk.log", evidence / "vulkan-household.png"
+                game, evidence / "household-walk-vulkan.log", evidence / "household-vulkan.png"
             )
-            and display_vulkan(game, evidence)
+            and check_renderer(game, "vulkan")
+            and display_vulkan(game, pictures)
         )
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
         if game.log.exists():
-            shutil.copy2(game.log, evidence / "display-vulkan.log")
+            shutil.copy2(game.log, evidence / "household-vulkan.log")
     if not ok:
-        say("FAIL: display in vulkan")
+        say("FAIL: household in vulkan")
         return 1
     hdr = hdr_displays()
     rects = monitor_rects()
@@ -1860,19 +1878,23 @@ def display(args: argparse.Namespace) -> int:
         ok = (
             ok
             and walk_household(
-                game, evidence / "d3d12-walk.log", evidence / "d3d12-household.png", from_save=True
+                game,
+                evidence / "household-walk-d3d12.log",
+                evidence / "household-d3d12.png",
+                from_save=True,
             )
-            and display_d3d12(game, evidence, target is not None)
+            and check_renderer(game, "d3d12")
+            and display_d3d12(game, pictures, target is not None)
         )
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
         if game.log.exists():
-            shutil.copy2(game.log, evidence / "display-d3d12.log")
+            shutil.copy2(game.log, evidence / "household-d3d12.log")
     if not ok:
-        say("FAIL: display in d3d12")
+        say("FAIL: household in d3d12")
         return 1
-    say("PASS: display")
+    say("PASS: household")
     return 0
 
 
@@ -1886,6 +1908,15 @@ def draws_with(game: Game, renderer: str) -> bool:
     return RENDERER_LINES[renderer] in text and not re.search(r"\] (error: )?Renderer: ", text)
 
 
+def check_renderer(game: Game, renderer: str) -> bool:
+    """draws_with with its PASS or FAIL line."""
+    if not draws_with(game, renderer):
+        say(f"FAIL: the game log does not show that it draws with {renderer}")
+        return False
+    say(f"PASS: the game draws with {renderer}")
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
@@ -1894,7 +1925,17 @@ def main() -> int:
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
         p.add_argument("--evidence", required=True)
-        p.add_argument("--renderer", required=True, choices=sorted(RENDERER_LINES))
+        p.add_argument(
+            "--renderer",
+            required=mode == "perf",
+            choices=sorted(RENDERER_LINES),
+            help=(
+                "one new game walk in this renderer only; without it, a start in vulkan and one"
+                " in d3d12 that carry every household criterion"
+                if mode == "household"
+                else None
+            ),
+        )
         p.add_argument("--env", action="append")
         if mode == "perf":
             p.add_argument("--save", required=True)
@@ -1903,12 +1944,11 @@ def main() -> int:
             p.add_argument("--seconds", type=int, default=30)
             p.add_argument("--uncapped", action="store_true")
             p.add_argument("--draws", type=int, default=0)
-    for mode in ("display", "launcher"):
-        d = sub.add_parser(mode)
-        d.add_argument("--bin", required=True)
-        d.add_argument("--stage", required=True)
-        d.add_argument("--evidence", required=True)
-        d.add_argument("--env", action="append")
+    d = sub.add_parser("launcher")
+    d.add_argument("--bin", required=True)
+    d.add_argument("--stage", required=True)
+    d.add_argument("--evidence", required=True)
+    d.add_argument("--env", action="append")
     a = sub.add_parser("ab")
     a.add_argument("--bin", required=True)
     a.add_argument("--stage", required=True)
@@ -1937,7 +1977,6 @@ def main() -> int:
         "household": household,
         "perf": perf,
         "ab": ab,
-        "display": display,
         "launcher": launcher,
     }
     return modes[args.mode](args)
