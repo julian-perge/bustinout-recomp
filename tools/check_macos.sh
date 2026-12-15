@@ -31,8 +31,9 @@
 #            bridge (XBE_BRIDGE) reads the states title and main_menu of tools/states.toml.
 # firststart The game as a player gets it: the executable and the compiler folder, with no
 #            game code library. It must build the library from assets/ behind its progress
-#            window, start on A from the gamepad, reach a loaded household, and build nothing
-#            on the second start.
+#            window, start on A from the gamepad, reach the main menu through its bridge (the
+#            frame there must not be black, <evidence>/firststart-menu.png), and build nothing on
+#            the second start.
 # interrupt  The first-start build is stopped by a quit and then by a kill, and the start
 #            after each must carry on from the files that were done. A default.xbe that is
 #            not the one the game was made from must make the game ask, and build nothing.

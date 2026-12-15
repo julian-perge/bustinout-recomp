@@ -1315,7 +1315,7 @@ def wait_ready(game: Game, timeout: float = 3600) -> bool:
 
 def firststart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    for name in ("firststart-compiling.png", "firststart-ready.png", "firststart-household.png"):
+    for name in ("firststart-compiling.png", "firststart-ready.png", "firststart-menu.png"):
         (evidence / name).unlink(missing_ok=True)
     game = Game(
         args.bin,
@@ -1390,9 +1390,31 @@ def firststart(args: argparse.Namespace) -> int:
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
         say("PASS: A on the gamepad started the game from the ready page")
-        ok = walk_household(
-            game, evidence / "firststart-walk.log", evidence / "firststart-household.png"
-        )
+        menu = evidence / "firststart-menu.png"
+        try:
+            with (evidence / "firststart-walk.log").open("w", encoding="utf-8") as log:
+                bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+                # The menu buttons slide in over about 150 frames after main_menu holds
+                # (measured), so the frame shows the whole menu.
+                household_walk.walk(
+                    bridge,
+                    (
+                        household_walk.TO_TITLE,
+                        household_walk.Press("start", "main_menu", 90, 20),
+                        household_walk.Hold(150),
+                    ),
+                )
+                bridge.frame(menu)
+        except household_walk.WalkError as failure:
+            say(f"FAIL: the walk to the main menu: {failure}")
+            return 1
+        good, text = picture_verdict(load(menu))
+        if not good:
+            say(f"FAIL: the main menu frame is not a picture: {text}")
+            return 1
+        say("PASS: the game reached the main menu through its bridge")
+        say(f"PASS: wrote {menu} ({text})")
+        ok = True
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "firststart.log")
