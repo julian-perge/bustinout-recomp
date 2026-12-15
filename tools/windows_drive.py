@@ -559,6 +559,8 @@ def household_in(args: argparse.Namespace) -> int:
     evidence.mkdir(parents=True, exist_ok=True)
     shot = evidence / f"household-{args.renderer}.png"
     shot.unlink(missing_ok=True)
+    # This mode lists no late frames: a list from the two-start mode is of another log.
+    (evidence / f"household-frames-{args.renderer}.txt").unlink(missing_ok=True)
     game = Game(args.bin, args.stage, args.renderer, {**switches(args), "XBE_BRIDGE": "1"})
     try:
         if not walk_household(game, evidence / f"household-walk-{args.renderer}.log", shot):
@@ -1960,14 +1962,12 @@ def household(args: argparse.Namespace) -> int:
             game, walk_log, evidence / "household-d3d12.png", from_save=True, before=mark
         )
         rows = len(game.lines())
-        ok = (
-            walked
-            and check_renderer(game, "d3d12")
-            and display_d3d12(game, pictures, target is not None)
-        )
+        ok = walked and display_d3d12(game, pictures, target is not None)
         settled = walked and close_message(game, walk_log, mark)
         end = len(game.lines())
-        ok = ok and settled and game.alive() and not game.trapped()
+        # Last, because a lost GPU in the 1200 frames can bring another renderer.
+        ok = settled and check_renderer(game, "d3d12") and ok
+        ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
         if game.log.exists():
