@@ -85,6 +85,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any, Self, TypedDict
@@ -489,19 +490,26 @@ def why_stopped(game: Game) -> str | None:
     return None
 
 
-def walk_household(game: Game, log: Path, shot: Path, from_save: bool = False) -> bool:
+def walk_household(
+    game: Game,
+    log: Path,
+    shot: Path,
+    from_save: bool = False,
+    before: Callable[[household_walk.Step], None] | None = None,
+) -> bool:
     """Walk the game into its household with the first message open, and test the frame there.
 
     The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
-    a family, which the game saves. The frame goes to shot and each xbe-drive call and reply to log.
-    False, with a FAIL line, when a state did not match or the frame is not a picture.
+    a family, which the game saves. before goes to household_walk.walk. The frame goes to shot and
+    each xbe-drive call and reply to log. False, with a FAIL line, when a state did not match or the
+    frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
     household_walk.note_walk(str(log))
     try:
         with log.open("w", encoding="utf-8") as out:
             bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
-            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE))
+            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE), before)
             bridge.frame(shot)
     except household_walk.WalkError as failure:
         say(f"FAIL: household walk: {failure}")
@@ -513,6 +521,31 @@ def walk_household(game: Game, log: Path, shot: Path, from_save: bool = False) -
         return False
     say(f"PASS: household frame is a picture ({text})")
     say(f"PASS: wrote {shot}")
+    return True
+
+
+def close_message(game: Game, log: Path, before: Callable[[household_walk.Step], None]) -> bool:
+    """After walk_household, close the first message with A and run SETTLED_FRAMES frames.
+
+    before goes to household_walk.walk, and the xbe-drive calls go to the end of log. False, with a
+    FAIL line, when live_dialogue still holds after those frames.
+    """
+    try:
+        with log.open("a", encoding="utf-8") as out:
+            bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
+            household_walk.walk(bridge, household_walk.CLOSE_MESSAGE, before)
+            if bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
+                raise household_walk.WalkError(
+                    f"state live_dialogue still holds {household_walk.SETTLED_FRAMES} frames "
+                    "after A on the first message"
+                )
+    except household_walk.WalkError as failure:
+        say(f"FAIL: household walk: {failure}")
+        return False
+    say(
+        f"PASS: closed the first message and ran {household_walk.SETTLED_FRAMES} frames in the "
+        "household"
+    )
     return True
 
 
@@ -1831,7 +1864,8 @@ def household(args: argparse.Namespace) -> int:
 
     vulkan: the intro must fill the window, a new game is walked into the household, and the
     display rows are changed there. d3d12: the family that the vulkan start saved is loaded, and
-    the HDR rows are changed there. Each start must draw with its renderer.
+    the HDR rows are changed there. Each start must draw with its renderer. The late frames of the
+    vulkan start must pass the frame rule; those of d3d12 are only listed (#97).
     """
     if args.renderer is not None:
         return household_in(args)
@@ -1841,7 +1875,9 @@ def household(args: argparse.Namespace) -> int:
     pictures.mkdir(parents=True)
     for renderer in ("vulkan", "d3d12"):
         (evidence / f"household-{renderer}.png").unlink(missing_ok=True)
+        (evidence / f"household-frames-{renderer}.txt").unlink(missing_ok=True)
     env = {
+        "XBE_PERF": "1",
         "SIMSBO_PANEL": "panel.txt",
         "XBE_CAPTURE_PRESENT": "1",
         "XBE_BRIDGE": "1",
@@ -1858,20 +1894,35 @@ def household(args: argparse.Namespace) -> int:
         width=WINDOW_W,
         height=WINDOW_H,
     )
+    marks: list[tuple[household_walk.Step, int]] = []
+
+    def mark(step: household_walk.Step) -> None:
+        marks.append((step, len(game.lines())))
+
+    walk_log = evidence / "household-walk-vulkan.log"
+    settled = False
     try:
-        ok = (
-            intro_fills(game, pictures)
-            and walk_household(
-                game, evidence / "household-walk-vulkan.log", evidence / "household-vulkan.png"
-            )
-            and check_renderer(game, "vulkan")
-            and display_vulkan(game, pictures)
-        )
+        if intro_fills(game, pictures):
+            # Each frame capture makes a late frame of its own.
+            game.pause_captures(True)
+            settled = walk_household(
+                game, walk_log, evidence / "household-vulkan.png", before=mark
+            ) and close_message(game, walk_log, mark)
+        end = len(game.lines())
+        game.pause_captures(False)
+        ok = settled and check_renderer(game, "vulkan") and display_vulkan(game, pictures)
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-vulkan.log")
+    on_time = settled and household_walk.frames_on_time(
+        game.lines(),
+        marks,
+        end,
+        evidence / "household-frames-vulkan.txt",
+        household_walk.WINDOWS_VULKAN_LIMITS,
+    )
     if not ok:
         say("FAIL: household in vulkan")
         return 1
@@ -1893,29 +1944,40 @@ def household(args: argparse.Namespace) -> int:
         width=WINDOW_W,
         height=WINDOW_H,
     )
+    game.pause_captures(True)
+    marks.clear()
+    walk_log = evidence / "household-walk-d3d12.log"
     try:
         ok = True
         if target and not move_to_display(game, rects[target]):
             say(f"FAIL: d3d12: the game window could not be moved to {target}")
             ok = False
+        walked = ok and walk_household(
+            game, walk_log, evidence / "household-d3d12.png", from_save=True, before=mark
+        )
+        rows = len(game.lines())
         ok = (
-            ok
-            and walk_household(
-                game,
-                evidence / "household-walk-d3d12.log",
-                evidence / "household-d3d12.png",
-                from_save=True,
-            )
+            walked
             and check_renderer(game, "d3d12")
             and display_d3d12(game, pictures, target is not None)
         )
-        ok = ok and game.alive() and not game.trapped()
+        settled = walked and close_message(game, walk_log, mark)
+        end = len(game.lines())
+        ok = ok and settled and game.alive() and not game.trapped()
     finally:
         game.stop()
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-d3d12.log")
+    if settled:
+        frames = evidence / "household-frames-d3d12.txt"
+        ok = household_walk.list_late_frames(game.lines(), marks, end, frames, rows) and ok
+        say(f"PASS: wrote {frames}")
+        say("  d3d12: the check lists these late frames and does not judge them (#97)")
     if not ok:
         say("FAIL: household in d3d12")
+        return 1
+    if not on_time:
+        say("FAIL: household in vulkan: frames on time")
         return 1
     say("PASS: household")
     return 0

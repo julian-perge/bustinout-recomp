@@ -528,65 +528,6 @@ def walk_household(
 
 VERIFY_ON = "render thread: XBE_STATE_VERIFY"
 UNMARKED = "changed with no mark"
-CACHE_RE = re.compile(
-    r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
-    r"(\d+) pipelines made in (\d+) ms"
-)
-
-
-def frames_on_time(
-    lines: list[str], marks: list[tuple[household_walk.Step, int]], end: int, out: Path
-) -> bool:
-    """The frame rule of household_walk over the walk, and every late frame of the run to out."""
-    loading, settled = household_walk.log_windows(marks, end)
-    verdict = household_walk.frame_rule(lines, loading, settled)
-    parts = (
-        ("the walk up to the load", slice(0, loading.start)),
-        ("load of the household", loading),
-        ("A on the first message", slice(loading.stop, settled.start)),
-        (f"{household_walk.SETTLED_FRAMES} frames after A", settled),
-        ("display rows", slice(end, len(lines))),
-    )
-    out.write_text(
-        "".join(
-            f"frame {f.frame}\t{f.ms} ms\t{name}\n"
-            for name, part in parts
-            for f in household_walk.late_frames(lines[part])
-        ),
-        encoding="utf-8",
-    )
-
-    def listed(frames: list[household_walk.LateFrame]) -> str:
-        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in frames) or "none"
-
-    say(f"late frames in the load of the household: {listed(verdict.load)}")
-    say(
-        f"late frames in the {household_walk.SETTLED_FRAMES} frames after A closed the first "
-        f"message: {listed(verdict.settled)}"
-    )
-    for failure in verdict.failures:
-        say(f"FAIL: frames on time: {failure}")
-    if not verdict.failures:
-        say(
-            f"PASS: frames on time: in the load of the household none of "
-            f"{household_walk.LONG_MS:g} ms or more and at most {household_walk.SHORT_MAX} under "
-            f"it; none in the {household_walk.SETTLED_FRAMES} frames after A closed the first "
-            "message"
-        )
-    say(f"PASS: wrote {out}")
-    cache = CACHE_RE.findall("\n".join(lines))
-    if not cache:
-        say("FAIL: the log has no shader cache line")
-        return False
-    compiled, read = int(cache[-1][0]), int(cache[-1][1])
-    if compiled:
-        say(
-            f"FAIL: the shader cache was cold ({compiled} shaders compiled, {read} read), so the "
-            "frame times do not count: run the mode again"
-        )
-        return False
-    say(f"PASS: the shader cache was warm (0 shaders compiled, {read} read)")
-    return not verdict.failures
 
 
 def draw_state_marks(lines: list[str], stopped: bool) -> bool:
@@ -653,7 +594,9 @@ def household(args: argparse.Namespace) -> int:
     if not walked:
         return 1
     lines = game.lines()
-    on_time = frames_on_time(lines, marks, end, evidence / "household-frames.txt")
+    on_time = household_walk.frames_on_time(
+        lines, marks, end, evidence / "household-frames.txt", household_walk.MACOS_LIMITS
+    )
     marked = draw_state_marks(lines, stopped)
     return 0 if shown and on_time and marked else 1
 
