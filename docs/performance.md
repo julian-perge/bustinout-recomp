@@ -157,6 +157,12 @@ the first frame of the household 95.5 ms. Frame 1174 of that walk, before the lo
 The table has the start of Create-a-Sim there, and the runs without the optimizer had no late
 frame at that place.
 
+With SDK `18ca66d` 2 walks on a warm shader cache had 1 late frame each in the load, 26.8 and
+26.9 ms, and one walk with an empty `shadercache/` had none (84 shaders compiled, 4113 stand-in
+draws). None of the 3 had a wait or a late frame in the 1200 frames. Metal's own cache was warm in
+all of them. A walk while other programs used 9 of the Mac's cores failed with 6 late frames in the
+load and 10 in the 1200 frames ([#106](https://github.com/julian-perge/bustinout-recomp/issues/106)).
+
 Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
 on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of
 every 60th frame.
