@@ -191,8 +191,10 @@ Three modes measure and are not part of `all`. Each takes the options of
   log names a change of draw state that no mark covered. The log is `verify-<label>.log`.
 - `gaps`: three new game walks into a loaded household. The game captures every 60th frame, so
   the time between two captures says how many frames came late. The mode fails when the shader
-  cache was not warm, or when the worst gap at the load of the household is longer than the
-  worst gap of the rest of the walk. The gaps of each walk are in `gaps-<label>.txt`.
+  cache was not warm, or when the worst gap at the load of the household is more than 0.1 s
+  longer than the worst gap of the rest of the walk. The one late frame of the load is accepted
+  ([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)). The gaps of each walk are
+  in `gaps-<label>.txt`.
 
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus.

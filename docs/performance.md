@@ -78,7 +78,9 @@ The gap at the load is still 17 to 41 ms longer than the worst gap of the rest. 
 of the household comes 90 to 94 ms after the frame before it, and the capture of the next frame
 falls in the same gap. A profile of that frame shows the game's render thread in the game's own
 code in the XGRPH section of the XBE, not in the SDK
-([#20](https://github.com/julian-perge/bustinout-recomp/issues/20)).
+([#20](https://github.com/julian-perge/bustinout-recomp/issues/20)). That one late frame is accepted,
+and the XGraphics work stays as it is ([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)).
+`gaps` allows the gap at the load to be up to 0.1 s longer than the worst gap of the rest.
 
 ## macOS, old SDK base
 
