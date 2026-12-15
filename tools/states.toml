@@ -81,7 +81,7 @@ address = 0x00322E8C
 op = "=="
 value = 0
 
-# Same Flash handler stack slot 1, read in live mode after no_overlay: a dialog box (ShowDialog) or context prompt sits above the HUD. Before no_overlay it holds the HUD itself, under the loading screen.
+# Same Flash handler stack slot 1, read in live mode after no_overlay: a dialog box (ShowDialog) or context prompt sits above the HUD. Before no_overlay it holds the HUD itself, under the loading screen. A on the first message makes it read 0 at once and for the next 1200 frames; without A it holds (measured only).
 [live_dialogue]
 type = "u32"
 address = 0x00322E8C
