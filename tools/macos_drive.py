@@ -495,6 +495,7 @@ def walk_household(
     with a FAIL line, when a state did not match or the frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
+    household_walk.note_walk(str(log))
     try:
         with log.open("w", encoding="utf-8") as out:
             bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))

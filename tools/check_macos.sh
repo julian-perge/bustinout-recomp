@@ -49,6 +49,9 @@
 #            must name the command that clears it. Without the mark it must open its launcher,
 #            build its code after PLAY, reach a loaded household, and build nothing on the
 #            second PLAY.
+# all        build, household, pad, firststart, interrupt, tools, update and package. Each walk
+#            into the household adds a line to the file SIMSBO_WALKS names (out/check/walks.txt),
+#            and the round fails when it walked into the household more than 2 times.
 #
 # Every mode that reaches a household (household, package, ab) walks there as household does,
 # through the bridge and up to the first message, and writes the xbe-drive calls of the walk to
@@ -185,11 +188,22 @@ case "$MODE" in
     ab) shift; run_driver ab --save "$SAVE" "$@" ;;
     all)
         rc=0
+        # Each walk into the household costs most of a minute; household_walk.py notes each one.
+        mkdir -p out/check
+        SIMSBO_WALKS="$PWD/out/check/walks.txt"
+        export SIMSBO_WALKS
+        : > "$SIMSBO_WALKS"
         for m in build household pad firststart interrupt tools update package; do
             echo "=== tools/check_macos.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
         done
+        walks="$(wc -l < "$SIMSBO_WALKS" | tr -d ' ')"
+        echo "walks into the household in this round: $walks"
+        if [ "$walks" -gt 2 ]; then
+            echo "FAIL: this round walked into the household $walks times, a round has 2 (household and package): put a new household criterion into the household mode of tools/macos_drive.py, not into a mode with its own walk"
+            rc=1
+        fi
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;

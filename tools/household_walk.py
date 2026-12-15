@@ -217,6 +217,16 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice) -> FrameVerdict:
     return FrameVerdict(loading, still, failures)
 
 
+def note_walk(name: str) -> None:
+    """Add a line for one walk into the household to the file SIMSBO_WALKS names, if it is set.
+
+    A round of checks counts these lines: each walk costs most of a minute.
+    """
+    if path := os.environ.get("SIMSBO_WALKS"):
+        with Path(path).open("a", encoding="utf-8") as out:
+            out.write(name + "\n")
+
+
 class Bridge:
     """xbe-drive for one game process. Every call and its reply go to log.
 
