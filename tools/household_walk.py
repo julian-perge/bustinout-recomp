@@ -3,18 +3,20 @@
 # requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""Walk a new game of The Sims Bustin' Out from the title into a loaded household.
+"""Walk The Sims Bustin' Out from the title into a loaded household.
 
-  household_walk.py --pid N [--to-message] [--log FILE]
+  household_walk.py --pid N [--saved] [--to-message] [--log FILE]
 
 The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) with
 sdk/tools/xbe-drive.py, and only with press and wait on the named states of tools/states.toml,
 or of the file SIMSBO_STATES names. Each press stops at the frame its state holds, so the walk
 takes as long as the game does and has no timed press and no sleep: the few fixed lengths are
-counted in frames of the game. With --to-message it then waits for the first message of the
-household, the dialog box the game stops behind, and for the scene behind it to stand still. Every
-xbe-drive call and its reply go to the log. The drive scripts import this module and stage and
-start the game themselves. Run alone, it walks the game that already runs as process N.
+counted in frames of the game. Without --saved the hard disk is empty and the walk makes a family,
+which the game saves; with --saved it loads the family such a walk saved. With --to-message it then
+waits for the first message of the household, the dialog box the game stops behind, and for the
+scene behind it to stand still. Every xbe-drive call and its reply go to the log. The drive scripts
+import this module and stage and start the game themselves. Run alone, it walks the game that
+already runs as process N.
 """
 
 import argparse
@@ -23,7 +25,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
@@ -97,6 +99,18 @@ NEW_GAME: tuple[Step, ...] = (
     Press("a", "household_loaded", 150, 40),
     # The HUD exists under the loading screen. The loading screen leaves the Flash handler stack
     # about 0.7 s later.
+    Wait("no_overlay", 600),
+)
+# A hard disk with the family that NEW_GAME saved. From the main menu A is the button of each
+# screen up to the household: Select Save, the loading of the save, Create-a-Sim with its confirm
+# icon already selected, "Are you sure?" (YES), the saving and the loading screen. That took 6
+# presses on macOS. save_select does not hold on the way: the front-end field reads 2 on this Select
+# Save (measured only).
+SAVED_GAME: tuple[Step, ...] = (
+    Wait("title", 7200),
+    Press("start", "main_menu", 90, 20),
+    Press("a", "household_loaded", 150, 40),
+    # As in NEW_GAME, the loading screen leaves the Flash handler stack after household_loaded.
     Wait("no_overlay", 600),
 )
 # The first message of the household ("Hey Pat!"). The game waits behind it, so each frame from
@@ -200,13 +214,9 @@ def take(bridge: Bridge, step: Step) -> str:
             return f"{frames} frames with no button"
 
 
-def walk(bridge: Bridge, to_message: bool) -> None:
-    """Walk a new game on an empty hard disk into a loaded household, which saves the family.
-
-    to_message also waits for the first message of the household and leaves it open.
-    """
+def walk(bridge: Bridge, steps: Iterable[Step]) -> None:
+    """Take the steps, such as NEW_GAME or SAVED_GAME and then FIRST_MESSAGE, in turn."""
     bridge.connect()
-    steps = (*NEW_GAME, *FIRST_MESSAGE) if to_message else NEW_GAME
     for step in steps:
         done = take(bridge, step)
         print(f"  [{time.monotonic() - bridge.started:6.1f} s] {done}", flush=True)
@@ -218,13 +228,20 @@ def main() -> int:
     )
     parser.add_argument("--pid", type=int, required=True, help="the process of the game")
     parser.add_argument(
+        "--saved", action="store_true", help="load the family that a walk saved on the hard disk"
+    )
+    parser.add_argument(
         "--to-message", action="store_true", help="wait for the first message of the household"
     )
     parser.add_argument("--log", type=Path, help="the file for xbe-drive calls (default stderr)")
     args = parser.parse_args()
     log = args.log.open("w") if args.log else sys.stderr
     try:
-        walk(Bridge(args.pid, log, lambda: None), args.to_message)
+        steps = SAVED_GAME if args.saved else NEW_GAME
+        walk(
+            Bridge(args.pid, log, lambda: None),
+            (*steps, *(FIRST_MESSAGE if args.to_message else ())),
+        )
     except WalkError as failure:
         print(f"FAIL: household walk: {failure}", flush=True)
         return 1
