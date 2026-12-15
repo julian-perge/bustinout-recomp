@@ -227,6 +227,8 @@ class Game:
     keep runs the game again in the folder of an earlier run, with what that run left there.
     xbe puts these bytes in the stage as assets/default.xbe, in place of the owner's game files.
     quarantined gives the staged files the mark that macOS puts on a download.
+    ready_page keeps the ready page of the first-start build: settings.toml skips the launcher with
+    skip_launcher, because XBE_SKIP_LAUNCHER also starts the game at once after that build.
     """
 
     def __init__(
@@ -243,6 +245,7 @@ class Game:
         launcher_script: str | None = None,
         hdd: Path | None = None,
         keep_captures: bool = False,
+        ready_page: bool = False,
     ) -> None:
         self.keep_captures = keep_captures
         self.binary = Path(binary).resolve()
@@ -258,7 +261,7 @@ class Game:
         self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / self.exe.name
         if not keep:
-            self.fill(code, xbe, settings)
+            self.fill(code, xbe, settings, ready_page)
         if hdd is not None:
             shutil.copytree(hdd, self.stage / "hdd")
         if quarantined:
@@ -304,10 +307,11 @@ class Game:
             }
         )
         command = [str(self.exe)]
-        if launcher_script is None:
+        if launcher_script is None and not ready_page:
             env["XBE_SKIP_LAUNCHER"] = "1"
         else:
             env.pop("XBE_SKIP_LAUNCHER", None)
+        if launcher_script is not None:
             script = self.stage / "launcher.txt"
             script.write_text(launcher_script)
             env["XBE_LAUNCHER_SHOTS"] = str(self.stage)
@@ -326,7 +330,7 @@ class Game:
         self.started = time.time()
         say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
-    def fill(self, code: str, xbe: bytes | None, settings: str | None) -> None:
+    def fill(self, code: str, xbe: bytes | None, settings: str | None, ready_page: bool) -> None:
         """A fresh stage folder.
 
         The game looks for its hard disk, logs and settings beside the executable.
@@ -360,6 +364,8 @@ class Game:
                 + os.environ.get("SIMSBO_SETTINGS", "")
                 + "\n"
             )
+        if ready_page:
+            settings += "skip_launcher = true\n"
         (self.stage / "settings.toml").write_text(settings)
 
     def alive(self) -> bool:
@@ -1478,6 +1484,7 @@ def firststart(args: argparse.Namespace) -> int:
         args.stage,
         {"SIMSBO_STEP": "step.txt", "XBE_VIRTUAL_PAD": "vpad.txt"},
         code="compiler",
+        ready_page=True,
     )
     ok = False
     try:
@@ -1739,6 +1746,7 @@ def tools(args: argparse.Namespace) -> int:
         args.stage,
         {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": "vpad.txt"},
         code="compiler",
+        ready_page=True,
     )
     try:
         if not wait_for(game, r"Game code: no Command Line Tools on this Mac", 60):
