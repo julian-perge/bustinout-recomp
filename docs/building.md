@@ -133,32 +133,44 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 ### tools/check_macos.sh
 
-`tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]`.
+`tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
 
-Every mode that reaches a household walks there the same way. `tools/household_walk.py` presses
-buttons through the game's bridge (`XBE_BRIDGE=1`, `sdk/tools/xbe-drive.py`) until a named state
-of `tools/states.toml` holds, so no press lasts a set time, and it waits for the first message of
-the household. `ab` loads the family that `household` saved, the other modes make one. Each walk
+The modes that reach a household (`household`, `package` and `ab`) walk there the same way.
+`tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
+`sdk/tools/xbe-drive.py`) until a named state of `tools/states.toml` holds, so no press lasts a
+set time. START skips the intro movies, and the walk waits for the first message of the
+household. `ab` loads the family that `household` saved, the other modes make one. Each walk
 writes its xbe-drive calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
-state that did not match. `verify` and `gaps` then close that message and watch the running
-household.
+state that did not match.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
   is built for macOS 12.
-- `household`: the game walks from the title of a new game to a loaded household, and the frame
-  that `xbe-drive frame` takes there is a picture, not a black or flat screen. The check saves it
-  as `household.png`.
+- `household`: one start of the game carries every criterion that needs a household. The game
+  starts in a 1280x720 window with `XBE_PERF=1`, `XBE_STATE_VERIFY=1`, `SIMSBO_PANEL` and
+  `XBE_CAPTURE_PRESENT=1` and its frame captures paused. `$SIMSBO_SETTINGS` does not apply.
+  - The walk goes from the title of a new game to a loaded household. The frame that
+    `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
+    (`household.png`). Then A closes the message, and the household runs 1200 frames.
+  - Frames on time: the game logs each late frame. From the A that loads the household to the
+    end of the first message, at most one frame takes 50 ms or more, and it takes under 110 ms. At
+    most two frames take less. None of the 1200 frames after A is late. A log with no late frame
+    line fails (an SDK older than `05fb35f`), and so does a cold shader cache: run the mode again
+    then. `household-frames.txt` lists every late frame of the run with the part of the run it
+    fell in. [performance.md](performance.md#the-load-of-the-first-household) has the
+    measurements behind the numbers.
+  - Draw state marks: the log names no change of draw state that no mark covered.
+  - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
+    rows of the F1 panel are changed. After each change the picture in the window has the place
+    and size that the settings give it (`display/`). The panel has no HDR row, and Save writes the
+    rows to `settings.toml`.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
   the XINPUT state that the game reads, and START from that gamepad opens the main menu.
-- `display`: in a loaded household the aspect ratio, ultrawide and resolution rows of the F1
-  panel are changed, and after each change the picture in the window has the place and size that
-  the settings give it. The panel has no HDR row, and Save writes the rows to `settings.toml`.
 - `firststart`: the executable with the `compiler` folder and no library builds the library
-  behind its progress window, starts on A from the gamepad, reaches a loaded household, and builds
-  nothing on the second start.
+  behind its progress window, starts on A from the gamepad, reaches the main menu through its
+  bridge (`firststart-menu.png`), and builds nothing on the second start.
 - `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
   the next start carries on. A `default.xbe` of another release makes the game ask and build
   nothing.
@@ -172,8 +184,12 @@ household.
   its launcher, builds the game code after PLAY, reaches a loaded household, and builds nothing on
   the second PLAY.
 
-Three modes measure and are not part of `all`. Each takes the options of
-`tools/macos_drive.py <mode> --help`, and `--label NAME` names its evidence files.
+- `all`: the modes above in this order. Each walk into the household adds a line to
+  `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household
+  more than 2 times: a new criterion that needs a household goes into `household`.
+
+One mode measures and is not part of `all`. It takes the options of
+`tools/macos_drive.py ab --help`, and `--label NAME` names its evidence files.
 
 - `ab`: the game starts on a copy of the save that `household` left in `out/check/household`
   (`$SIMSBO_SAVE_DIR` names another stage folder), goes into the saved household and waits for
@@ -187,53 +203,56 @@ Three modes measure and are not part of `all`. Each takes the options of
   here). A run also fails when the windows of one code do not agree (their medians of `state`
   or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
   numbers.
-- `verify`: a new game walk into a loaded household with `XBE_STATE_VERIFY=1`. It fails when the
-  log names a change of draw state that no mark covered. The log is `verify-<label>.log`.
-- `gaps`: three new game walks into a loaded household. The game captures every 60th frame, so
-  the time between two captures says how many frames came late. The mode fails when the shader
-  cache was not warm, or when the worst gap at the load of the household is more than 0.1 s
-  longer than the worst gap of the rest of the walk. The one late frame of the load is accepted
-  ([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)). The gaps of each walk are
-  in `gaps-<label>.txt`.
 
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus.
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|household|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash after
-`build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and the Direct3D 12
-part of `display` load a saved family.
+`tools/check_windows.sh [build|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]`, from MSYS2 or
+Git Bash after `build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and
+the Direct3D 12 start of `household` load a saved family.
 
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
-- `household [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the
-  title into a loaded household, and the frame that `xbe-drive frame` takes there is not black.
-  The walk saves the family.
-- `display`: the game starts in a 1280x720 window. In Vulkan the intro movie and the loaded
-  household must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
-  rows of the F1 panel are changed. After
-  each change the presented picture must have the place and size that the settings give it. What
-  the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
-  display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
-  row must follow each change, and on an HDR display the white level in the log must follow Paper
-  white and Peak brightness. Save must write the rows to `settings.toml`.
+- `household`: two starts of the game carry every criterion that needs a household, each in a
+  1280x720 window. In each the frame that `xbe-drive frame` takes at the first message is not
+  black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
+  - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
+    which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
+    Resolution and Display mode rows of the F1 panel are changed. After each change the presented
+    picture must have the place and size that the settings give it. What the Ultrawide row says
+    decides what a shape wider than 16:9 must show.
+  - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
+    that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
+    rows are changed: the log and the HDR row must follow each change, and on an HDR display the
+    white level in the log must follow Paper white and Peak brightness.
+  - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
+    `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
+    logs to `household-<renderer>.log`.
+- `household <renderer>`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
+  with the same frame test. The family is saved in `out/check/household-<renderer>`.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
   preset and expects the values it sets, changes the two settings of the Controls page and the
   window settings, and presses PLAY on the virtual controller. The logo, the background and the
   loading picture must come from the disc, the home page must change when the disc is taken away,
   and `launcher/` must hold style sheets, fonts and their licence texts only. After PLAY the `settings.toml` must
-  hold what the launcher showed, and the game is walked into a loaded household. The pictures of
-  the launcher go to the evidence folder as `launcher-*.png`.
-- `perf <renderer> <label>`: the game starts on a copy of that save, goes into the household and
+  hold what the launcher showed, and the game must reach the main menu through its bridge, where
+  the frame is not black (`launcher-menu.png`). It does not walk into a household, so it does not
+  prove that a household loads after PLAY. The pictures of the launcher go to the evidence
+  folder as `launcher-*.png`.
+- `perf <renderer> <label>`: the game starts on a copy of the save of the Vulkan start of
+  `household` (`$SIMSBO_SAVE_DIR` names another stage folder), goes into the household and
   waits behind its first message. The check reads the `perf:` lines of the log and writes their
   median, lowest and highest value to `perf-<label>.json`.
 - `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
   that one game, so both draw the same frames. Some starts land on a frame with 1975 draws where
   the others have about 2078. `--draws 2078` keeps such a run and also gives its medians scaled
   to 2078 draws, and it fails a run more than 20 percent away from 2078.
-- `all`: `build`, then `household` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
+- `all`: `build`, `household` and `launcher`. Each walk into the household adds a line to
+  `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household
+  more than 2 times: a new criterion that needs a household goes into `household`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.
@@ -282,7 +301,7 @@ Environment variables for test runs. Unset is the normal path.
 | --- | --- |
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
-| `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built) |
+| `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built). Also a `perf: late frame` line for each frame whose guest work and present take more than 25 ms at the frame cap of 60 |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
@@ -295,7 +314,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_DEVELOPER_DIR=<folder>` | macOS: the first-start build looks for the compiler in this folder alone |
 | `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
 | `SIMSBO_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). |
-| `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
+| `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
 

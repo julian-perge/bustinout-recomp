@@ -1,31 +1,39 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh ab [options]     (tools/macos_drive.py ab --help lists them)
 #
 # build      ./build.sh with no argument exits 0, and the built SimsBustinOut is a Mach-O
 #            executable that was made from assets/default.xbe. It holds none of the game's
 #            translated code, loads no library from Homebrew and runs on macOS 12.
-# household  The built game boots that XBE on an empty hard disk and is walked from the title
-#            into a loaded household through its bridge (XBE_BRIDGE): tools/household_walk.py
-#            uses only xbe-drive press and wait on the states of tools/states.toml, then waits
-#            for the first message of the household. The frame that xbe-drive frame takes there
-#            must not be black. It is written to <evidence>/household.png, and each xbe-drive
-#            call and reply to <evidence>/household-walk.log. One walk per run; a FAIL line
-#            names the state that did not match.
+# household  The built game boots that XBE on an empty hard disk, and one start checks every
+#            criterion that needs a household. tools/household_walk.py walks it through its
+#            bridge (XBE_BRIDGE), with only xbe-drive press and wait on the states of
+#            tools/states.toml, into a loaded household up to its first message. The frame that
+#            xbe-drive frame takes there must not be black (<evidence>/household.png). A then
+#            closes the message and the household runs 1200 frames.
+#            Frames on time (XBE_PERF): from the A that loads the household to the first message
+#            at most one late frame of 50 ms or more, under 110 ms (the first frame of the
+#            household, #62), and at most two under 50 ms; none in the 1200 frames. A cold shader
+#            cache fails the run. Every late frame of the run goes to
+#            <evidence>/household-frames.txt.
+#            Draw state marks (XBE_STATE_VERIFY): no change of draw state without a mark.
+#            Display rows: the aspect ratio, ultrawide and resolution rows of the F1 panel are
+#            changed (SIMSBO_PANEL), and after each change the picture in the window
+#            (XBE_CAPTURE_PRESENT) must have the place and size that the settings give it
+#            (<evidence>/display/). The panel must have no HDR row, an hdr setting must be logged
+#            as without effect, and Save must write the rows to settings.toml and keep the HDR
+#            keys. A FAIL line names the state that did not match or the rule that broke.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu: the
 #            bridge (XBE_BRIDGE) reads the states title and main_menu of tools/states.toml.
-# display    The game is walked into a loaded household, and the aspect ratio, ultrawide and
-#            resolution rows of the F1 panel are changed there (SIMSBO_PANEL). After each change the
-#            picture in the window (XBE_CAPTURE_PRESENT) must have the place and size that the
-#            settings give it. The panel must have no HDR row, an hdr setting must be logged as
-#            without effect, and Save must write the rows to settings.toml and keep the HDR keys.
 # firststart The game as a player gets it: the executable and the compiler folder, with no
 #            game code library. It must build the library from assets/ behind its progress
-#            window, start on A from the gamepad, reach a loaded household, and build nothing
-#            on the second start.
+#            window, start on A from the gamepad, reach the main menu through its bridge (the
+#            frame there must not be black, <evidence>/firststart-menu.png), and build nothing on
+#            the second start.
 # interrupt  The first-start build is stopped by a quit and then by a kill, and the start
 #            after each must carry on from the files that were done. A default.xbe that is
 #            not the one the game was made from must make the game ask, and build nothing.
@@ -41,16 +49,20 @@
 #            must name the command that clears it. Without the mark it must open its launcher,
 #            build its code after PLAY, reach a loaded household, and build nothing on the
 #            second PLAY.
+# all        build, household, pad, firststart, interrupt, tools, update and package. Each walk
+#            into the household adds a line to the file SIMSBO_WALKS names (out/check/walks.txt),
+#            and the round fails when it walked into the household more than 2 times.
 #
-# Every mode that reaches a household (household, display, firststart, package, ab, verify, gaps)
-# walks there as household does, through the bridge and up to the first message, and writes the
-# xbe-drive calls of the walk to <evidence>/<name>-walk.log. ab loads the family that household
-# saved; the other modes make a family. No walk presses a button for a set time. verify and gaps
-# then close that message and watch the running household.
+# Every mode that reaches a household (household, package, ab) walks there as household does,
+# through the bridge and up to the first message, and writes the xbe-drive calls of the walk to
+# <evidence>/<name>-walk.log. Each walk taps START through the intro. ab loads the family that
+# household saved; the other modes make a family. No walk presses a button for a set time.
+# household then closes that message and watches the running household.
 #
-# SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
-# for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. SIMSBO_STATES names the states.toml that
-# the walks use (default tools/states.toml).
+# SIMSBO_SETTINGS holds lines that every mode but household adds to the settings.toml of its runs,
+# for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. household starts with the settings its
+# display rows need (a 1280x720 window, aspect_ratio 21:9 and the HDR keys) and takes none.
+# SIMSBO_STATES names the states.toml that the walks use (default tools/states.toml).
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.
@@ -168,28 +180,36 @@ case "$MODE" in
     build) check_build ;;
     household) run_driver household ;;
     pad) run_driver pad ;;
-    display) run_driver display ;;
     firststart) run_driver firststart ;;
     interrupt) run_driver interrupt ;;
     tools) run_driver tools ;;
     update) run_driver update ;;
     package) check_package ;;
     ab) shift; run_driver ab --save "$SAVE" "$@" ;;
-    verify) shift; run_driver verify "$@" ;;
-    gaps) shift; run_driver gaps "$@" ;;
     all)
         rc=0
-        for m in build household pad display firststart interrupt tools update package; do
+        # Each walk into the household costs most of a minute; household_walk.py notes each one.
+        mkdir -p out/check
+        SIMSBO_WALKS="$PWD/out/check/walks.txt"
+        export SIMSBO_WALKS
+        : > "$SIMSBO_WALKS"
+        for m in build household pad firststart interrupt tools update package; do
             echo "=== tools/check_macos.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
         done
+        walks="$(wc -l < "$SIMSBO_WALKS" | tr -d ' ')"
+        echo "walks into the household in this round: $walks"
+        if [ "$walks" -gt 2 ]; then
+            echo "FAIL: this round walked into the household $walks times, a round has 2 (household and package): put a new household criterion into the household mode of tools/macos_drive.py, not into a mode with its own walk"
+            rc=1
+        fi
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
     *)
-        echo "usage: tools/check_macos.sh [build|household|pad|display|firststart|interrupt|tools|update|package|all]" >&2
-        echo "       tools/check_macos.sh ab|verify|gaps [options]   (tools/macos_drive.py <mode> --help lists them)" >&2
+        echo "usage: tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]" >&2
+        echo "       tools/check_macos.sh ab [options]   (tools/macos_drive.py ab --help lists them)" >&2
         exit 2
         ;;
 esac
