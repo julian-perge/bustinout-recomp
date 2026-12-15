@@ -160,7 +160,7 @@ class FrameLimits:
 # (#94, #102). Those of the first 5 walks fell in the loading screen. The 3 was seen once, its cause
 # is not known, and the owner kept the limit at 2 (#102). With the game's vertex shader optimizer
 # (SIMSBO_SPLICE_OPTIMIZE=1) the first frame of the household took 95.5 ms (one run). None in the
-# 1200 frames after A closed the message. Frames 3 and 4 of every start are late.
+# 1200 frames after A closed the message. Frame 3 of every start is late, and frame 4 of most.
 MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
 # The same in Vulkan on Windows (RTX 3090 Ti), 2 walks of a new game and 2 of a saved one: 1 late
 # frame in each, 31.7 to 32.6 ms, in the loading screen (#97). A walk before them had 1 of 40.2 ms,
@@ -213,7 +213,8 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLim
     """A text for each rule that the game log breaks.
 
     The rules are for the late frames of the two windows, and for the waits from the start of the
-    load to the end of the settled window.
+    load to the end of the settled window. The sdk counts the waits once a second, so each end of
+    that span is right to a second.
     """
     loading, still = late_frames(log[load]), late_frames(log[settled])
     failures = [
@@ -292,9 +293,9 @@ def list_late_frames(
     )
     if not late_frames(lines):
         print(
-            "FAIL: frames on time: the log has no 'perf: late frame' line, though frames 3 and 4 "
-            "of every start are late: the sdk does not log late frames (it needs 05fb35f or "
-            "later, with XBE_PERF=1)",
+            "FAIL: frames on time: the log has no 'perf: late frame' line, though frame 3 of "
+            "every start is late: the sdk does not log late frames (it needs 05fb35f or later, "
+            "with XBE_PERF=1)",
             flush=True,
         )
         return False
