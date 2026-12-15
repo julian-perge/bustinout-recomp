@@ -142,7 +142,8 @@ buttons through the game's bridge (`XBE_BRIDGE=1`, `sdk/tools/xbe-drive.py`) unt
 of `tools/states.toml` holds, so no press lasts a set time, and it waits for the first message of
 the household. `ab` loads the family that `household` saved, the other modes make one. Each walk
 writes its xbe-drive calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
-state that did not match.
+state that did not match. `verify` and `gaps` then close that message and watch the running
+household.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and

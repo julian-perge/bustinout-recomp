@@ -45,7 +45,8 @@
 # Every mode that reaches a household (household, display, firststart, package, ab, verify, gaps)
 # walks there as household does, through the bridge and up to the first message, and writes the
 # xbe-drive calls of the walk to <evidence>/<name>-walk.log. ab loads the family that household
-# saved; the other modes make a family. No walk presses a button for a set time.
+# saved; the other modes make a family. No walk presses a button for a set time. verify and gaps
+# then close that message and watch the running household.
 #
 # SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
 # for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. SIMSBO_STATES names the states.toml that
