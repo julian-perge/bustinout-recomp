@@ -137,11 +137,19 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
 
+Every mode that reaches a household walks there the same way. `tools/household_walk.py` presses
+buttons through the game's bridge (`XBE_BRIDGE=1`, `sdk/tools/xbe-drive.py`) until a named state
+of `tools/states.toml` holds, so no press lasts a set time, and it waits for the first message of
+the household. `ab` loads the family that `household` saved, the other modes make one. Each walk
+writes its xbe-drive calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
+state that did not match.
+
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
   is built for macOS 12.
-- `household`: the game walks from the title to a loaded household and holds 1000 or more draws
-  per frame. The check saves the frame that reached the screen as `household.png`.
+- `household`: the game walks from the title of a new game to a loaded household, and the frame
+  that `xbe-drive frame` takes there is a picture, not a black or flat screen. The check saves it
+  as `household.png`.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
   the XINPUT state that the game reads, and START from that gamepad opens the main menu.
 - `display`: in a loaded household the aspect ratio, ultrawide and resolution rows of the F1
@@ -191,13 +199,14 @@ of focus.
 ### tools/check_windows.sh
 
 `tools/check_windows.sh [build|household|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash after
-`build.bat`.
+`build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and the Direct3D 12
+part of `display` load a saved family.
 
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
 - `household [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the
-  title into a loaded household, and the frame it presents there is not black. The walk saves
-  the family.
+  title into a loaded household, and the frame that `xbe-drive frame` takes there is not black.
+  The walk saves the family.
 - `display`: the game starts in a 1280x720 window. In Vulkan the intro movie and the loaded
   household must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
   rows of the F1 panel are changed. After
@@ -282,7 +291,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |
 | `XBE_DEVELOPER_DIR=<folder>` | macOS: the first-start build looks for the compiler in this folder alone |
 | `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
-| `SIMSBO_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk the menus with it |
+| `SIMSBO_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). |
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |

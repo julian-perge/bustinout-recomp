@@ -15,7 +15,8 @@
 #            names the state that did not match.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
-#            and START from that pad alone must take the game from the title to the main menu.
+#            and START from that pad alone must take the game from the title to the main menu: the
+#            bridge (XBE_BRIDGE) reads the states title and main_menu of tools/states.toml.
 # display    The game is walked into a loaded household, and the aspect ratio, ultrawide and
 #            resolution rows of the F1 panel are changed there (SIMSBO_PANEL). After each change the
 #            picture in the window (XBE_CAPTURE_PRESENT) must have the place and size that the
@@ -41,9 +42,14 @@
 #            build its code after PLAY, reach a loaded household, and build nothing on the
 #            second PLAY.
 #
+# Every mode that reaches a household (household, display, firststart, package, ab, verify, gaps)
+# walks there as household does, through the bridge and up to the first message, and writes the
+# xbe-drive calls of the walk to <evidence>/<name>-walk.log. ab loads the family that household
+# saved; the other modes make a family. No walk presses a button for a set time.
+#
 # SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
 # for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. SIMSBO_STATES names the states.toml that
-# household walks with (default tools/states.toml).
+# the walks use (default tools/states.toml).
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.

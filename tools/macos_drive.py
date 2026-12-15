@@ -27,26 +27,26 @@ It checks the place and size of the picture in the window after each change (XBE
 that the panel has no HDR row, that an hdr setting is logged as without effect, and that Save
 writes the rows to settings.toml and keeps the HDR keys.
 
-household walks with household_walk.py, through the bridge of the game (XBE_BRIDGE): xbe-drive
-presses that stop when a state of tools/states.toml holds (SIMSBO_STATES names another file),
-then the first message of the household, then xbe-drive frame. The xbe-drive calls and replies
-go to <evidence>/household-walk.log. The other modes walk with the pad pulses below.
+Every mode that reaches a household walks there with household_walk.py, through the bridge of the
+game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
+(SIMSBO_STATES names another file), then the first message of the household, then xbe-drive frame.
+The xbe-drive calls and replies of a walk go to a file <name>-walk.log in the evidence folder. ab
+starts on the hard disk that household left and loads its family; the other modes make a family.
 
 SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
 example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
 
 The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
-for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), SIMSBO_STEP
-sends pad pulses, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TRACE logs the
+for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), XBE_BRIDGE
+answers xbe-drive, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TRACE logs the
 XINPUT state the game reads. macOS asks the owner for Screen Recording and Accessibility
 permission before screencapture or synthetic key events work, and this check must run unattended.
 
 Each run uses a fresh stage folder: a copy of the binary with an empty hard disk beside it, so
-the walk always starts with no save.
+the walk starts with no save. ab copies the hard disk that household left there instead.
 """
 
 import argparse
-import contextlib
 import importlib
 import itertools
 import json
@@ -104,8 +104,6 @@ MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
 # Create-a-Sim 328 to 480 and a loaded household more than 2000.
-TITLE_MAX_DRAWS = 25
-MENU_MIN_DRAWS = 40
 HOUSE_MIN_DRAWS = 1000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
@@ -276,8 +274,6 @@ class Game:
                 ],
                 check=True,
             )
-        self.step = self.stage / "step.txt"
-        self.step.write_text("NONE")
         self.vpad = self.stage / "vpad.txt"
         self.cap = self.stage / "cap"
         self.log = self.stage / log
@@ -412,19 +408,6 @@ class Game:
             shutil.rmtree(old, ignore_errors=True)
         return done[-12:]
 
-    def draws(self, last: int = 1) -> list[int]:
-        """Draw calls of the newest captured frames, one number per frame."""
-        found = []
-        for d in self.captures()[-last:]:
-            with contextlib.suppress(OSError):
-                found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
-        return found
-
-    def frame(self) -> Path | None:
-        """The newest captured picture, or None."""
-        done = self.captures()
-        return done[-1] / "final.bmp" if done else None
-
     def pause_captures(self, paused: bool) -> None:
         if paused:
             (self.cap / "pause").write_text("")
@@ -452,11 +435,6 @@ class Game:
             return None
         return folder
 
-    def press(self, token: str, hold: float = 2.0) -> None:
-        self.step.write_text(token)
-        time.sleep(hold)
-        self.step.write_text("NONE")
-
     def stop(self) -> None:
         if self.alive():
             self.proc.send_signal(signal.SIGTERM)
@@ -476,109 +454,11 @@ def save_png(bmp: Path, png: Path) -> tuple[bool, str]:
     return picture_verdict(load(png))
 
 
-def observe(game: Game) -> tuple[str, int, Path | None]:
-    """(state, draws per frame, frame path). The state adds the draw count to the colour facts."""
-    path = game.frame()
-    draws = (game.draws() or [0])[-1]
-    if path is None:
-        return "noframe", draws, None
-    try:
-        state = classify(load(path))
-    except OSError:
-        return "noframe", draws, None
-    if state == "blue":
-        state = "title" if draws < TITLE_MAX_DRAWS else "menu"
-    return state, draws, path
-
-
 def count_draws(folder: Path) -> int:
     try:
         return len(DRAW_RE.findall((folder / "frame.txt").read_text(errors="replace")))
     except OSError:
         return 0
-
-
-def walk_to_household(
-    game: Game,
-    evidence: Path,
-    attempt: int,
-    shot: str = "household.png",
-    to_message: bool = False,
-) -> bool:
-    """True when the walk reached a loaded household and its frame was saved."""
-    deadline = time.time() + 480
-    last_press, last_state = 0.0, None
-    past_menus = cas_right = False
-    house_since = None
-    while time.time() < deadline:
-        if not game.alive():
-            say(f"FAIL: the game exited with code {game.proc.returncode} during the walk")
-            return False
-        if line := game.trapped():
-            say(f"FAIL: the game log reports a crash: {line.strip()}")
-            return False
-        state, draws, path = observe(game)
-        if state != last_state:
-            say(f"  [{time.time() - game.started:6.1f} s] screen: {state}, {draws} draws per frame")
-            last_state = state
-            if path is not None:
-                shutil.copy2(path, game.stage / f"walk_{attempt}_{state}.bmp")
-        now = time.time()
-        if to_message and state in ("house", "dialogue") and draws >= HOUSE_MIN_DRAWS:
-            house_since = house_since or now
-            recent = game.draws(5)
-            if (
-                state == "dialogue"
-                and path is not None
-                and len(recent) == 5
-                and min(recent) >= HOUSE_MIN_DRAWS
-            ):
-                save_png(path, evidence / shot)
-                say(
-                    "PASS: loaded household with its first message open, "
-                    f"{recent} draws in the last 5 captured frames"
-                )
-                return True
-            if now - house_since > 120:
-                say("FAIL: the household showed no message in 120 s")
-                return False
-            time.sleep(0.5)
-            continue
-        if state == "house" and draws >= HOUSE_MIN_DRAWS and path is not None:
-            house_since = house_since or now
-            recent = game.draws(5)
-            if now - house_since >= 6 and len(recent) == 5 and min(recent) >= HOUSE_MIN_DRAWS:
-                ok, text = save_png(path, evidence / shot)
-                if not ok:
-                    say(f"FAIL: the household frame is not a picture: {text}")
-                    return False
-                say(f"PASS: loaded household, {recent} draws in the last 5 captured frames")
-                say(f"PASS: household frame is a picture ({text})")
-                say(f"PASS: wrote {evidence / shot}")
-                return True
-        else:
-            house_since = None
-        if now - last_press < 4.0:
-            time.sleep(0.5)
-            continue
-        if state in ("cas", "question", "name"):
-            past_menus = True
-        if state in ("intro", "title") and not past_menus:
-            game.press("START")
-        elif state in ("menu", "name", "question", "dialogue"):
-            game.press("A")
-        elif state == "cas":
-            if not cas_right:
-                game.press("RIGHTx3")
-                cas_right = True
-            else:
-                game.press("A")
-        else:
-            time.sleep(0.5)
-            continue
-        last_press = time.time()
-    say(f"FAIL: no loaded household after 480 s (last screen: {last_state})")
-    return False
 
 
 def why_stopped(game: Game) -> str | None:
@@ -590,6 +470,39 @@ def why_stopped(game: Game) -> str | None:
     return None
 
 
+def walk_household(
+    game: Game,
+    log: Path,
+    shot: Path,
+    from_save: bool = False,
+    then: tuple[household_walk.Step, ...] = (),
+) -> bool:
+    """Walk the game into its household with the first message open, and test the frame there.
+
+    The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
+    a family, which the game saves. The steps then follow the walk. The frame goes to shot and each
+    xbe-drive call and reply to log. False, with a FAIL line, when a state did not match or the
+    frame is not a picture.
+    """
+    start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
+    try:
+        with log.open("w", encoding="utf-8") as out:
+            bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
+            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE, *then))
+            bridge.frame(shot)
+    except household_walk.WalkError as failure:
+        say(f"FAIL: household walk: {failure}")
+        return False
+    say("PASS: loaded household with its first message open")
+    ok, text = picture_verdict(load(shot))
+    if not ok:
+        say(f"FAIL: the household frame is not a picture: {text}")
+        return False
+    say(f"PASS: household frame is a picture ({text})")
+    say(f"PASS: wrote {shot}")
+    return True
+
+
 def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -597,24 +510,11 @@ def household(args: argparse.Namespace) -> int:
     shot.unlink(missing_ok=True)
     game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
     try:
-        with (evidence / "household-walk.log").open("w") as log:
-            bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
-            household_walk.walk(bridge, to_message=True)
-            bridge.frame(shot)
-    except household_walk.WalkError as failure:
-        say(f"FAIL: household walk: {failure}")
-        return 1
+        ok = walk_household(game, evidence / "household-walk.log", shot)
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "household.log")
-    say("PASS: loaded household with its first message open")
-    ok, text = picture_verdict(load(shot))
-    if not ok:
-        say(f"FAIL: the household frame is not a picture: {text}")
-        return 1
-    say(f"PASS: household frame is a picture ({text})")
-    say(f"PASS: wrote {shot}")
-    return 0
+    return 0 if ok else 1
 
 
 PERF_FRAME_RE = re.compile(
@@ -761,14 +661,17 @@ def ab(args: argparse.Namespace) -> int:
     game = Game(
         args.bin,
         args.stage,
-        {"SIMSBO_STEP": "step.txt", "XBE_PERF": "1"},
+        {"XBE_BRIDGE": "1", "XBE_PERF": "1"},
         hdd=save / "hdd",
         settings=settings,
         keep_captures=True,
     )
     try:
-        if not walk_to_household(
-            game, evidence, 1, shot=f"ab-{args.label}-walk.png", to_message=True
+        if not walk_household(
+            game,
+            evidence / f"ab-{args.label}-walk.log",
+            evidence / f"ab-{args.label}-walk.png",
+            from_save=True,
         ):
             return 1
         first = game.capture_now()
@@ -914,17 +817,21 @@ def ab(args: argparse.Namespace) -> int:
 
 VERIFY_ON = "render thread: XBE_STATE_VERIFY"
 UNMARKED = "changed with no mark"
-VERIFY_STAY_SECONDS = 20
+# 20 s at the frame cap of 60
+VERIFY_STAY_FRAMES = 1200
 
 
 def verify(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
-    game = Game(args.bin, args.stage, {"SIMSBO_STEP": "step.txt", "XBE_STATE_VERIFY": "1"})
+    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1", "XBE_STATE_VERIFY": "1"})
     try:
-        walked = walk_to_household(game, evidence, 1, shot=f"verify-{args.label}.png")
-        if walked:
-            time.sleep(VERIFY_STAY_SECONDS)
+        walked = walk_household(
+            game,
+            evidence / f"verify-{args.label}-walk.log",
+            evidence / f"verify-{args.label}.png",
+            then=(household_walk.Hold(VERIFY_STAY_FRAMES),),
+        )
         stopped = not game.alive() or game.trapped() is not None
     finally:
         game.stop()
@@ -947,7 +854,7 @@ def verify(args: argparse.Namespace) -> int:
         return 1
     say(
         f"PASS: no line with '{UNMARKED}' in {len(lines)} log lines of a new game walk into the "
-        f"household and {VERIFY_STAY_SECONDS} s there"
+        f"household and {VERIFY_STAY_FRAMES} frames there"
     )
     say(f"PASS: wrote {evidence / f'verify-{args.label}.log'}")
     return 0
@@ -1000,11 +907,15 @@ def gaps_of_one_walk(args: argparse.Namespace, number: int, out: list[str]) -> W
     game = Game(
         args.bin,
         args.stage,
-        {"SIMSBO_STEP": "step.txt", "XBE_PERF": "1"},
+        {"XBE_BRIDGE": "1", "XBE_PERF": "1"},
         keep_captures=True,
     )
     try:
-        walked = walk_to_household(game, evidence, number, shot=f"gaps-{args.label}-{number}.png")
+        walked = walk_household(
+            game,
+            evidence / f"gaps-{args.label}-{number}-walk.log",
+            evidence / f"gaps-{args.label}-{number}.png",
+        )
         rows = capture_timeline(game) if walked else []
     finally:
         game.stop()
@@ -1277,9 +1188,13 @@ class VirtualPad:
 
 def pad(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    for name in ("pad-trace.txt", "pad-menu.png", "pad-real-seen.txt"):
+    for name in ("pad-trace.txt", "pad-menu.png", "pad-real-seen.txt", "pad-walk.log"):
         (evidence / name).unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, {"XBE_VIRTUAL_PAD": "vpad.txt", "XBE_PAD_TRACE": "1"})
+    game = Game(
+        args.bin,
+        args.stage,
+        {"XBE_VIRTUAL_PAD": "vpad.txt", "XBE_PAD_TRACE": "1", "XBE_BRIDGE": "1"},
+    )
     try:
         return pad_run(game, evidence)
     finally:
@@ -1388,46 +1303,55 @@ def pad_run(game: Game, evidence: Path) -> int:
         f"triggers): {evidence / 'pad-trace.txt'}"
     )
 
-    # The game acts on the pad: START from the virtual pad alone leaves the title for the main menu.
-    deadline = time.time() + 240
-    seen_title = False
+    # The game acts on the pad: START from the virtual pad alone takes the title to the main menu.
+    # The bridge reads the states of tools/states.toml and counts the frames; it presses nothing.
     since = len(game.lines())
-    while time.time() < deadline:
-        if not game.alive():
-            say(f"FAIL: the game exited with code {game.proc.returncode}")
-            return 1
-        state, _draws, path = observe(game)
-        recent = game.draws(3)
-        if recent and recent[-1] < TITLE_MAX_DRAWS:
-            seen_title = True
-        if pressed := other_buttons(game, port, since):
-            say(
-                "FAIL: another controller pressed a button during the START test, so the test "
-                f"proves nothing: {pressed[0]}"
-            )
-            say("      Leave the real pad alone while this check runs, then run it again.")
-            return 1
-        if seen_title and len(recent) == 3 and min(recent) >= MENU_MIN_DRAWS and path is not None:
-            ok, text = save_png(path, evidence / "pad-menu.png")
-            if not ok:
-                say(f"FAIL: the frame after START is not a picture: {text}")
-                return 1
-            say(
-                f"PASS: START from the virtual pad took the game past the title: {recent} draws "
-                f"per frame, screen '{state}'"
-            )
-            say(f"PASS: wrote {evidence / 'pad-menu.png'} ({text})")
-            return 0
-        if state in ("intro", "title", "noframe"):
-            vpad.send({**NEUTRAL, "buttons": ["start"]})
-            time.sleep(0.3)
-            vpad.send(NEUTRAL)
-        time.sleep(3)
+    menu = evidence / "pad-menu.png"
+    try:
+        with (evidence / "pad-walk.log").open("w", encoding="utf-8") as log:
+            bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
+            bridge.connect()
+            household_walk.take(bridge, household_walk.Wait("title", 7200))
+            presses = start_to_menu(vpad, bridge)
+            bridge.frame(menu)
+    except household_walk.WalkError as failure:
+        say(f"FAIL: START from the virtual pad did not take the game to the main menu: {failure}")
+        return 1
+    if pressed := other_buttons(game, port, since):
+        say(
+            "FAIL: another controller pressed a button during the START test, so the test "
+            f"proves nothing: {pressed[0]}"
+        )
+        say("      Leave the real pad alone while this check runs, then run it again.")
+        return 1
+    ok, text = picture_verdict(load(menu))
+    if not ok:
+        say(f"FAIL: the frame after START is not a picture: {text}")
+        return 1
     say(
-        "FAIL: START from the virtual pad did not take the game from the title to the main menu "
-        "in 240 s"
+        "PASS: START from the virtual pad took the game from the title to the main menu "
+        f"(state main_menu after {presses} presses)"
     )
-    return 1
+    say(f"PASS: wrote {menu} ({text})")
+    return 0
+
+
+def start_to_menu(vpad: VirtualPad, bridge: household_walk.Bridge, tries: int = 20) -> int:
+    """Press START on the virtual pad until the state main_menu holds. The number of presses.
+
+    Each press is held for PRESS_FRAMES frames of the game, and the next one comes when the menu
+    did not show in 90 frames more.
+    """
+    for n in range(1, tries + 1):
+        if vpad.send({**NEUTRAL, "buttons": ["start"]}) is None:
+            raise household_walk.WalkError("the game did not take START from the virtual pad")
+        frames = str(household_walk.PRESS_FRAMES)
+        held = bridge.matched("wait", "--until", "main_menu", "--frames", frames)
+        if vpad.send(NEUTRAL) is None:
+            raise household_walk.WalkError("the game did not take the release of START")
+        if held or bridge.matched("wait", "--until", "main_menu", "--frames", "90"):
+            return n
+    raise household_walk.WalkError(f"state main_menu did not match after {tries} presses of START")
 
 
 def progress_verdict(bmp: Path) -> tuple[bool, str]:
@@ -1482,7 +1406,7 @@ def firststart(args: argparse.Namespace) -> int:
     game = Game(
         args.bin,
         args.stage,
-        {"SIMSBO_STEP": "step.txt", "XBE_VIRTUAL_PAD": "vpad.txt"},
+        {"XBE_BRIDGE": "1", "XBE_VIRTUAL_PAD": "vpad.txt"},
         code="compiler",
         ready_page=True,
     )
@@ -1552,23 +1476,12 @@ def firststart(args: argparse.Namespace) -> int:
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
         say("PASS: A on the gamepad started the game from the ready page")
-        ok = walk_to_household(game, evidence, 1, shot="firststart-household.png")
+        ok = walk_household(
+            game, evidence / "firststart-walk.log", evidence / "firststart-household.png"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "firststart.log")
-    # The walk can miss a screen. The game code is built by now, so a new try only walks again.
-    for attempt in (2, 3):
-        if ok:
-            break
-        say(f"--- household walk, attempt {attempt} of 3 ---")
-        shutil.rmtree(game.stage / "hdd", ignore_errors=True)
-        game = Game(
-            args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log"
-        )
-        try:
-            ok = walk_to_household(game, evidence, attempt, shot="firststart-household.png")
-        finally:
-            game.stop()
     if not ok:
         return 1
     game = Game(args.bin, args.stage, {}, keep=True, log="second.log")
@@ -1625,7 +1538,7 @@ def launcherstart(args: argparse.Namespace) -> int:
     game = Game(
         args.bin,
         args.stage,
-        {"SIMSBO_STEP": "step.txt"},
+        {"XBE_BRIDGE": "1"},
         code="compiler",
         launcher_script=LAUNCHER_FIRST_PLAY,
     )
@@ -1672,22 +1585,12 @@ def launcherstart(args: argparse.Namespace) -> int:
             say("FAIL: PLAY did not start the game after the build")
             return 1
         say("PASS: PLAY started the game after the build")
-        ok = walk_to_household(game, evidence, 1, shot="launcher-household.png")
+        ok = walk_household(
+            game, evidence / "launcher-walk.log", evidence / "launcher-household.png"
+        )
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "launcher.log")
-    for attempt in (2, 3):
-        if ok:
-            break
-        say(f"--- household walk, attempt {attempt} of 3 ---")
-        shutil.rmtree(game.stage / "hdd", ignore_errors=True)
-        game = Game(
-            args.bin, args.stage, {"SIMSBO_STEP": "step.txt"}, keep=True, log=f"walk{attempt}.log"
-        )
-        try:
-            ok = walk_to_household(game, evidence, attempt, shot="launcher-household.png")
-        finally:
-            game.stop()
     if not ok:
         return 1
     game = Game(
@@ -2192,24 +2095,21 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
 def display(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve() / "display"
     evidence.mkdir(parents=True, exist_ok=True)
-    env = {"SIMSBO_STEP": "step.txt", "SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1"}
-    for attempt in (1, 2, 3):
-        say(f"--- household walk, attempt {attempt} of 3 ---")
-        game = Game(
-            args.bin,
-            args.stage,
-            env,
-            settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS,
-        )
-        try:
-            walked = walk_to_household(game, evidence, attempt)
-            ok = walked and display_rows(game, Panel(game), evidence)
-        finally:
-            game.stop()
+    env = {"XBE_BRIDGE": "1", "SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1"}
+    game = Game(
+        args.bin,
+        args.stage,
+        env,
+        settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS,
+    )
+    try:
+        ok = walk_household(
+            game, evidence / "display-walk.log", evidence / "household.png"
+        ) and display_rows(game, Panel(game), evidence)
+    finally:
+        game.stop()
         shutil.copy2(game.log, evidence / "display.log")
-        if walked:
-            return 0 if ok else 1
-    return 1
+    return 0 if ok else 1
 
 
 def at_least_one(text: str) -> int:

@@ -36,7 +36,8 @@
 #            PLAY the settings.toml must hold what the launcher showed, and the game is walked into
 #            a loaded household. The pictures go to <evidence>/launcher-*.png.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that
-#            "household vulkan" left, goes into the household and waits for its first message.
+#            "household vulkan" left, loads its family and waits for the first message of the
+#            household.
 #            The game waits behind that message, so every run draws the same scene. Two runs
 #            do not draw the same frames: the Sims stand as they were when the message opened.
 #            The check reads the lines the game logs once a second with XBE_PERF and writes
@@ -59,6 +60,12 @@
 #            no_draw_reuse (only that speed-up changes. The default is both in vulkan and
 #            no_state_dirty in d3d12, which reused the state of the draw before already).
 # all        build, then household in vulkan and in d3d12, then display, then launcher.
+#
+# Every mode that reaches a household walks there as household does, through the bridge and up
+# to the first message, and writes the xbe-drive calls of the walk to <evidence>/<name>-walk.log
+# (display: <evidence>/display/<renderer>-walk.log). perf, ab and the Direct3D 12 part of display
+# load a family that a walk saved; the other walks make one. No walk presses a button for a set
+# time.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence
 # when that is unset. Each mode prints PASS or FAIL lines and exits 0 only when every
