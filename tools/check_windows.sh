@@ -26,7 +26,8 @@
 #            must show.
 #            Frames on time in Vulkan (XBE_PERF, #97): from the A that loads the household to the
 #            first message no late frame of 50 ms or more and at most one under 50 ms (the loading
-#            screen); none in the 1200 frames. A cold shader cache fails the run.
+#            screen); none in the 1200 frames. A cold shader cache fails the run. The window stays
+#            on top of the others, without the focus, while it is measured (XboxXBERecomp#91).
 #            Direct3D 12, on a copy of that save and on a display that Windows runs in HDR when one
 #            is connected: the walk loads the saved family, and the game must draw with Direct3D
 #            12. The HDR rows are changed: the swap chain line of the log and the status line of

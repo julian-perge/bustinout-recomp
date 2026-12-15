@@ -37,9 +37,11 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
   With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). So the rule of
   `household` is no frame of 50 ms or more and at most 1 under 50 ms in the load, and none in the
   1200 frames.
-- Vulkan can also lock at 40 fps for a whole run: every second frame then waits 33 to 46 ms in the
-  present, and the rule fails with hundreds of late frames. 3 of 11 checks had it that day. The
-  cause is not known ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)).
+- A Vulkan window that another window covers can lock at 40 fps: every second frame then waits 33
+  to 46 ms for the GPU. It comes and goes
+  ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
+  4 of 4 covered starts had it and 0 of 4 starts with the window on top. So the check keeps the
+  Vulkan window on top of the others, without the focus, for the walk and the 1200 frames.
 - Direct3D 12: the SDK compiles the HLSL of a shader on the render thread when a draw first needs
   it, and keeps nothing on disk, so each start compiles again
   ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of

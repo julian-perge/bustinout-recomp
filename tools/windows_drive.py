@@ -1427,13 +1427,18 @@ def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.M
     return None
 
 
+def keep_on_top(hwnd: int, on: bool) -> None:
+    """Show the window above all others, or let others cover it again. It never takes the focus."""
+    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    user32().SetWindowPos(hwnd, HWND_TOPMOST if on else HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+
+
 def window_shot(game: Game, png: Path) -> Picture | None:
     hwnds = game.windows()
     if not hwnds:
         return None
     hwnd = hwnds[0]
-    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-    user32().SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+    keep_on_top(hwnd, True)
     try:
         time.sleep(1.0)
         rect, origin = wintypes.RECT(), wintypes.POINT(0, 0)
@@ -1444,7 +1449,7 @@ def window_shot(game: Game, png: Path) -> Picture | None:
             all_screens=True,
         ).convert("RGB")
     finally:
-        user32().SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        keep_on_top(hwnd, False)
     shot.save(png)
     return np.asarray(shot).astype(int)
 
@@ -1909,11 +1914,16 @@ def household(args: argparse.Namespace) -> int:
     settled = False
     try:
         if intro_fills(game, pictures):
-            # Each frame capture makes a late frame of its own.
+            # Each frame capture makes a late frame of its own. A Vulkan window that another window
+            # covers can wait 33 ms in every second present (XboxXBERecomp#91).
             game.pause_captures(True)
+            for hwnd in game.windows():
+                keep_on_top(hwnd, True)
             settled = walk_household(
                 game, walk_log, evidence / "household-vulkan.png", before=mark
             ) and close_message(game, walk_log, mark)
+            for hwnd in game.windows():
+                keep_on_top(hwnd, False)
         end = len(game.lines())
         game.pause_captures(False)
         ok = settled and check_renderer(game, "vulkan") and display_vulkan(game, pictures)

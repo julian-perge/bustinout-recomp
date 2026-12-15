@@ -227,7 +227,8 @@ the Direct3D 12 start of `household` load a saved family.
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
   - Frames on time in Vulkan: the same rule as on macOS, but at most one late frame under 50 ms in
-    the load. On a cold shader cache run the mode again.
+    the load. On a cold shader cache run the mode again. The game window stays on top of the others
+    while it is measured, without the focus.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
