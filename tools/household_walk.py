@@ -134,16 +134,13 @@ CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
 LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
-# The late frames of the load in 8 new game walks on macOS (M2 Pro, warm shader cache, frame
-# captures paused): the loading screen 26 to 35 ms, and the first frame of the household, 82 to
-# 85 ms in a 1280x960 window and 95 to 97 ms in the 1280x720 window of the check (16 vertex shader
-# splices in one frame, accepted in #62). The 1280x960 walks had one more about 5 s later, before
-# the first message, 27 to 30 ms. None in the 1200 frames after A closed the message (and none in
-# 3600, one run). Frames 3 and 4 of every start are late. Windows is not checked: one walk there
-# had 2 frames of 79 and 86 ms at the load (XboxXBERecomp#87).
+# The late frames of the load in 5 walks of the household check on macOS (M2 Pro, 1280x720 window,
+# warm shader cache, frame captures paused): 0, 1, 1, 1 and 2, each 25.2 to 38.9 ms, in the
+# loading screen (#94). With the game's vertex shader optimizer (SIMSBO_SPLICE_OPTIMIZE=1) the
+# first frame of the household took 95.5 ms (one run). None in the 1200 frames after A closed the
+# message. Frames 3 and 4 of every start are late. Windows is not checked (#97): one walk there
+# had 2 frames of 79 and 86 ms at the load, before the optimizer went (XboxXBERecomp#87).
 LONG_MS = 50.0
-LONG_MAX = 1
-LONG_UNDER_MS = 110.0
 SHORT_MAX = 2
 
 
@@ -192,22 +189,16 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice) -> FrameVerdict:
             "the log has no 'perf: late frame' line, though frames 3 and 4 of every start are "
             "late: the sdk does not log late frames (it needs 05fb35f or later, with XBE_PERF=1)"
         )
-    long = [f for f in loading if f.ms >= LONG_MS]
-    if len(long) > LONG_MAX:
-        failures.append(
-            f"{len(long)} frames of {LONG_MS:g} ms or more in the load of the household, at most "
-            f"{LONG_MAX} (its first frame, #62)"
-        )
     failures += [
-        f"frame {f.frame} took {f.ms} ms in the load of the household, the first frame of the "
-        f"household takes under {LONG_UNDER_MS:g} ms"
-        for f in long
-        if f.ms >= LONG_UNDER_MS
+        f"frame {f.frame} took {f.ms} ms in the load of the household, none of {LONG_MS:g} ms "
+        "or more allowed (#94)"
+        for f in loading
+        if f.ms >= LONG_MS
     ]
-    if (short := len(loading) - len(long)) > SHORT_MAX:
+    if (short := sum(f.ms < LONG_MS for f in loading)) > SHORT_MAX:
         failures.append(
             f"{short} late frames under {LONG_MS:g} ms in the load of the household, at most "
-            f"{SHORT_MAX} (the loading screen and the one before the first message)"
+            f"{SHORT_MAX} (the loading screen)"
         )
     if still:
         failures.append(

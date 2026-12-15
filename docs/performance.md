@@ -68,7 +68,8 @@ the SDK logs each frame whose guest work and present take more than 25 ms at the
 the frame captures, because each capture makes a late frame of its own, about 0.2 s.
 
 The late frames of one new game walk, 4 runs on 2026-12-15 on the M2 Pro, release build, warm
-shader cache:
+shader cache, before the change of
+[#94](https://github.com/julian-perge/bustinout-recomp/issues/94):
 
 | Part of the walk | Late frames | Time of each |
 | --- | --- | --- |
@@ -79,21 +80,30 @@ shader cache:
 | About 5 s later, before the first message | 1 | 27 to 30 ms |
 | 1200 frames after A closed the first message | 0 (0 in 3600 frames, one run) | |
 
-The first frame of the household holds 16 vertex shader splices of the game's XGraphics code
-(a trial build logged them, one run). That one late frame is accepted
-([#62](https://github.com/julian-perge/bustinout-recomp/issues/62)). With `XBE_STATE_VERIFY=1`
-and the display switches the walk had the same late frames.
+The first frame of the household held 16 vertex shader splices of the game's XGraphics code
+(a trial build logged them, one run), and the game optimized each spliced shader.
+`src/game/hooks.cpp` now passes optimize 0 to `XGSpliceVertexShaders`, so the splice only
+copies the fragments ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)).
+The host driver compiles each shader again, so the Xbox optimizer bought nothing on the host. On
+a scripted 5 minute route the splices took 486 ms with the optimizer and 0 ms without, and the
+late frames that were mostly splices went from 6 to 0 (a trial build timed them, one run each).
+Without a frame cap the household ran at 303 fps with the optimizer, and at 297 and 300.5 fps
+without. `SIMSBO_SPLICE_OPTIMIZE=1` turns the optimizer back on.
+
+Every spliced shader is new to the host shader cache after this change, so the first run of a
+stage compiles host shaders and has late frames of its own. Measure on the run after it.
 
 The rule of `household`: from the A that loads the household to the end of the first message,
-at most one frame of 50 ms or more, and under 110 ms, and at most 2 frames under 50 ms. None of
-the 1200 frames after A closed the first message is late.
+no frame of 50 ms or more and at most 2 frames under 50 ms. None of the 1200 frames after A
+closed the first message is late.
 
-4 runs of `tools/check_macos.sh household` on 2026-12-15 passed. Each had 2 late frames in the
-load: the loading screen at 27.3 to 35.3 ms and the first frame of the household at 94.8 to
-97.0 ms. None had the late frame before the first message, and none had a late frame in the 1200
-frames. The first frame of the household takes about 12 ms longer in the check than in the 4
-walks above. The cause is not known; the check starts in a 1280x720 window with the display
-switches, the walks in a 1280x960 window.
+5 walks of the check on 2026-12-15 passed, 4 runs of `tools/check_macos.sh household` and one of
+`all`, each with a warm shader cache (0 shaders compiled, 75 read). They had 0, 1, 1, 1 and 2
+late frames in the load, all in the loading screen, 25.2 to 38.9 ms. None had a late frame in the
+1200 frames. With `SIMSBO_SPLICE_OPTIMIZE=1` the run failed: the loading screen took 31.9 ms and
+the first frame of the household 95.5 ms. Frame 1174 of that walk, before the load, took 73.5 ms.
+The table has the start of Create-a-Sim there, and the runs without the optimizer had no late
+frame at that place.
 
 Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
 on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of

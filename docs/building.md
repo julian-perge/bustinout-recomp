@@ -155,11 +155,11 @@ state that did not match.
     `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
   - Frames on time: the game logs each late frame. From the A that loads the household to the
-    end of the first message, at most one frame takes 50 ms or more, and it takes under 110 ms. At
-    most two frames take less. None of the 1200 frames after A is late. A log with no late frame
-    line fails (an SDK older than `05fb35f`), and so does a cold shader cache: run the mode again
-    then. `household-frames.txt` lists every late frame of the run with the part of the run it
-    fell in. [performance.md](performance.md#the-load-of-the-first-household) has the
+    end of the first message, no frame takes 50 ms or more, and at most two frames take less.
+    None of the 1200 frames after A is late. A log with no late frame line fails (an SDK older
+    than `05fb35f`), and so does a cold shader cache: run the mode again then.
+    `household-frames.txt` lists every late frame of the run with the part of the run it fell
+    in. [performance.md](performance.md#the-load-of-the-first-household) has the
     measurements behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution

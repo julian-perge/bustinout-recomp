@@ -568,11 +568,10 @@ def frames_on_time(
         say(f"FAIL: frames on time: {failure}")
     if not verdict.failures:
         say(
-            f"PASS: frames on time: in the load of the household at most "
-            f"{household_walk.LONG_MAX} frame of {household_walk.LONG_MS:g} ms or more, under "
-            f"{household_walk.LONG_UNDER_MS:g} ms, and at most {household_walk.SHORT_MAX} under "
-            f"{household_walk.LONG_MS:g} ms; none in the {household_walk.SETTLED_FRAMES} frames "
-            "after A closed the first message"
+            f"PASS: frames on time: in the load of the household none of "
+            f"{household_walk.LONG_MS:g} ms or more and at most {household_walk.SHORT_MAX} under "
+            f"it; none in the {household_walk.SETTLED_FRAMES} frames after A closed the first "
+            "message"
         )
     say(f"PASS: wrote {out}")
     cache = CACHE_RE.findall("\n".join(lines))
