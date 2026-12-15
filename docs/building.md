@@ -317,5 +317,6 @@ Environment variables for test runs. Unset is the normal path.
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
+| `SIMSBO_SPLICE_OPTIMIZE=1` | the game optimizes each vertex shader it splices, as on the Xbox. `src/game/hooks.cpp` turns the optimizer off, because it stalled the first frame of each new place ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)) |
 
 The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.

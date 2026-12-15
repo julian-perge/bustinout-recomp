@@ -13,8 +13,9 @@
 namespace {
 std::atomic<double> g_dt{1.0 / 60.0};
 
-// Each frame-rate wrapper below can be switched off for the run, so a defect can be bisected
-// against the stock behaviour without a rebuild: SIMSBO_NO_STEP (the frame step itself).
+// Each frame-time wrapper below can be switched off for the run, so a defect can be bisected
+// against the stock behaviour without a rebuild: SIMSBO_NO_STEP (the frame step itself) and
+// SIMSBO_SPLICE_OPTIMIZE (the wrapper that passes optimize 0 to XGSpliceVertexShaders).
 // Off means the recompiled function runs exactly as the image wrote it.
 bool HookOff(const char* name) {
     const char* v = std::getenv(name);
@@ -196,4 +197,20 @@ X86_FUNC(sub_001287C0) {
         std::find(std::begin(kProjectionReturns), std::end(kProjectionReturns), ret) != std::end(kProjectionReturns);
     __imp__sub_001287C0(ctx, base);
     if (projection) X87_ST(0) = double(aspect);
+}
+
+// XGSpliceVertexShaders at 0x271F52, stdcall (retn 0x18), takes optimize as its sixth argument
+// ([esp+0x18] at entry). Its one caller, the game's vertex shader cache sub_00184A70, passes 1,
+// so each splice runs XGOptimizeVertexShader (0x2711C1) over the fragments it joined. With 0 the
+// jz at 0x271FF1 skips it, and the splice only copies the fragments.
+//
+// The optimizer stalled the first frame of each new place 30 to 200 ms, in every boot: 486 ms
+// of splices on a scripted 5 minute route (#94). The host does not need it: the renderer
+// translates each spliced shader and the host driver compiles it again into its own code, so
+// shortening the Xbox microcode first buys nothing. Unoptimized, the longest of all 3108 fragment
+// lists of the image has 130 instructions, and the game's output buffer holds 136.
+X86_FUNC(__imp__sub_00271F52);
+X86_FUNC(sub_00271F52) {
+    if (!HookOff("SIMSBO_SPLICE_OPTIMIZE")) X86_MEM32(ctx.esp + 0x18u) = 0;
+    __imp__sub_00271F52(ctx, base);  // pops its own return and arguments
 }
