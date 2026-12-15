@@ -155,11 +155,11 @@ state that did not match.
     `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
   - Frames on time: the game logs each late frame. From the A that loads the household to the
-    end of the first message, at most one frame takes 50 ms or more, and it takes under 110 ms. At
-    most two frames take less. None of the 1200 frames after A is late. A log with no late frame
-    line fails (an SDK older than `05fb35f`), and so does a cold shader cache: run the mode again
-    then. `household-frames.txt` lists every late frame of the run with the part of the run it
-    fell in. [performance.md](performance.md#the-load-of-the-first-household) has the
+    end of the first message, no frame takes 50 ms or more, and at most two frames take less.
+    None of the 1200 frames after A is late. A log with no late frame line fails (an SDK older
+    than `05fb35f`), and so does a cold shader cache: run the mode again then.
+    `household-frames.txt` lists every late frame of the run with the part of the run it fell
+    in. [performance.md](performance.md#the-load-of-the-first-household) has the
     measurements behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
@@ -317,5 +317,6 @@ Environment variables for test runs. Unset is the normal path.
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
+| `SIMSBO_SPLICE_OPTIMIZE=1` | the game optimizes each vertex shader it splices, as on the Xbox. `src/game/hooks.cpp` turns the optimizer off, because it stalled the first frame of each new place ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)) |
 
 The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.
