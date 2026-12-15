@@ -31,7 +31,8 @@ there is one, the walk loads that family and the HDR rows are changed. Each star
 its renderer. In each, A closes the message and the household runs 1200 frames: in Vulkan before the
 rows, in Direct3D 12 after them, because the panel is see-through and its pictures there need the
 still scene behind the open message. The late frames of the load and of those 1200 (XBE_PERF) must
-keep to the Windows limits of household_walk.py in Vulkan, and are only listed in Direct3D 12 (#97).
+keep to the Windows limits of household_walk.py in Vulkan, where no draw of that time may wait for
+its pipeline (XboxXBERecomp#88). In Direct3D 12 the late frames are only listed (#97).
 The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is one new game walk
 in that renderer, and its save stays in the stage folder.
 

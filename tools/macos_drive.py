@@ -24,12 +24,12 @@ a newer release does when it is unpacked over the game.
 
 household starts the game once and checks there everything that needs a household: it walks a
 new game to the first message and tests the frame there, closes the message with A and lets the
-household run 1200 frames, counts the late frames of the load and of those frames (XBE_PERF),
-looks for a change of draw state with no mark (XBE_STATE_VERIFY), and then changes the aspect
-ratio, ultrawide and resolution rows of the F1 panel (SIMSBO_PANEL). After each change the picture
-in the window (XBE_CAPTURE_PRESENT) must have its place and size; the panel must have no HDR row,
-an hdr setting must be logged as without effect, and Save must write the rows to settings.toml and
-keep the HDR keys.
+household run 1200 frames, counts the late frames of the load and of those frames and the draws
+there that waited for their pipeline (XBE_PERF), looks for a change of draw state with no mark
+(XBE_STATE_VERIFY), and then changes the aspect ratio, ultrawide and resolution rows of the F1 panel
+(SIMSBO_PANEL). After each change the picture in the window (XBE_CAPTURE_PRESENT) must have its
+place and size; the panel must have no HDR row, an hdr setting must be logged as without effect, and
+Save must write the rows to settings.toml and keep the HDR keys.
 
 Every mode that reaches a household walks there with household_walk.py, through the bridge of the
 game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds

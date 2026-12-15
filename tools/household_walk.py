@@ -138,6 +138,9 @@ CACHE_RE = re.compile(
     r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
     r"(\d+) pipelines made in (\d+) ms"
 )
+# The counts of one second. A wait is a draw whose pipeline the render thread built or waited for
+# (sdk 18ca66d and later).
+STAND_IN_RE = re.compile(r"perf: per frame .* (\d+) stand-in draws (\d+) waits")
 
 
 # The late frames that a printed line names. The file of the run has all of them.
@@ -152,16 +155,18 @@ class FrameLimits:
     short_max: int
 
 
-# The late frames of the load in 5 walks of the household check on macOS (M2 Pro, 1280x720 window,
-# warm shader cache, frame captures paused): 0, 1, 1, 1 and 2, each 25.2 to 38.9 ms, in the
-# loading screen (#94). With the game's vertex shader optimizer (SIMSBO_SPLICE_OPTIMIZE=1) the
-# first frame of the household took 95.5 ms (one run). None in the 1200 frames after A closed the
-# message. Frames 3 and 4 of every start are late.
+# The late frames of the load in 9 walks of the household check on macOS (M2 Pro, 1280x720 window,
+# warm shader cache, frame captures paused): 0, 1, 1, 1, 2, 3, 2, 1 and 0, each 25.0 to 39.6 ms
+# (#94, #102). Those of the first 5 walks fell in the loading screen. The 3 was seen once, its cause
+# is not known, and the owner kept the limit at 2 (#102). With the game's vertex shader optimizer
+# (SIMSBO_SPLICE_OPTIMIZE=1) the first frame of the household took 95.5 ms (one run). None in the
+# 1200 frames after A closed the message. Frames 3 and 4 of every start are late.
 MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
 # The same in Vulkan on Windows (RTX 3090 Ti), 2 walks of a new game and 2 of a saved one: 1 late
 # frame in each, 31.7 to 32.6 ms, in the loading screen (#97). A walk before them had 1 of 40.2 ms,
 # and one with SIMSBO_SPLICE_OPTIMIZE=1 had 3: 41.1, 77.6 and 25.7 ms (#98). None in the 1200
-# frames. Frame 3 of every start is late there.
+# frames. Frame 3 of every start is late there. With sdk 18ca66d 3 walks on a kept shader cache and
+# 2 on an empty one had 1 late frame each, 32.7 to 34.0 ms (#103).
 WINDOWS_VULKAN_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
 
 
@@ -177,6 +182,12 @@ def late_frames(lines: Iterable[str]) -> list[LateFrame]:
         for line in lines
         if (m := LATE_FRAME_RE.search(line))
     ]
+
+
+def stand_in_counts(lines: Iterable[str]) -> tuple[int, int] | None:
+    """The stand-in draws and the waits of the lines, None when no line counts them."""
+    counts = [(int(m[1]), int(m[2])) for line in lines if (m := STAND_IN_RE.search(line))]
+    return (sum(n for n, _ in counts), sum(n for _, n in counts)) if counts else None
 
 
 def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
@@ -199,7 +210,11 @@ def log_windows(
 
 
 def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
-    """A text for each rule that the late frames of the two windows of the game log break."""
+    """A text for each rule that the game log breaks.
+
+    The rules are for the late frames of the two windows, and for the waits from the start of the
+    load to the end of the settled window.
+    """
     loading, still = late_frames(log[load]), late_frames(log[settled])
     failures = [
         f"frame {f.frame} took {f.ms} ms in the load of the household, none of "
@@ -216,6 +231,19 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLim
         failures.append(
             f"{len(still)} late frames in the {SETTLED_FRAMES} frames after A closed the first "
             "message, none allowed"
+        )
+    counts = stand_in_counts(log[load.start : settled.stop])
+    if counts is None:
+        failures.append(
+            "the log has no 'stand-in draws ... waits' count from the load of the household to the "
+            f"end of the {SETTLED_FRAMES} frames: the sdk does not count the draws that wait for "
+            "their pipeline (it needs 18ca66d or later, with XBE_PERF=1, XboxXBERecomp#88)"
+        )
+    elif waits := counts[1]:
+        failures.append(
+            f"{waits} waits from the load of the household to the end of the {SETTLED_FRAMES} "
+            "frames, none allowed: the render thread built or waited for the pipeline of a draw "
+            "(XboxXBERecomp#88)"
         )
     return failures
 
@@ -280,32 +308,33 @@ def frames_on_time(
     out: Path,
     limits: FrameLimits,
 ) -> bool:
-    """list_late_frames, and then frame_rule on a warm shader cache."""
+    """list_late_frames, and then frame_rule, with the same limits on a cold shader cache."""
     on_time = list_late_frames(lines, marks, end, out)
-    for failure in frame_rule(lines, *log_windows(marks, end), limits):
+    load, settled = log_windows(marks, end)
+    if counts := stand_in_counts(lines[load.start : settled.stop]):
+        print(
+            f"from the load of the household to the end of the {SETTLED_FRAMES} frames: "
+            f"{counts[0]} stand-in draws, {counts[1]} waits",
+            flush=True,
+        )
+    cache = CACHE_RE.findall("\n".join(lines))
+    state = (
+        f"{cache[-1][0]} shaders compiled in this run and {cache[-1][1]} read from shadercache/"
+        if cache
+        else "the log has no line about it"
+    )
+    print(f"shader cache (0 compiled is a warm one): {state}", flush=True)
+    for failure in frame_rule(lines, load, settled, limits):
         print(f"FAIL: frames on time: {failure}", flush=True)
         on_time = False
     if on_time:
         print(
             f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
             f"more and at most {limits.short_max} under it; none in the {SETTLED_FRAMES} frames "
-            "after A closed the first message",
+            "after A closed the first message, and no draw waited for its pipeline",
             flush=True,
         )
     print(f"PASS: wrote {out}", flush=True)
-    cache = CACHE_RE.findall("\n".join(lines))
-    if not cache:
-        print("FAIL: the log has no shader cache line", flush=True)
-        return False
-    compiled, read = int(cache[-1][0]), int(cache[-1][1])
-    if compiled:
-        print(
-            f"FAIL: the shader cache was cold ({compiled} shaders compiled, {read} read), so the "
-            "frame times do not count: run the mode again",
-            flush=True,
-        )
-        return False
-    print(f"PASS: the shader cache was warm (0 shaders compiled, {read} read)", flush=True)
     return on_time
 
 

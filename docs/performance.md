@@ -36,7 +36,7 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
 - Vulkan: the late frame falls in the loading screen. An earlier walk had one of 40.2 ms there.
   With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). So the rule of
   `household` is no frame of 50 ms or more and at most 1 under 50 ms in the load, and none in the
-  1200 frames.
+  1200 frames. The waits have a rule too, see below.
 - A Vulkan window that another window covers can lock at 40 fps: every second frame then waits 33
   to 46 ms for the GPU. It comes and goes
   ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
@@ -47,6 +47,24 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
   ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of
   1.55 s was in the first run from a new folder, when the cache of the driver was cold. The check
   lists these frames and does not judge them.
+
+SDK `18ca66d` builds the Vulkan shaders and pipelines on threads
+([XboxXBERecomp#93](https://github.com/julian-perge/XboxXBERecomp/pull/93)). A draw whose own
+pipeline is not built yet is a stand-in draw: it uses shaders that the SDK built at the start. A
+wait is a draw whose pipeline the render thread built or waited for. 5 new game walks in Vulkan with
+this SDK on 2026-12-15, on the same PC
+([#103](https://github.com/julian-perge/bustinout-recomp/issues/103)):
+
+| `shadercache/` before the run | Shaders compiled | Late frames in the load | Stand-in draws | Waits |
+| --- | --- | --- | --- | --- |
+| kept from SDK `05fb35f` | 9, the stand-in shaders | 1, 32.7 ms | 2548 | 0 |
+| kept, 2 runs | 0 | 1 in each, 33.8 and 33.3 ms | 893 and 880 | 0 |
+| empty | 84 | 1, 34.0 ms | 11080 | 0 |
+| empty, and the `GLCache` folder of the NVIDIA driver empty too | 84 | 1, 33.5 ms | 17058 | 0 |
+
+The stand-in draws and the waits are counted from the A that loads the household to the end of the
+1200 frames. None of the 1200 frames was late. So `household` judges a cold shader cache by the
+limits of a warm one, and fails on any wait in that time.
 
 ## macOS, current SDK
 
@@ -120,16 +138,21 @@ Without a frame cap the household ran at 303 fps with the optimizer, and at 297 
 without. `SIMSBO_SPLICE_OPTIMIZE=1` turns the optimizer back on.
 
 Every spliced shader is new to the host shader cache after this change, so the first run of a
-stage compiles host shaders and has late frames of its own. Measure on the run after it.
+stage compiles host shaders. Before SDK `18ca66d` that run had late frames of its own. Since then
+the SDK builds shaders and pipelines on threads, and `household` judges that run like any other.
 
 The rule of `household`: from the A that loads the household to the end of the first message,
 no frame of 50 ms or more and at most 2 frames under 50 ms. None of the 1200 frames after A
-closed the first message is late.
+closed the first message is late. There is no wait from the A that loads the household to the end of
+the 1200 frames. [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
 
-5 walks of the check on 2026-12-15 passed, 4 runs of `tools/check_macos.sh household` and one of
-`all`, each with a warm shader cache (0 shaders compiled, 75 read). They had 0, 1, 1, 1 and 2
-late frames in the load, all in the loading screen, 25.2 to 38.9 ms. None had a late frame in the
-1200 frames. With `SIMSBO_SPLICE_OPTIMIZE=1` the run failed: the loading screen took 31.9 ms and
+9 walks of the check on 2026-12-15, each with a warm shader cache (0 shaders compiled, 75 read), had
+0, 1, 1, 1, 2, 3, 2, 1 and 0 late frames in the load, 25.0 to 39.6 ms
+([#94](https://github.com/julian-perge/bustinout-recomp/issues/94),
+[#102](https://github.com/julian-perge/bustinout-recomp/issues/102)). Those of the first 5 walks
+fell in the loading screen. None had a late frame in the 1200 frames. The walk with 3 failed. It was
+seen once, its cause is not known, and the owner kept the limit at 2 (#102).
+With `SIMSBO_SPLICE_OPTIMIZE=1` a run failed: the loading screen took 31.9 ms and
 the first frame of the household 95.5 ms. Frame 1174 of that walk, before the load, took 73.5 ms.
 The table has the start of Create-a-Sim there, and the runs without the optimizer had no late
 frame at that place.

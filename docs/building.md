@@ -157,8 +157,15 @@ state that did not match.
   - Frames on time: the game logs each late frame. From the A that loads the household to the
     end of the first message, no frame takes 50 ms or more, and at most two frames take less.
     None of the 1200 frames after A is late. A log with no late frame line fails (an SDK older
-    than `05fb35f`), and so does a cold shader cache: run the mode again then.
-    `household-frames.txt` lists every late frame of the run with the part of the run it fell
+    than `05fb35f`).
+  - No waits: a wait is a draw whose pipeline the render thread built or waited for. The log has
+    0 waits from the A that loads the household to the end of the 1200 frames. A log with no count
+    of waits fails (an SDK older than `18ca66d`). A draw whose own pipeline is not built yet is a
+    stand-in draw, and the check prints how many there were
+    ([XboxXBERecomp#88](https://github.com/julian-perge/XboxXBERecomp/issues/88)).
+  - The shader cache can be cold or warm: the limits are the same, and the check prints how many
+    shaders the run compiled.
+  - `household-frames.txt` lists every late frame of the run with the part of the run it fell
     in. [performance.md](performance.md#the-load-of-the-first-household) has the
     measurements behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
@@ -226,9 +233,9 @@ the Direct3D 12 start of `household` load a saved family.
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
-  - Frames on time in Vulkan: the same rule as on macOS, but at most one late frame under 50 ms in
-    the load. On a cold shader cache run the mode again. The game window stays on top of the others
-    while it is measured, without the focus.
+  - Frames on time and no waits in Vulkan: the same rules as on macOS, on a cold and on a warm
+    shader cache, but at most one late frame under 50 ms in the load. The game window stays on top
+    of the others while it is measured, without the focus.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
