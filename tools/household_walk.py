@@ -3,20 +3,20 @@
 # requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""Walk The Sims Bustin' Out from the title into a loaded household.
+"""Walk The Sims Bustin' Out from its start into a loaded household.
 
   household_walk.py --pid N [--saved] [--to-message] [--log FILE]
 
 The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) with
 sdk/tools/xbe-drive.py, and only with press and wait on the named states of tools/states.toml,
-or of the file SIMSBO_STATES names. Each press stops at the frame its state holds, so the walk
-takes as long as the game does and has no timed press and no sleep: the few fixed lengths are
-counted in frames of the game. Without --saved the hard disk is empty and the walk makes a family,
-which the game saves; with --saved it loads the family such a walk saved. With --to-message it then
-waits for the first message of the household, the dialog box the game stops behind, and for the
-scene behind it to stand still. Every xbe-drive call and its reply go to the log. The drive scripts
-import this module and stage and start the game themselves. Run alone, it walks the game that
-already runs as process N.
+or of the file SIMSBO_STATES names. START skips the intro movies to the title. Each press stops
+at the frame its state holds, so the walk takes as long as the game does and has no timed press
+and no sleep: the few fixed lengths are counted in frames of the game. Without --saved the hard
+disk is empty and the walk makes a family, which the game saves; with --saved it loads the family
+such a walk saved. With --to-message it then waits for the first message of the household, the
+dialog box the game stops behind, and for the scene behind it to stand still. Every xbe-drive
+call and its reply go to the log. The drive scripts import this module and stage and start the
+game themselves. Run alone, it walks the game that already runs as process N.
 """
 
 import argparse
@@ -84,11 +84,16 @@ class Hold:
 
 type Step = Press | Wait | Tap | Hold
 
-# A press can be lost in a screen fade (the first A on the name keyboard always is), so each
-# step presses again until its state holds. A RIGHT before cas_ready is lost too. Three RIGHTs
-# select the last icon of Create-a-Sim, and A on it confirms the Sim.
+# START skips each intro movie: the title shows after about 12 s instead of 54 s (measured on
+# macOS; B, X and Y do not skip). 240 tries of 8 + 22 frames are the 7200 frames the walk waited
+# for the title before.
+TO_TITLE = Press("start", "title", 22, 240)
+# A press can be lost in a screen fade (the first A on the name keyboard always is, and so is the
+# first START on the title after a skipped intro), so each step presses again until its state
+# holds. A RIGHT before cas_ready is lost too. Three RIGHTs select the last icon of Create-a-Sim,
+# and A on it confirms the Sim.
 NEW_GAME: tuple[Step, ...] = (
-    Wait("title", 7200),
+    TO_TITLE,
     Press("start", "main_menu", 90, 20),
     Press("a", "save_select", 90, 20),
     Press("a", "name_keyboard", 150, 20),
@@ -107,7 +112,7 @@ NEW_GAME: tuple[Step, ...] = (
 # presses on macOS. save_select does not hold on the way: the front-end field reads 2 on this Select
 # Save (measured only).
 SAVED_GAME: tuple[Step, ...] = (
-    Wait("title", 7200),
+    TO_TITLE,
     Press("start", "main_menu", 90, 20),
     Press("a", "household_loaded", 150, 40),
     # As in NEW_GAME, the loading screen leaves the Flash handler stack after household_loaded.
