@@ -22,10 +22,11 @@ game themselves. Run alone, it walks the game that already runs as process N.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
@@ -88,6 +89,8 @@ type Step = Press | Wait | Tap | Hold
 # macOS; B, X and Y do not skip). 240 tries of 8 + 22 frames are the 7200 frames the walk waited
 # for the title before.
 TO_TITLE = Press("start", "title", 22, 240)
+# A on the last question (YES, or Select Save for a saved family) starts the load of the household.
+TO_HOUSEHOLD = Press("a", "household_loaded", 150, 40)
 # A press can be lost in a screen fade (the first A on the name keyboard always is, and so is the
 # first START on the title after a skipped intro), so each step presses again until its state
 # holds. A RIGHT before cas_ready is lost too. Three RIGHTs select the last icon of Create-a-Sim,
@@ -101,7 +104,7 @@ NEW_GAME: tuple[Step, ...] = (
     Wait("cas_ready", 600),
     Tap("right", 3),
     Press("a", "question", 90, 20),
-    Press("a", "household_loaded", 150, 40),
+    TO_HOUSEHOLD,
     # The HUD exists under the loading screen. The loading screen leaves the Flash handler stack
     # about 0.7 s later.
     Wait("no_overlay", 600),
@@ -114,7 +117,7 @@ NEW_GAME: tuple[Step, ...] = (
 SAVED_GAME: tuple[Step, ...] = (
     TO_TITLE,
     Press("start", "main_menu", 90, 20),
-    Press("a", "household_loaded", 150, 40),
+    TO_HOUSEHOLD,
     # As in NEW_GAME, the loading screen leaves the Flash handler stack after household_loaded.
     Wait("no_overlay", 600),
 )
@@ -123,6 +126,95 @@ SAVED_GAME: tuple[Step, ...] = (
 # opens and differs in 0.02 percent of its pixels from then on (measured on macOS), so the walk
 # holds no button for 60 frames more.
 FIRST_MESSAGE: tuple[Step, ...] = (Wait("live_dialogue", 7200), Hold(60))
+# 20 s at the frame cap of 60.
+SETTLED_FRAMES = 1200
+# A closes the first message, and the household runs on.
+CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
+
+# XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
+# (sdk 05fb35f and later).
+LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
+# The late frames of the load in 8 new game walks on macOS (M2 Pro, warm shader cache, frame
+# captures paused): the loading screen 26 to 35 ms, and the first frame of the household, 82 to
+# 85 ms in a 1280x960 window and 95 to 97 ms in the 1280x720 window of the check (16 vertex shader
+# splices in one frame, accepted in #62). The 1280x960 walks had one more about 5 s later, before
+# the first message, 27 to 30 ms. None in the 1200 frames after A closed the message (and none in
+# 3600, one run). Frames 3 and 4 of every start are late. Windows is not checked: one walk there
+# had 2 frames of 79 and 86 ms at the load (XboxXBERecomp#87).
+LONG_MS = 50.0
+LONG_MAX = 1
+LONG_UNDER_MS = 110.0
+SHORT_MAX = 2
+
+
+@dataclass(frozen=True)
+class LateFrame:
+    frame: int
+    ms: float  # guest work and present
+
+
+@dataclass(frozen=True)
+class FrameVerdict:
+    load: list[LateFrame]
+    settled: list[LateFrame]
+    failures: list[str]
+
+
+def late_frames(lines: Iterable[str]) -> list[LateFrame]:
+    return [
+        LateFrame(int(m[1]), round(float(m[2]) + float(m[3]), 1))
+        for line in lines
+        if (m := LATE_FRAME_RE.search(line))
+    ]
+
+
+def log_windows(marks: Sequence[tuple[Step, int]], end: int) -> tuple[slice, slice]:
+    """The load and the settled window of the game log, as slices of its lines.
+
+    marks holds each step of the walk with the number of log lines when it began (the before hook
+    of walk), end the number after the walk. The load runs from TO_HOUSEHOLD to A on the first
+    message, the settled window over the frames of CLOSE_MESSAGE after that A.
+    """
+
+    def began(step: Step) -> int:
+        return next(at for taken, at in marks if taken == step)
+
+    close, settle = CLOSE_MESSAGE
+    return slice(began(TO_HOUSEHOLD), began(close)), slice(began(settle), end)
+
+
+def frame_rule(log: Sequence[str], load: slice, settled: slice) -> FrameVerdict:
+    """The late frames of the two windows of the game log, and a text for each rule they break."""
+    loading, still = late_frames(log[load]), late_frames(log[settled])
+    failures = []
+    if not late_frames(log):
+        failures.append(
+            "the log has no 'perf: late frame' line, though frames 3 and 4 of every start are "
+            "late: the sdk does not log late frames (it needs 05fb35f or later, with XBE_PERF=1)"
+        )
+    long = [f for f in loading if f.ms >= LONG_MS]
+    if len(long) > LONG_MAX:
+        failures.append(
+            f"{len(long)} frames of {LONG_MS:g} ms or more in the load of the household, at most "
+            f"{LONG_MAX} (its first frame, #62)"
+        )
+    failures += [
+        f"frame {f.frame} took {f.ms} ms in the load of the household, the first frame of the "
+        f"household takes under {LONG_UNDER_MS:g} ms"
+        for f in long
+        if f.ms >= LONG_UNDER_MS
+    ]
+    if (short := len(loading) - len(long)) > SHORT_MAX:
+        failures.append(
+            f"{short} late frames under {LONG_MS:g} ms in the load of the household, at most "
+            f"{SHORT_MAX} (the loading screen and the one before the first message)"
+        )
+    if still:
+        failures.append(
+            f"{len(still)} late frames in the {SETTLED_FRAMES} frames after A closed the first "
+            "message, none allowed"
+        )
+    return FrameVerdict(loading, still, failures)
 
 
 class Bridge:
@@ -219,10 +311,18 @@ def take(bridge: Bridge, step: Step) -> str:
             return f"{frames} frames with no button"
 
 
-def walk(bridge: Bridge, steps: Iterable[Step]) -> None:
-    """Take the steps, such as NEW_GAME or SAVED_GAME and then FIRST_MESSAGE, in turn."""
+def walk(
+    bridge: Bridge, steps: Iterable[Step], before: Callable[[Step], None] | None = None
+) -> None:
+    """Take the steps, such as NEW_GAME or SAVED_GAME and then FIRST_MESSAGE, in turn.
+
+    before is called with each step before it is taken, so a caller can mark where the game log
+    stood then.
+    """
     bridge.connect()
     for step in steps:
+        if before:
+            before(step)
         done = take(bridge, step)
         print(f"  [{time.monotonic() - bridge.started:6.1f} s] {done}", flush=True)
 

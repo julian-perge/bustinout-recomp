@@ -12,7 +12,6 @@
   macos_drive.py quarantine --bin BIN --stage DIR --evidence DIR
   macos_drive.py tools      --bin BIN --stage DIR --evidence DIR
   macos_drive.py update     --bin BIN --stage DIR --evidence DIR
-  macos_drive.py display    --bin BIN --stage DIR --evidence DIR
   macos_drive.py frame FILE
 
 household and pad run the game with the game code library that build.sh made. firststart,
@@ -21,22 +20,28 @@ no library, so the first start builds the game code from the disc files. quarant
 those files as a browser download does. tools hides the compiler of the Mac from the game at
 first, as on a Mac without Apple's Command Line Tools, and then has the game delete its compiler
 folder from the ready page. update changes files of the compiler folder after a first start, as
-a newer release does when it is unpacked over the game. display walks into a loaded household
-and changes the aspect ratio, ultrawide and resolution rows of the F1 panel there (SIMSBO_PANEL).
-It checks the place and size of the picture in the window after each change (XBE_CAPTURE_PRESENT),
-that the panel has no HDR row, that an hdr setting is logged as without effect, and that Save
-writes the rows to settings.toml and keeps the HDR keys.
+a newer release does when it is unpacked over the game.
+
+household starts the game once and checks there everything that needs a household: it walks a
+new game to the first message and tests the frame there, closes the message with A and lets the
+household run 1200 frames, counts the late frames of the load and of those frames (XBE_PERF),
+looks for a change of draw state with no mark (XBE_STATE_VERIFY), and then changes the aspect
+ratio, ultrawide and resolution rows of the F1 panel (SIMSBO_PANEL). After each change the picture
+in the window (XBE_CAPTURE_PRESENT) must have its place and size; the panel must have no HDR row,
+an hdr setting must be logged as without effect, and Save must write the rows to settings.toml and
+keep the HDR keys.
 
 Every mode that reaches a household walks there with household_walk.py, through the bridge of the
 game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
 (SIMSBO_STATES names another file), then the first message of the household, then xbe-drive frame.
 The xbe-drive calls and replies of a walk go to a file <name>-walk.log in the evidence folder. ab
 starts on the hard disk that household left and loads its family; the other modes make a family.
-verify and gaps then close the message with A and watch the running household for 1200 and 360
-frames; the other modes leave it open, and the scene stands still behind it.
+household then closes the message with A; the other modes leave it open, and the scene stands
+still behind it.
 
-SIMSBO_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
-example SIMSBO_SETTINGS='aspect_ratio = "21:9"'.
+SIMSBO_SETTINGS holds lines that every mode but household adds to the settings.toml of its runs,
+for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. household starts with the settings of its
+display rows.
 
 The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
 for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), XBE_BRIDGE
@@ -50,7 +55,6 @@ the walk starts with no save. ab copies the hard disk that household left there 
 
 import argparse
 import importlib
-import itertools
 import json
 import os
 import re
@@ -60,6 +64,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -477,56 +482,180 @@ def walk_household(
     log: Path,
     shot: Path,
     from_save: bool = False,
-    stay: int = 0,
+    close: bool = False,
+    before: Callable[[household_walk.Step], None] | None = None,
 ) -> bool:
     """Walk the game into its household up to its first message, and test the frame there.
 
     The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
-    a family, which the game saves. Without stay the message stays open and the scene stands still.
-    With stay, A closes the message and the household runs stay frames more before the frame, and
-    the walk fails when live_dialogue still holds then. The frame goes to shot and each xbe-drive
-    call and reply to log. False, with a FAIL line, when a state did not match or the frame is not a
-    picture.
+    a family, which the game saves. Without close the message stays open and the scene stands
+    still. With close, after the frame, A closes the message, the household runs SETTLED_FRAMES
+    frames more, and the walk fails when live_dialogue still holds then. before goes to
+    household_walk.walk. The frame goes to shot and each xbe-drive call and reply to log. False,
+    with a FAIL line, when a state did not match or the frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
-    after = (household_walk.Tap("a", 1), household_walk.Hold(stay)) if stay else ()
     try:
         with log.open("w", encoding="utf-8") as out:
             bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
-            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE, *after))
-            if stay and bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
-                raise household_walk.WalkError(
-                    f"state live_dialogue still holds {stay} frames after A on the first message"
-                )
+            household_walk.walk(bridge, (*start, *household_walk.FIRST_MESSAGE), before)
             bridge.frame(shot)
+            if close:
+                household_walk.walk(bridge, household_walk.CLOSE_MESSAGE, before)
+                if bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
+                    raise household_walk.WalkError(
+                        f"state live_dialogue still holds {household_walk.SETTLED_FRAMES} frames "
+                        "after A on the first message"
+                    )
     except household_walk.WalkError as failure:
         say(f"FAIL: household walk: {failure}")
         return False
-    if stay:
-        say(f"PASS: loaded household, closed its first message and ran {stay} frames there")
-    else:
-        say("PASS: loaded household with its first message open")
+    say("PASS: loaded household with its first message open")
     ok, text = picture_verdict(load(shot))
     if not ok:
         say(f"FAIL: the household frame is not a picture: {text}")
         return False
     say(f"PASS: household frame is a picture ({text})")
     say(f"PASS: wrote {shot}")
+    if close:
+        say(
+            "PASS: loaded household, closed its first message and ran "
+            f"{household_walk.SETTLED_FRAMES} frames there"
+        )
+    return True
+
+
+VERIFY_ON = "render thread: XBE_STATE_VERIFY"
+UNMARKED = "changed with no mark"
+CACHE_RE = re.compile(
+    r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
+    r"(\d+) pipelines made in (\d+) ms"
+)
+
+
+def frames_on_time(
+    lines: list[str], marks: list[tuple[household_walk.Step, int]], end: int, out: Path
+) -> bool:
+    """The frame rule of household_walk over the walk, and every late frame of the run to out."""
+    loading, settled = household_walk.log_windows(marks, end)
+    verdict = household_walk.frame_rule(lines, loading, settled)
+    parts = (
+        ("the walk up to the load", slice(0, loading.start)),
+        ("load of the household", loading),
+        ("A on the first message", slice(loading.stop, settled.start)),
+        (f"{household_walk.SETTLED_FRAMES} frames after A", settled),
+        ("display rows", slice(end, len(lines))),
+    )
+    out.write_text(
+        "".join(
+            f"frame {f.frame}\t{f.ms} ms\t{name}\n"
+            for name, part in parts
+            for f in household_walk.late_frames(lines[part])
+        ),
+        encoding="utf-8",
+    )
+
+    def listed(frames: list[household_walk.LateFrame]) -> str:
+        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in frames) or "none"
+
+    say(f"late frames in the load of the household: {listed(verdict.load)}")
+    say(
+        f"late frames in the {household_walk.SETTLED_FRAMES} frames after A closed the first "
+        f"message: {listed(verdict.settled)}"
+    )
+    for failure in verdict.failures:
+        say(f"FAIL: frames on time: {failure}")
+    if not verdict.failures:
+        say(
+            f"PASS: frames on time: in the load of the household at most "
+            f"{household_walk.LONG_MAX} frame of {household_walk.LONG_MS:g} ms or more, under "
+            f"{household_walk.LONG_UNDER_MS:g} ms, and at most {household_walk.SHORT_MAX} under "
+            f"{household_walk.LONG_MS:g} ms; none in the {household_walk.SETTLED_FRAMES} frames "
+            "after A closed the first message"
+        )
+    say(f"PASS: wrote {out}")
+    cache = CACHE_RE.findall("\n".join(lines))
+    if not cache:
+        say("FAIL: the log has no shader cache line")
+        return False
+    compiled, read = int(cache[-1][0]), int(cache[-1][1])
+    if compiled:
+        say(
+            f"FAIL: the shader cache was cold ({compiled} shaders compiled, {read} read), so the "
+            "frame times do not count: run the mode again"
+        )
+        return False
+    say(f"PASS: the shader cache was warm (0 shaders compiled, {read} read)")
+    return not verdict.failures
+
+
+def draw_state_marks(lines: list[str], stopped: bool) -> bool:
+    if stopped:
+        say("FAIL: the game stopped or its log reports a crash")
+        return False
+    if not any(VERIFY_ON in line for line in lines):
+        say("FAIL: the log does not show that the game read XBE_STATE_VERIFY")
+        return False
+    say(f"PASS: log line: {next(line for line in lines if VERIFY_ON in line).strip()}")
+    unmarked = [line.strip() for line in lines if UNMARKED in line]
+    if unmarked:
+        say(f"FAIL: {len(unmarked)} log lines name a change of draw state with no mark:")
+        for line in unmarked[:10]:
+            say(f"  {line}")
+        return False
+    say(
+        f"PASS: no line with '{UNMARKED}' in {len(lines)} log lines of a new game walk into the "
+        f"household, {household_walk.SETTLED_FRAMES} frames there after its first message closed "
+        "and the display rows"
+    )
     return True
 
 
 def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
-    shot = evidence / "household.png"
-    shot.unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
+    pictures = evidence / "display"
+    pictures.mkdir(parents=True, exist_ok=True)
+    for name in ("household.png", "household-frames.txt"):
+        (evidence / name).unlink(missing_ok=True)
+    env = {
+        "XBE_BRIDGE": "1",
+        "XBE_PERF": "1",
+        "XBE_STATE_VERIFY": "1",
+        "SIMSBO_PANEL": "panel.txt",
+        "XBE_CAPTURE_PRESENT": "1",
+    }
+    game = Game(
+        args.bin,
+        args.stage,
+        env,
+        settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS,
+    )
+    # Each frame capture makes a late frame of its own, about 0.2 s.
+    game.pause_captures(True)
+    marks: list[tuple[household_walk.Step, int]] = []
+    shown = stopped = False
     try:
-        ok = walk_household(game, evidence / "household-walk.log", shot)
+        walked = walk_household(
+            game,
+            evidence / "household-walk.log",
+            evidence / "household.png",
+            close=True,
+            before=lambda step: marks.append((step, len(game.lines()))),
+        )
+        end = len(game.lines())
+        if walked:
+            game.pause_captures(False)
+            shown = display_rows(game, Panel(game), pictures)
+        stopped = why_stopped(game) is not None
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "household.log")
-    return 0 if ok else 1
+    if not walked:
+        return 1
+    lines = game.lines()
+    on_time = frames_on_time(lines, marks, end, evidence / "household-frames.txt")
+    marked = draw_state_marks(lines, stopped)
+    return 0 if shown and on_time and marked else 1
 
 
 PERF_FRAME_RE = re.compile(
@@ -825,242 +954,6 @@ def ab(args: argparse.Namespace) -> int:
         f"wrote {evidence / f'ab-{args.label}.json'}"
     )
     return 1 if failed else 0
-
-
-VERIFY_ON = "render thread: XBE_STATE_VERIFY"
-UNMARKED = "changed with no mark"
-# 20 s at the frame cap of 60
-VERIFY_STAY_FRAMES = 1200
-
-
-def verify(args: argparse.Namespace) -> int:
-    evidence = Path(args.evidence).resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
-    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1", "XBE_STATE_VERIFY": "1"})
-    try:
-        walked = walk_household(
-            game,
-            evidence / f"verify-{args.label}-walk.log",
-            evidence / f"verify-{args.label}.png",
-            stay=VERIFY_STAY_FRAMES,
-        )
-        stopped = not game.alive() or game.trapped() is not None
-    finally:
-        game.stop()
-        shutil.copy2(game.log, evidence / f"verify-{args.label}.log")
-    if not walked:
-        return 1
-    if stopped:
-        say("FAIL: the game stopped or its log reports a crash")
-        return 1
-    lines = game.lines()
-    if not any(VERIFY_ON in line for line in lines):
-        say("FAIL: the log does not show that the game read XBE_STATE_VERIFY")
-        return 1
-    say(f"PASS: log line: {next(line for line in lines if VERIFY_ON in line).strip()}")
-    unmarked = [line.strip() for line in lines if UNMARKED in line]
-    if unmarked:
-        say(f"FAIL: {len(unmarked)} log lines name a change of draw state with no mark:")
-        for line in unmarked[:10]:
-            say(f"  {line}")
-        return 1
-    say(
-        f"PASS: no line with '{UNMARKED}' in {len(lines)} log lines of a new game walk into the "
-        f"household and {VERIFY_STAY_FRAMES} frames there after its first message closed"
-    )
-    say(f"PASS: wrote {evidence / f'verify-{args.label}.log'}")
-    return 0
-
-
-CACHE_RE = re.compile(
-    r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
-    r"(\d+) pipelines made in (\d+) ms"
-)
-LOADING_MAX_DRAWS = 100
-# 6 s at the frame cap of 60: household captures after the load, with the message closed
-GAPS_STAY_FRAMES = 360
-HOUSE_SETTLE_CAPTURES = 2
-# The first frame of the household comes 90 to 94 ms late, the game's own work in XGraphics, which
-# is accepted (#62). A cold shader cache makes the load about 160 ms longer (#20).
-LOAD_GAP_ALLOWANCE = 0.1
-
-
-class Capture(TypedDict):
-    t: float
-    gap: float
-    draws: int
-    phase: str
-
-
-class WalkGaps(TypedDict):
-    warm: bool
-    load: float
-    rest: float
-
-
-def capture_timeline(game: Game) -> list[Capture]:
-    found = [(float(m.group(1)), Path(m.group(2))) for m in CAPTURED_RE.finditer(game.text())]
-    rows: list[Capture] = []
-    for (before, _), (t, folder) in itertools.pairwise(found):
-        rows.append({"t": t, "gap": t - before, "draws": count_draws(folder), "phase": "walk"})
-    house = next((i for i, row in enumerate(rows) if row["draws"] >= HOUSE_MIN_DRAWS), None)
-    if house is None:
-        return rows
-    start = house
-    while start > 0 and rows[start - 1]["draws"] < LOADING_MAX_DRAWS:
-        start -= 1
-    for i, row in enumerate(rows):
-        if start <= i < house:
-            row["phase"] = "load: loading screen"
-        elif house <= i < house + HOUSE_SETTLE_CAPTURES:
-            row["phase"] = "load: first household frames"
-        elif i >= house:
-            row["phase"] = "household"
-    return rows
-
-
-def gaps_of_one_walk(args: argparse.Namespace, number: int, out: list[str]) -> WalkGaps | None:
-    evidence = Path(args.evidence).resolve()
-    game = Game(
-        args.bin,
-        args.stage,
-        {"XBE_BRIDGE": "1", "XBE_PERF": "1"},
-        keep_captures=True,
-    )
-    try:
-        walked = walk_household(
-            game,
-            evidence / f"gaps-{args.label}-{number}-walk.log",
-            evidence / f"gaps-{args.label}-{number}.png",
-            stay=GAPS_STAY_FRAMES,
-        )
-        rows = capture_timeline(game) if walked else []
-    finally:
-        game.stop()
-        shutil.copy2(game.log, evidence / f"gaps-{args.label}-{number}.log")
-    if not walked:
-        return None
-    cache = CACHE_RE.findall(game.text())
-    if not cache:
-        say("FAIL: the log has no shader cache line")
-        return None
-    compiled, read, shader_ms, pipelines, pipeline_ms = (int(n) for n in cache[-1])
-    loading = [row for row in rows if row["phase"].startswith("load")]
-    rest = [row for row in rows if not row["phase"].startswith("load")]
-    if not loading or not rest:
-        say("FAIL: the frame captures do not show the load of the household")
-        return None
-    worst_load = max(loading, key=lambda row: row["gap"])
-    worst_rest = max(rest, key=lambda row: row["gap"])
-    seconds = perf_samples(game.lines())
-    first, last = loading[0]["t"] - loading[0]["gap"], loading[-1]["t"]
-    at_load = [first < s["t"] and s["t"] - 1 < last for s in seconds]
-    fps_load = [s["fps"] for s, inside in zip(seconds, at_load, strict=True) if inside]
-    fps_rest = [s["fps"] for s, inside in zip(seconds, at_load, strict=True) if not inside]
-    compiled = max(compiled, int(sum(s["shaders"] for s in seconds)))
-    warm = compiled == 0
-    out.append(f"## Walk {number}")
-    out.append("")
-    out.append(
-        f"Shader cache: {compiled} shaders compiled and {read} read from shadercache/ in "
-        f"{shader_ms} ms, {pipelines} pipelines made in {pipeline_ms} ms "
-        f"({'warm' if warm else 'NOT warm'})."
-    )
-    out.append(
-        f"Worst gap at the load of the household: {worst_load['gap']:.3f} s "
-        f"(capture at {worst_load['t']:.1f} s, {worst_load['phase']}, "
-        f"{worst_load['draws']} draws)."
-    )
-    out.append(
-        f"Worst gap in the rest of the walk: {worst_rest['gap']:.3f} s "
-        f"(capture at {worst_rest['t']:.1f} s, {worst_rest['draws']} draws)."
-    )
-    screen = [row for row in loading if row["phase"] == "load: loading screen"]
-    if screen:
-        start = screen[0]["t"] - screen[0]["gap"]
-        out.append(
-            f"The loading screen: {len(screen)} captures, from {start:.1f} s "
-            f"to {screen[-1]['t']:.1f} s of the walk."
-        )
-    if fps_load and fps_rest:
-        out.append(
-            f"Slowest second (XBE_PERF) at the load: {min(fps_load):.1f} frames per second. "
-            f"In the rest of the walk: {min(fps_rest):.1f}."
-        )
-    out.append("")
-    out.append("| capture at, s | gap, s | draws | part of the walk |")
-    out.append("|---|---|---|---|")
-    out.extend(
-        f"| {row['t']:.3f} | {row['gap']:.3f} | {row['draws']} | {row['phase']} |" for row in rows
-    )
-    out.append("")
-    say(
-        f"walk {number}: worst gap at the load {worst_load['gap']:.3f} s, "
-        f"in the rest of the walk {worst_rest['gap']:.3f} s, "
-        f"{compiled} shaders compiled, {read} read"
-    )
-    if not warm:
-        say(f"FAIL: walk {number}: the shader cache was not warm, {compiled} shaders compiled")
-    if worst_load["gap"] > worst_rest["gap"] + LOAD_GAP_ALLOWANCE:
-        say(
-            f"FAIL: walk {number}: the gap at the load is more than {LOAD_GAP_ALLOWANCE} s longer "
-            "than the worst of the rest"
-        )
-    return {"warm": warm, "load": worst_load["gap"], "rest": worst_rest["gap"]}
-
-
-def gaps(args: argparse.Namespace) -> int:
-    evidence = Path(args.evidence).resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
-    out: list[str] = []
-    walks = []
-    for number in range(1, args.runs + 1):
-        say(f"--- household walk {number} of {args.runs} ---")
-        walks.append(gaps_of_one_walk(args, number, out))
-    done = [walk for walk in walks if walk is not None]
-    passed = len(done) == args.runs and all(
-        walk["warm"] and walk["load"] <= walk["rest"] + LOAD_GAP_ALLOWANCE for walk in done
-    )
-    head = [
-        f"# Capture gaps of the household walk ({args.label})",
-        "",
-        "The game captures every 60th frame at a cap of 60 frames per second, so a gap of more",
-        "than one second between two captures means frames that came late. A gap also holds the",
-        "time the capture itself takes, which grows with the draws of the frame.",
-        (
-            "The load of the household is the loading screen (the captures with fewer than "
-            f"{LOADING_MAX_DRAWS} draws directly before the household) and the first "
-            f"{HOUSE_SETTLE_CAPTURES} captures of the household."
-        ),
-        "",
-    ]
-    if done:
-        head += [
-            (
-                f"Worst gap at the load of the household, {len(done)} walks: "
-                f"{max(walk['load'] for walk in done):.3f} s (each walk: "
-                f"{', '.join(format(walk['load'], '.3f') for walk in done)})."
-            ),
-            (
-                f"Worst gap in the rest of the walk, {len(done)} walks: "
-                f"{max(walk['rest'] for walk in done):.3f} s (each walk: "
-                f"{', '.join(format(walk['rest'], '.3f') for walk in done)})."
-            ),
-        ]
-    head += [
-        "Verdict: "
-        + (
-            "in every walk the shader cache was warm and the gap at the load was at most "
-            f"{LOAD_GAP_ALLOWANCE} s longer than the worst gap of the rest of the walk."
-            if passed
-            else "FAIL, see the walks below."
-        ),
-        "",
-    ]
-    target = evidence / f"gaps-{args.label}.txt"
-    target.write_text("\n".join(head + out))
-    say(f"{'PASS' if passed else 'FAIL'}: gaps {args.label}, wrote {target}")
-    return 0 if passed else 1
 
 
 BUTTON_BITS = {
@@ -2113,26 +2006,6 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
     return True
 
 
-def display(args: argparse.Namespace) -> int:
-    evidence = Path(args.evidence).resolve() / "display"
-    evidence.mkdir(parents=True, exist_ok=True)
-    env = {"XBE_BRIDGE": "1", "SIMSBO_PANEL": "panel.txt", "XBE_CAPTURE_PRESENT": "1"}
-    game = Game(
-        args.bin,
-        args.stage,
-        env,
-        settings=WINDOW_SETTINGS.format(width=1280, height=720) + OLD_KEYS,
-    )
-    try:
-        ok = walk_household(
-            game, evidence / "display-walk.log", evidence / "household.png"
-        ) and display_rows(game, Panel(game), evidence)
-    finally:
-        game.stop()
-        shutil.copy2(game.log, evidence / "display.log")
-    return 0 if ok else 1
-
-
 def at_least_one(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -2152,76 +2025,53 @@ def main() -> int:
         "quarantine",
         "tools",
         "update",
-        "display",
     ):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
         p.add_argument("--evidence", required=True)
-    measurements = {
-        "ab": (
-            "Compares the code from before the two speed-ups of XboxXBERecomp#28 with the code "
-            "that has them, on the same frames. The game starts on a copy of the hard disk that "
-            "the household mode left (--save), goes into the saved household and waits there "
-            "for the first message of the game, which stops the scene. Then the files "
-            "no_state_dirty and no_draw_reuse in the capture folder turn the old code on and off "
-            "in turns, and the mode gives the median of each code from the XBE_PERF lines. It "
-            "captures a frame before the measurement and after each turn, and none in a "
-            "measured second."
+    text = (
+        "Compares the code from before the two speed-ups of XboxXBERecomp#28 with the code that "
+        "has them, on the same frames. The game starts on a copy of the hard disk that the "
+        "household mode left (--save), goes into the saved household and waits there for the "
+        "first message of the game, which stops the scene. Then the files no_state_dirty and "
+        "no_draw_reuse in the capture folder turn the old code on and off in turns, and the mode "
+        "gives the median of each code from the XBE_PERF lines. It captures a frame before the "
+        "measurement and after each turn, and none in a measured second."
+    )
+    p = sub.add_parser("ab", help=text, description=text)
+    p.add_argument("--bin", required=True)
+    p.add_argument("--stage", required=True)
+    p.add_argument("--evidence", required=True)
+    p.add_argument("--label", default="run", help="the name in the evidence file names")
+    p.add_argument("--save", required=True, help="a stage folder with a saved family")
+    p.add_argument(
+        "--switch",
+        action="append",
+        choices=("no_state_dirty", "no_draw_reuse"),
+        help="only this speed-up changes (default: both)",
+    )
+    p.add_argument("--seconds", type=at_least_one, default=15, help="the length of a turn")
+    p.add_argument("--windows", type=at_least_one, default=2, help="turns for each code")
+    p.add_argument(
+        "--still",
+        action="store_true",
+        help=(
+            "fail when a frame after a turn differs from the first in more than 2 percent of its "
+            "pixels or in one line of its draw list"
         ),
-        "verify": (
-            "Walks a new game into a loaded household with XBE_STATE_VERIFY=1, closes its first "
-            "message and stays 1200 frames there. Fails when the log names a change of draw "
-            "state that no mark covered."
-        ),
-        "gaps": (
-            "Walks a new game into a loaded household, closes its first message and stays 360 "
-            "frames there. Reads the time between two frame "
-            "captures from the log. The game captures every 60th frame, so a gap over one "
-            "second means frames that came late. Fails when the shader cache was not warm, or "
-            "when the worst gap at the load of the household is more than 0.1 s longer than "
-            "the worst gap of the rest of the walk: one late frame there is accepted (#62)."
-        ),
-    }
-    for mode, text in measurements.items():
-        p = sub.add_parser(mode, help=text, description=text)
-        p.add_argument("--bin", required=True)
-        p.add_argument("--stage", required=True)
-        p.add_argument("--evidence", required=True)
-        p.add_argument("--label", default="run", help="the name in the evidence file names")
-        if mode == "gaps":
-            p.add_argument(
-                "--runs", type=at_least_one, default=3, help="walks, one after the other"
-            )
-        if mode == "ab":
-            p.add_argument("--save", required=True, help="a stage folder with a saved family")
-            p.add_argument(
-                "--switch",
-                action="append",
-                choices=("no_state_dirty", "no_draw_reuse"),
-                help="only this speed-up changes (default: both)",
-            )
-            p.add_argument("--seconds", type=at_least_one, default=15, help="the length of a turn")
-            p.add_argument("--windows", type=at_least_one, default=2, help="turns for each code")
-            p.add_argument(
-                "--still",
-                action="store_true",
-                help=(
-                    "fail when a frame after a turn differs from the first in more than 2 "
-                    "percent of its pixels or in one line of its draw list"
-                ),
-            )
-            p.add_argument(
-                "--draws",
-                type=int,
-                default=0,
-                help="fail when the scene is more than 1 percent away from this draw count",
-            )
-            p.add_argument(
-                "--uncapped",
-                action="store_true",
-                help="no frame cap and no vsync, to read frames per second",
-            )
+    )
+    p.add_argument(
+        "--draws",
+        type=int,
+        default=0,
+        help="fail when the scene is more than 1 percent away from this draw count",
+    )
+    p.add_argument(
+        "--uncapped",
+        action="store_true",
+        help="no frame cap and no vsync, to read frames per second",
+    )
     f = sub.add_parser("frame")
     f.add_argument("file")
     args = ap.parse_args()
@@ -2244,10 +2094,7 @@ def main() -> int:
         "quarantine": quarantine,
         "tools": tools,
         "update": update,
-        "display": display,
         "ab": ab,
-        "verify": verify,
-        "gaps": gaps,
     }
     return modes[args.mode](args)
 
