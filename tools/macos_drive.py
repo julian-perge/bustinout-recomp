@@ -880,6 +880,9 @@ LOADING_MAX_DRAWS = 100
 # 6 s at the frame cap of 60: household captures after the load, with the message closed
 GAPS_STAY_FRAMES = 360
 HOUSE_SETTLE_CAPTURES = 2
+# The first frame of the household comes 90 to 94 ms late, the game's own work in XGraphics, which
+# is accepted (#62). A cold shader cache makes the load about 160 ms longer (#20).
+LOAD_GAP_ALLOWANCE = 0.1
 
 
 class Capture(TypedDict):
@@ -998,8 +1001,11 @@ def gaps_of_one_walk(args: argparse.Namespace, number: int, out: list[str]) -> W
     )
     if not warm:
         say(f"FAIL: walk {number}: the shader cache was not warm, {compiled} shaders compiled")
-    if worst_load["gap"] > worst_rest["gap"]:
-        say(f"FAIL: walk {number}: the gap at the load is longer than the worst of the rest")
+    if worst_load["gap"] > worst_rest["gap"] + LOAD_GAP_ALLOWANCE:
+        say(
+            f"FAIL: walk {number}: the gap at the load is more than {LOAD_GAP_ALLOWANCE} s longer "
+            "than the worst of the rest"
+        )
     return {"warm": warm, "load": worst_load["gap"], "rest": worst_rest["gap"]}
 
 
@@ -1013,7 +1019,7 @@ def gaps(args: argparse.Namespace) -> int:
         walks.append(gaps_of_one_walk(args, number, out))
     done = [walk for walk in walks if walk is not None]
     passed = len(done) == args.runs and all(
-        walk["warm"] and walk["load"] <= walk["rest"] for walk in done
+        walk["warm"] and walk["load"] <= walk["rest"] + LOAD_GAP_ALLOWANCE for walk in done
     )
     head = [
         f"# Capture gaps of the household walk ({args.label})",
@@ -1044,8 +1050,8 @@ def gaps(args: argparse.Namespace) -> int:
     head += [
         "Verdict: "
         + (
-            "in every walk the shader cache was warm and the gap at the load was no longer "
-            "than the worst gap of the rest of the walk."
+            "in every walk the shader cache was warm and the gap at the load was at most "
+            f"{LOAD_GAP_ALLOWANCE} s longer than the worst gap of the rest of the walk."
             if passed
             else "FAIL, see the walks below."
         ),
@@ -2173,8 +2179,8 @@ def main() -> int:
             "frames there. Reads the time between two frame "
             "captures from the log. The game captures every 60th frame, so a gap over one "
             "second means frames that came late. Fails when the shader cache was not warm, or "
-            "when the worst gap at the load of the household is longer than the worst gap of "
-            "the rest of the walk."
+            "when the worst gap at the load of the household is more than 0.1 s longer than "
+            "the worst gap of the rest of the walk: one late frame there is accepted (#62)."
         ),
     }
     for mode, text in measurements.items():
