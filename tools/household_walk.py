@@ -131,6 +131,11 @@ SETTLED_FRAMES = 1200
 # A closes the first message, and the household runs on.
 CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
 
+# docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
+# Create-a-Sim 328 to 480 and a loaded household more than 2000. The timed walk had this floor
+# until #79.
+HOUSE_MIN_DRAWS = 1000
+
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
 LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
@@ -201,12 +206,12 @@ def log_windows(
 
     marks holds each step of the walk with the number of log lines when it began (the before hook
     of walk), end the number after the walk. The load runs from TO_HOUSEHOLD to A on the first
-    message, the settled window over the frames of CLOSE_MESSAGE after that A. When the display rows
+    message, the settled window from that A to the end of CLOSE_MESSAGE. When the display rows
     ran before that A, rows is the number of log lines when they began, and the load ends there.
     """
-    close, settle = CLOSE_MESSAGE
-    loaded = mark_of(marks, close) if rows is None else rows
-    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(mark_of(marks, settle), end)
+    closed = mark_of(marks, CLOSE_MESSAGE[0])
+    loaded = closed if rows is None else rows
+    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(closed, end)
 
 
 def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
@@ -230,8 +235,8 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLim
         )
     if still:
         failures.append(
-            f"{len(still)} late frames in the {SETTLED_FRAMES} frames after A closed the first "
-            "message, none allowed"
+            f"{len(still)} late frames from A on the first message to the end of the "
+            f"{SETTLED_FRAMES} frames after it, none allowed"
         )
     counts = stand_in_counts(log[load.start : settled.stop])
     if counts is None:
@@ -262,13 +267,11 @@ def list_late_frames(
     frame line, because then it proves nothing.
     """
     loading, settled = log_windows(marks, end, rows)
-    closing = mark_of(marks, CLOSE_MESSAGE[0])
     parts = (
         ("the walk up to the load", slice(0, loading.start)),
         ("load of the household", loading),
-        ("display rows", slice(loading.stop, closing)),
-        ("A on the first message", slice(closing, settled.start)),
-        (f"{SETTLED_FRAMES} frames after A", settled),
+        ("display rows", slice(loading.stop, settled.start)),
+        (f"A on the first message and {SETTLED_FRAMES} frames after it", settled),
         ("display rows" if rows is None else "end of the run", slice(end, len(lines))),
     )
     out.write_text(
@@ -287,8 +290,8 @@ def list_late_frames(
 
     print(f"late frames in the load of the household: {listed(loading)}", flush=True)
     print(
-        f"late frames in the {SETTLED_FRAMES} frames after A closed the first message: "
-        f"{listed(settled)}",
+        f"late frames from A on the first message to the end of the {SETTLED_FRAMES} frames "
+        f"after it: {listed(settled)}",
         flush=True,
     )
     if not late_frames(lines):
@@ -331,12 +334,28 @@ def frames_on_time(
     if on_time:
         print(
             f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
-            f"more and at most {limits.short_max} under it; none in the {SETTLED_FRAMES} frames "
-            "after A closed the first message, and no draw waited for its pipeline",
+            f"more and at most {limits.short_max} under it; none from A on the first message to "
+            f"the end of the {SETTLED_FRAMES} frames after it, and no draw waited for its pipeline",
             flush=True,
         )
     print(f"PASS: wrote {out}", flush=True)
     return on_time
+
+
+def scene_rule(draws: int, picture: tuple[bool, str]) -> bool:
+    is_picture, text = picture
+    if draws < HOUSE_MIN_DRAWS:
+        print(
+            f"FAIL: household scene: {draws} draws in a frame capture, at least "
+            f"{HOUSE_MIN_DRAWS} needed",
+            flush=True,
+        )
+    if not is_picture:
+        print(f"FAIL: household scene: the frame capture is not a picture: {text}", flush=True)
+    if draws < HOUSE_MIN_DRAWS or not is_picture:
+        return False
+    print(f"PASS: household scene: {draws} draws in a frame capture ({text})", flush=True)
+    return True
 
 
 def note_walk(name: str) -> None:
