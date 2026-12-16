@@ -324,11 +324,11 @@ class Game:
         try:
             # The owner can be away: keep the display awake so the window server keeps presenting.
             self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
+            self.started = time.time()
+            say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
         except BaseException:
             self.stop()
             raise
-        self.started = time.time()
-        say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
 
     def fill(self, code: str, xbe: bytes | None, settings: str | None, ready_page: bool) -> None:
         """A fresh stage folder.
