@@ -135,9 +135,9 @@ SETTLED_FRAMES = 1200
 CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
 
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
-# Create-a-Sim 328 to 480 and a loaded household more than 2000. The timed walk had this floor
-# until #79.
-HOUSE_MIN_DRAWS = 1000
+# Create-a-Sim 328 to 480. The household had 2025 to 2045 in all good runs on both systems (#109),
+# and the owner set the floor to 1800.
+HOUSE_MIN_DRAWS = 1800
 
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
