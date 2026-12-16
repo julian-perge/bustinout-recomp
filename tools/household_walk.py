@@ -206,12 +206,12 @@ def log_windows(
 
     marks holds each step of the walk with the number of log lines when it began (the before hook
     of walk), end the number after the walk. The load runs from TO_HOUSEHOLD to A on the first
-    message, the settled window over the frames of CLOSE_MESSAGE after that A. When the display rows
+    message, the settled window from that A to the end of CLOSE_MESSAGE. When the display rows
     ran before that A, rows is the number of log lines when they began, and the load ends there.
     """
-    close, settle = CLOSE_MESSAGE
-    loaded = mark_of(marks, close) if rows is None else rows
-    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(mark_of(marks, settle), end)
+    closed = mark_of(marks, CLOSE_MESSAGE[0])
+    loaded = closed if rows is None else rows
+    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(closed, end)
 
 
 def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
@@ -235,8 +235,8 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLim
         )
     if still:
         failures.append(
-            f"{len(still)} late frames in the {SETTLED_FRAMES} frames after A closed the first "
-            "message, none allowed"
+            f"{len(still)} late frames from A on the first message to the end of the "
+            f"{SETTLED_FRAMES} frames after it, none allowed"
         )
     counts = stand_in_counts(log[load.start : settled.stop])
     if counts is None:
@@ -267,13 +267,11 @@ def list_late_frames(
     frame line, because then it proves nothing.
     """
     loading, settled = log_windows(marks, end, rows)
-    closing = mark_of(marks, CLOSE_MESSAGE[0])
     parts = (
         ("the walk up to the load", slice(0, loading.start)),
         ("load of the household", loading),
-        ("display rows", slice(loading.stop, closing)),
-        ("A on the first message", slice(closing, settled.start)),
-        (f"{SETTLED_FRAMES} frames after A", settled),
+        ("display rows", slice(loading.stop, settled.start)),
+        (f"A on the first message and {SETTLED_FRAMES} frames after it", settled),
         ("display rows" if rows is None else "end of the run", slice(end, len(lines))),
     )
     out.write_text(
@@ -292,8 +290,8 @@ def list_late_frames(
 
     print(f"late frames in the load of the household: {listed(loading)}", flush=True)
     print(
-        f"late frames in the {SETTLED_FRAMES} frames after A closed the first message: "
-        f"{listed(settled)}",
+        f"late frames from A on the first message to the end of the {SETTLED_FRAMES} frames "
+        f"after it: {listed(settled)}",
         flush=True,
     )
     if not late_frames(lines):
@@ -336,8 +334,8 @@ def frames_on_time(
     if on_time:
         print(
             f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
-            f"more and at most {limits.short_max} under it; none in the {SETTLED_FRAMES} frames "
-            "after A closed the first message, and no draw waited for its pipeline",
+            f"more and at most {limits.short_max} under it; none from A on the first message to "
+            f"the end of the {SETTLED_FRAMES} frames after it, and no draw waited for its pipeline",
             flush=True,
         )
     print(f"PASS: wrote {out}", flush=True)

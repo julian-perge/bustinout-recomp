@@ -160,8 +160,8 @@ state that did not match.
     `perf:` lines also has the draws that the renderer dropped.
   - Frames on time: the game logs each late frame. From the A that loads the household to the
     end of the first message, no frame takes 50 ms or more, and at most two frames take less.
-    None of the 1200 frames after A is late. A log with no late frame line fails (an SDK older
-    than `05fb35f`).
+    No frame from A on the first message to the end of the 1200 frames is late. A log with no late
+    frame line fails (an SDK older than `05fb35f`).
   - No waits: a wait is a draw whose pipeline the render thread built or waited for. The log has
     0 waits from the A that loads the household to the end of the 1200 frames. A log with no count
     of waits fails (an SDK older than `18ca66d`). A draw whose own pipeline is not built yet is a

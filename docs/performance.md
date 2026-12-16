@@ -143,9 +143,9 @@ stage compiles host shaders. Before SDK `18ca66d` that run had late frames of it
 the SDK builds shaders and pipelines on threads, and `household` judges that run like any other.
 
 The rule of `household`: from the A that loads the household to the end of the first message,
-no frame of 50 ms or more and at most 2 frames under 50 ms. None of the 1200 frames after A
-closed the first message is late. There is no wait from the A that loads the household to the end of
-the 1200 frames. [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
+no frame of 50 ms or more and at most 2 frames under 50 ms. No frame from A on the first message
+to the end of the 1200 frames after it is late. There is no wait from the A that loads the household
+to the end of the 1200 frames. [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
 
 9 walks of the check on 2026-12-15, each with a warm shader cache (0 shaders compiled, 75 read), had
 0, 1, 1, 1, 2, 3, 2, 1 and 0 late frames in the load, 25.0 to 39.6 ms
