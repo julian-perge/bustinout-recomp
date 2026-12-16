@@ -335,7 +335,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
-| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
 | `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
 | `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |
