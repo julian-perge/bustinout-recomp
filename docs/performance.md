@@ -197,8 +197,10 @@ first message and do not count, and there is no rule for waits, which the SDK co
 One late frame on the loading screen does not fail the check unless it takes 1000 ms, and it warns
 from 66.7 ms. Play begins at `no_overlay` and not at the first message, because the player has
 control there: on the M2 Pro the camera followed the right stick 17 frames after `no_overlay` (one
-run), and the message opened about 7 s later. The check takes that moment from the clock of the
-bridge in the walk log, and a walk log without it fails.
+run), and the message opened about 7 s later. The check takes the earliest time at which
+`no_overlay` can have held, from the start of that wait and the frames that the game counted in it,
+so a frame of play never counts as loading screen, also on a busy PC
+([#126](https://github.com/julian-perge/bustinout-recomp/issues/126)). A walk log without it fails.
 
 These frames are listed and not judged:
 

@@ -9,6 +9,7 @@ import os
 import tempfile
 import unittest
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import household_walk
@@ -188,7 +189,7 @@ class FramesOnTime(unittest.TestCase):
         self.assertEqual(verdict, "PASS", text)
 
     def test_play_begins_at_no_overlay_and_not_at_the_next_step(self) -> None:
-        before, after = (NO_OVERLAY - 3, 95.5), (NO_OVERLAY + 3, 95.5)
+        before, after = (NO_OVERLAY - 24, 95.5), (NO_OVERLAY + 3, 95.5)
         verdict, text = self.judge(Run([STARTED_LATE, before]))
         self.assertEqual(verdict, "WARN", text)
         self.assertIn(f"WARN: frames on time: {Part.LOADING}: frame {before[0]} ", text)
@@ -303,6 +304,106 @@ class FramesOnTime(unittest.TestCase):
                 verdict, text = self.judge(run)
                 self.assertEqual(verdict, "FAIL", text)
                 self.assertIn("does not say when play began", text)
+
+
+@dataclass(frozen=True)
+class Recorded:
+    """The first status call, the wait for no_overlay and the first household frame of a run."""
+
+    status_took: float
+    uptime: float
+    wait_began: float
+    wait_took: float
+    wait_frames: int
+    late: str
+
+
+class PlayBeginsInRecordedRuns(unittest.TestCase):
+    """The Direct3D 12 runs of #126: DP1 to DP3 beside a build, DQ1 to DQ3 on a quiet PC."""
+
+    def judge(self, run: Recorded) -> str:
+        lines = ["[    0.982] perf: late frame 3: guest 45.5 ms, present 0.1 ms", run.late]
+        marks = [(TO_TITLE, 0), (TO_HOUSEHOLD, 1), (FIRST_MESSAGE[0], 2), (CLOSE_MESSAGE[0], 2)]
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(printed):
+            walk_log = Path(folder) / "household-walk.log"
+            walk_log.write_text(
+                f"[   0.00 s] xbe-drive status  ({run.status_took:.2f} s, exit 0)\n"
+                f'  {{"game": "simsbo", "uptime_s": {run.uptime}, "frames": 13}}\n'
+                f"[{run.wait_began:7.2f} s] xbe-drive wait --until no_overlay --frames 600  "
+                f"({run.wait_took:.2f} s, exit 0)\n"
+                f'  {{"frames": {run.wait_frames}, "matched": true, "value": 0}}\n',
+                encoding="utf-8",
+            )
+            out = Path(folder) / "household-frames.txt"
+            household_walk.d3d12_frames_on_time(lines, marks, 2, walk_log, out, 2)
+        return printed.getvalue()
+
+    def test_the_first_frame_of_the_household_is_play_beside_a_build(self) -> None:
+        runs = {
+            "DP1": Recorded(
+                0.17,
+                1.178,
+                34.75,
+                0.37,
+                1,
+                "[   36.093] perf: late frame 2100: guest 91.2 ms, present 0.0 ms",
+            ),
+            "DP2": Recorded(
+                0.15,
+                1.155,
+                34.84,
+                0.36,
+                1,
+                "[   36.174] perf: late frame 2105: guest 85.9 ms, present 0.0 ms",
+            ),
+            "DP3": Recorded(
+                0.14,
+                1.354,
+                34.97,
+                0.37,
+                1,
+                "[   36.518] perf: late frame 2123: guest 87.7 ms, present 0.0 ms",
+            ),
+        }
+        for name, run in runs.items():
+            with self.subTest(name):
+                self.assertIn(
+                    f"FAIL: frames on time: {Part.PLAY}: a frame of 66.7 ms", self.judge(run)
+                )
+
+    def test_the_first_frame_of_the_household_warns_on_a_quiet_pc(self) -> None:
+        runs = {
+            "DQ1": Recorded(
+                0.18,
+                1.185,
+                33.60,
+                0.21,
+                2,
+                "[   34.891] perf: late frame 2034: guest 45.6 ms, present 0.9 ms",
+            ),
+            "DQ2": Recorded(
+                0.17,
+                1.167,
+                33.56,
+                0.23,
+                3,
+                "[   34.864] perf: late frame 2031: guest 47.5 ms, present 1.3 ms",
+            ),
+            "DQ3": Recorded(
+                0.14,
+                1.337,
+                33.46,
+                0.21,
+                2,
+                "[   34.943] perf: late frame 2034: guest 50.1 ms, present 1.6 ms",
+            ),
+        }
+        for name, run in runs.items():
+            with self.subTest(name):
+                text = self.judge(run)
+                self.assertIn(f"WARN: frames on time: {Part.PLAY}: frame 203", text)
+                self.assertNotIn("FAIL: ", text)
 
 
 class FinishedCaptures(unittest.TestCase):
