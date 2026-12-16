@@ -53,7 +53,7 @@ SDK `3821bd0` keeps the compiled Direct3D 12 shaders in `shadercache/dxbc/`
 2026-12-15 with 0 shaders compiled had 2 or 3 late frames in the load, 40.6 to 52.7 ms, and none in
 the 1200 frames ([#115](https://github.com/julian-perge/bustinout-recomp/issues/115)). One of them is
 the frame that makes about 40 pipelines, 43.8 to 52.7 ms. On the first start of a new exe that frame
-took 504 ms ([XboxXBERecomp#112](https://github.com/julian-perge/XboxXBERecomp/issues/112)). 
+took 504 ms ([XboxXBERecomp#112](https://github.com/julian-perge/XboxXBERecomp/issues/112)).
 [The frame rule](#the-frame-rule-of-household) warns for the frame of a warm start and fails for the
 one of a first start.
 
