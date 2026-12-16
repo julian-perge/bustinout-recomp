@@ -32,8 +32,7 @@
 #            menus. No wait from the A that loads the household to the end of the 1200 frames: a
 #            wait is a draw whose pipeline the render thread built or waited for (XboxXBERecomp#88).
 #            The limits are the same on a cold shader cache. The window stays on top of the others,
-#            without the focus, from the end of the intro on while it is measured
-#            (XboxXBERecomp#91).
+#            without the focus, while it is measured (XboxXBERecomp#91).
 #            Direct3D 12, on a copy of that save and on a display that Windows runs in HDR when one
 #            is connected: the walk loads the saved family, and the game must draw with Direct3D
 #            12. The HDR rows are changed: the swap chain line of the log and the status line of

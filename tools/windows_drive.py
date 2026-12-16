@@ -1444,6 +1444,14 @@ def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.M
     return None
 
 
+def shown_windows(game: Game, timeout: float = 30) -> list[int]:
+    """The visible windows of the game, as soon as it has one. Empty when none came in time."""
+    end = time.monotonic() + timeout
+    while not (hwnds := game.windows()) and time.monotonic() < end and game.alive():
+        time.sleep(0.2)
+    return hwnds
+
+
 def keep_on_top(hwnd: int, on: bool) -> None:
     """Show the window above all others, or let others cover it again. It never takes the focus."""
     flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
@@ -1758,12 +1766,10 @@ def monitor_rects() -> dict[str, Box]:
 
 
 def move_to_display(game: Game, rect: Box) -> bool:
-    end = time.monotonic() + 30
-    while not game.windows() and time.monotonic() < end and game.alive():
-        time.sleep(0.2)
-    if not game.windows():
+    hwnds = shown_windows(game)
+    if not hwnds:
         return False
-    hwnd = game.windows()[0]
+    hwnd = hwnds[0]
     box = wintypes.RECT()
     user32().GetWindowRect(hwnd, ctypes.byref(box))
     w, h = box.right - box.left, box.bottom - box.top
@@ -1931,12 +1937,13 @@ def household(args: argparse.Namespace) -> int:
     walk_log = evidence / "household-walk-vulkan.log"
     settled = False
     try:
+        # A Vulkan window that another window covers can wait 33 ms in every second present
+        # (XboxXBERecomp#91).
+        for hwnd in shown_windows(game):
+            keep_on_top(hwnd, True)
         if intro_fills(game, pictures):
-            # Each frame capture makes a late frame of its own. A Vulkan window that another window
-            # covers can wait 33 ms in every second present (XboxXBERecomp#91).
+            # Each frame capture makes a late frame of its own.
             game.pause_captures(True)
-            for hwnd in game.windows():
-                keep_on_top(hwnd, True)
             settled = walk_household(
                 game, walk_log, evidence / "household-vulkan.png", before=mark
             ) and close_message(game, walk_log, mark)
