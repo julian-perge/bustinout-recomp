@@ -176,7 +176,7 @@ One table for macOS and Windows, Vulkan and Direct3D 12, and a cold and a warm s
 
 | Part | Fails | Warns, does not fail |
 | --- | --- | --- |
-| The menus, from the first step of the walk to the first A on the question | 5 late frames in any 60 | a frame of 66.7 ms or more |
+| The menus, with the intro, up to the first A on the question | 5 late frames in any 60 | a frame of 66.7 ms or more |
 | The loading screen, from there to `no_overlay` | 5 late frames in any 60, or a frame of 1000 ms or more | a frame of 66.7 ms or more |
 | Play, from `no_overlay` to the end of the 1200 frames | 5 late frames in any 60, 6 in the whole part, or a frame of 66.7 ms or more | any other late frame |
 
@@ -189,19 +189,20 @@ bridge in the walk log, and a walk log without it fails.
 These frames are listed and not judged:
 
 - The first 60 frames of the process.
-- The frames before the first step of the walk. In the Vulkan start on Windows the intro movies play
-  there, and the game takes a frame capture each second. In 38 saved Windows walks the last of
-  these captures ended 0.12 to 0.45 s before the first step, and none came after it.
-- The display rows, where the frame captures run again, and the end of the run.
+- The display rows, where the frame captures run, and the end of the run.
+
+The intro counts, though the Vulkan start on Windows takes a frame capture each second there: the two
+household runs of [#117](https://github.com/julian-perge/bustinout-recomp/issues/117) on a quiet PC
+had these captures and no late frame in the intro.
 
 No draw may wait for its pipeline from the A that loads the household to the end of the 1200 frames.
 [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
 
-The limits were replayed on 110 saved walks of 2026-12-14 and 2026-12-15. 44 pass, 11 pass with a
-warning and 55 fail, without the rule for waits:
+The limits were replayed on 110 saved walks of 2026-12-14 and 2026-12-15. 39 pass, 11 pass with a
+warning and 60 fail, without the rule for waits:
 
-- 5 in 60: 5 walks with the 40 fps lock and a bad one on macOS reach it. The walks that do not fail
-  have at most 2.
+- 5 in 60: 9 walks with the 40 fps lock reach it, 1 on the cold shader cache of SDK `05fb35f`, 1
+  beside a full SDK build and a bad one on macOS. The walks that do not fail have at most 2.
 - 6 in play: the walks that do not fail have at most 3. The two bad ones on macOS have 15 and 65.
 - 66.7 ms is 4 frames at 60 fps. The warm walks end at 52.7 ms in play, and the stutter of
   [#94](https://github.com/julian-perge/bustinout-recomp/issues/94) starts at 89.2 ms. Any limit

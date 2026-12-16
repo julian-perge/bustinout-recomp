@@ -208,12 +208,8 @@ class FramesOnTime(unittest.TestCase):
         verdict, text = self.judge(Run([(frame, 30.0) for frame in range(57, 66)], walk=0))
         self.assertEqual(verdict, "FAIL", text)
 
-    def test_frames_before_the_walk_are_listed_only(self) -> None:
-        verdict, text = self.judge(Run([STARTED_LATE, *spread(WALK - 60, WALK - 1, 7, 244.0)]))
-        self.assertEqual(verdict, "PASS", text)
-        listed = self.out.read_text(encoding="utf-8")
-        self.assertEqual(listed.count(f"\t{Part.BEFORE}\n"), 7)
-        verdict, text = self.judge(Run([STARTED_LATE, *spread(WALK, WALK + 59, 7)]))
+    def test_the_intro_before_the_walk_counts_as_menus(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE, *spread(WALK - 60, WALK - 1, 5)]))
         self.assertEqual(verdict, "FAIL", text)
         self.assertIn(f"FAIL: frames on time: {Part.MENUS}: ", text)
 

@@ -245,9 +245,8 @@ the Direct3D 12 start of `household` load a saved family.
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
   - Frames on time and no waits in Vulkan: the same rules and limits as on macOS, on a cold and on
-    a warm shader cache. The frames of the intro do not count, because the game takes a frame capture
-    each second there. The game window stays on top of the others while it is measured, without the
-    focus.
+    a warm shader cache. The intro counts as menus. After the intro the game window stays on top of
+    the others while it is measured, without the focus.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
