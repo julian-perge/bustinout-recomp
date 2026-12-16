@@ -321,6 +321,7 @@ class Recorded:
     late_at: float
     late_frame: int
     late_ms: float
+    press_began: float = 31.7
 
 
 class PlayBeginsInRecordedRuns(unittest.TestCase):
@@ -346,6 +347,12 @@ class PlayBeginsInRecordedRuns(unittest.TestCase):
         marks = [(TO_TITLE, 0), (TO_HOUSEHOLD, 1), (FIRST_MESSAGE[0], 2), (CLOSE_MESSAGE[0], 2)]
         calls = (
             (0.0, "status", run.status_took, f'{{"uptime_s": {run.uptime}, "frames": 13}}'),
+            (
+                run.press_began,
+                "press a --frames 8 --until household_loaded",
+                0.33,
+                '{"frames": 8, "matched": false, "value": 0}',
+            ),
             (
                 run.loaded_began,
                 "wait --until household_loaded --frames 150",
@@ -393,6 +400,12 @@ class PlayBeginsInRecordedRuns(unittest.TestCase):
             f"FAIL: frames on time: {Part.PLAY}: ",
             self.judge(replace(run, late_at=before_the_wait)),
         )
+
+    def test_a_frame_before_both_waits_is_play_when_both_held_already(self) -> None:
+        run = replace(
+            self.BESIDE_A_BUILD["DP1"], loaded_began=35.13, loaded_frames=1, wait_began=35.40
+        )
+        self.assertIn(f"FAIL: frames on time: {Part.PLAY}: ", self.judge(run))
 
 
 class FinishedCaptures(unittest.TestCase):

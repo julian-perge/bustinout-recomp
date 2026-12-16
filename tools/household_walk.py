@@ -260,7 +260,7 @@ def play_begins(walk_text: str) -> float | None:
     early, by up to 0.9 s in the saved walks, so a late frame at the end of the loading screen can
     count as play.
     """
-    ahead = loaded = None
+    ahead = held = None
     for call, reply in pairwise(walk_text.splitlines()):
         if not (m := CALL_RE.match(call)):
             continue
@@ -272,14 +272,14 @@ def play_begins(walk_text: str) -> float | None:
         if ahead is None:
             if words == "status" and "uptime_s" in answer:
                 ahead = answer["uptime_s"] - (began + took)
-        elif answer.get("matched") is True:
-            # After a late frame the game catches up by one frame at most, so one is left out.
-            held = began + ahead + max(answer["frames"] - 2, 0) / FRAMES_PER_S
-            if "--until household_loaded" in words:
-                loaded = held
-            elif "--until no_overlay" in words:
-                # A match on the first frame: it held before the wait, but after household_loaded.
-                return loaded if answer["frames"] == 1 else held
+        elif "matched" in answer:
+            # A match on the first frame can have held since the last frame of the call before, so
+            # held stays there. After a late frame the game catches up by one frame at most, so one
+            # is left out of the count.
+            if answer["frames"] > 1:
+                held = began + ahead + (answer["frames"] - 2) / FRAMES_PER_S
+            if "--until no_overlay" in words and answer["matched"] is True:
+                return held
     return None
 
 
