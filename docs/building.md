@@ -156,14 +156,17 @@ state that did not match.
   - The walk goes from the title of a new game to a loaded household. The frame that
     `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
-  - Scene: one frame capture of the running household after those 1200 frames has at least 1000
+  - Scene: one frame capture of the running household after those 1200 frames has at least 1800
     draws (a complete scene has about 2080) and is a picture, not a black or flat screen
     (`household-scene.png`). The check counts the draws in `frame.txt`, because the count in the
     `perf:` lines also has the draws that the renderer dropped.
-  - Frames on time: the game logs each late frame. From the A that loads the household to the
-    end of the first message, no frame takes 50 ms or more, and at most two frames take less.
-    No frame from A on the first message to the end of the 1200 frames is late. A log with no late
-    frame line fails (an SDK older than `05fb35f`).
+  - Frames on time: the game logs each late frame. 5 late frames in any 60 fail, in the menus, on
+    the loading screen and in play. Play lasts from the end of the loading screen to the end of the
+    1200 frames, and 6 late frames in all or one of 66.7 ms or more fail there too. On the loading
+    screen one late frame fails only from 1000 ms. A `WARN` line does not fail the check: it names
+    any other late frame in play, and one of 66.7 ms or more in the menus or on the loading screen.
+    A log with no late frame line fails (an SDK older than `05fb35f`), and so does a walk log that
+    does not say when play began.
   - No waits: a wait is a draw whose pipeline the render thread built or waited for. The log has
     0 waits from the A that loads the household to the end of the 1200 frames. A log with no count
     of waits fails (an SDK older than `18ca66d`). A draw whose own pipeline is not built yet is a
@@ -172,7 +175,7 @@ state that did not match.
   - The shader cache can be cold or warm: the limits are the same, and the check prints how many
     shaders the run compiled.
   - `household-frames.txt` lists every late frame of the run with the part of the run it fell
-    in. [performance.md](performance.md#the-load-of-the-first-household) has the
+    in. [performance.md](performance.md#the-frame-rule-of-household) has the rule and the
     measurements behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
@@ -235,23 +238,27 @@ the Direct3D 12 start of `household` load a saved family.
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
   scene behind the open message. The frame captures are paused during the walk and those frames.
   - Scene: in each start, one frame capture after the 1200 frames must pass the same test as on
-    macOS, at least 1000 draws and a picture (`household-scene-<renderer>.png`).
+    macOS, at least 1800 draws and a picture (`household-scene-<renderer>.png`).
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
     which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
-  - Frames on time and no waits in Vulkan: the same rules as on macOS, on a cold and on a warm
-    shader cache, but at most one late frame under 50 ms in the load. The game window stays on top
-    of the others while it is measured, without the focus.
+  - Frames on time and no waits in Vulkan: the same rules and limits as on macOS, on a cold and on
+    a warm shader cache. The intro counts as menus. The game window stays on top of the others
+    while it is measured, without the focus.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
-    white level in the log must follow Paper white and Peak brightness. The late frames of this
-    start are listed and not judged: whether it gets a rule is open in
-    [#97](https://github.com/julian-perge/bustinout-recomp/issues/97).
+    white level in the log must follow Paper white and Peak brightness.
+  - Frames on time in Direct3D 12: the limits of the other starts
+    ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)), where the HDR rows do not
+    count. There is no rule for the waits, because the SDK counts them in Vulkan only. The check
+    prints how many shaders the run compiled. With a cold shader cache the compiles make late frames:
+    the check fails and says that the cache was cold. Run the mode again then.
   - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
-    frame line fails. [performance.md](performance.md#the-load-of-the-first-household-on-windows)
+    frame line or a walk log that does not say when play began fails.
+    [performance.md](performance.md#the-load-of-the-first-household-on-windows)
     has the measurements.
   - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
     `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
@@ -289,8 +296,9 @@ work.
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each script has a
-PEP 723 header and runs with `uv run tools/<script>.py`.
+of each script. Then it runs `tools/test_household_walk.py`, the tests of the frame rule of
+`household`, which start no game. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules.
+Each script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
 ### tools/check_docs.py
 
@@ -328,14 +336,14 @@ Environment variables for test runs. Unset is the normal path.
 | Variable | Effect |
 | --- | --- |
 | `XBE_MUTE=1` | no sound output |
-| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and as soon as a game-code build is ready |
+| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and as soon as a game-code build is ready. When the game code cannot be built or loaded, the start logs the reason and exits with code 1 |
 | `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built). Also a `perf: late frame` line for each frame whose guest work and present take more than 25 ms at the frame cap of 60 |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
-| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
 | `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
 | `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |
