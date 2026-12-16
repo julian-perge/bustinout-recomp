@@ -253,14 +253,14 @@ def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
 def play_begins(walk_text: str) -> float | None:
     """The earliest time at which no_overlay can have held, on the clock of the game log.
 
-    None when the walk log does not say it. The uptime_s of a status reply is on that clock. The
-    wait for no_overlay began at a known time, and its reply has the number of frames that the
-    game counted until the state held. The time of its return is no border: beside a build the
-    call returned 0.1 s later than on a quiet PC, and a frame of 91 ms in play passed as loading
-    screen (#126). The border is up to 0.4 s early, so a late frame at the end of the loading screen
-    can count as play, and a frame of play never counts as loading screen.
+    None when the walk log does not say it. The uptime_s of a status reply is on that clock. A wait
+    began at a known time, and its reply has the number of frames that the game counted until the
+    state held. The time of its return is no border: beside a build the call returned 0.1 s later
+    than on a quiet PC, and a frame of 91 ms in play passed as loading screen (#129). The border is
+    early, by up to 0.9 s in the saved walks, so a late frame at the end of the loading screen can
+    count as play.
     """
-    ahead = None
+    ahead = loaded = None
     for call, reply in pairwise(walk_text.splitlines()):
         if not (m := CALL_RE.match(call)):
             continue
@@ -268,11 +268,18 @@ def play_begins(walk_text: str) -> float | None:
             answer = json.loads(reply)
         except ValueError:
             continue
-        began, took = float(m[1]), float(m[3])
-        if ahead is None and m[2] == "status" and "uptime_s" in answer:
-            ahead = answer["uptime_s"] - (began + took)
-        elif ahead is not None and "--until no_overlay" in m[2] and answer.get("matched") is True:
-            return began + ahead + (answer["frames"] - 1) / FRAMES_PER_S
+        began, words, took = float(m[1]), m[2], float(m[3])
+        if ahead is None:
+            if words == "status" and "uptime_s" in answer:
+                ahead = answer["uptime_s"] - (began + took)
+        elif answer.get("matched") is True:
+            # After a late frame the game catches up by one frame at most, so one is left out.
+            held = began + ahead + max(answer["frames"] - 2, 0) / FRAMES_PER_S
+            if "--until household_loaded" in words:
+                loaded = held
+            elif "--until no_overlay" in words:
+                # A match on the first frame: it held before the wait, but after household_loaded.
+                return loaded if answer["frames"] == 1 else held
     return None
 
 
