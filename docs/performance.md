@@ -34,9 +34,10 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
 | Direct3D 12 | saved game, 2 runs | 7 of 50 ms or more in each, up to 1.1 s | 0 |
 
 - Vulkan: the late frame falls in the loading screen. An earlier walk had one of 40.2 ms there.
-  With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). So the rule of
-  `household` is no frame of 50 ms or more and at most 1 under 50 ms in the load, and none in the
-  1200 frames. The waits have a rule too, see below.
+  With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). The first
+  rule of `household` came from these walks: no frame of 50 ms or more and at most 1 under 50 ms in
+  the load, and none in the 1200 frames. [The rule of now](#the-frame-rule-of-household) is the same
+  for each computer. The waits have a rule too, see below.
 - A Vulkan window that another window covers can lock at 40 fps: every second frame then waits 33
   to 46 ms for the GPU. It comes and goes
   ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
@@ -142,10 +143,10 @@ Every spliced shader is new to the host shader cache after this change, so the f
 stage compiles host shaders. Before SDK `18ca66d` that run had late frames of its own. Since then
 the SDK builds shaders and pipelines on threads, and `household` judges that run like any other.
 
-The rule of `household`: from the A that loads the household to the end of the first message,
-no frame of 50 ms or more and at most 2 frames under 50 ms. No frame from A on the first message
-to the end of the 1200 frames after it is late. There is no wait from the A that loads the household
-to the end of the 1200 frames. [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
+The first rule of `household` came from the walks below: from the A that loads the household to the
+end of the first message no frame of 50 ms or more and at most 2 frames under 50 ms, and no late
+frame from A on the first message to the end of the 1200 frames after it.
+[The rule of now](#the-frame-rule-of-household) has other parts and limits.
 
 9 walks of the check on 2026-12-15, each with a warm shader cache (0 shaders compiled, 75 read), had
 0, 1, 1, 1, 2, 3, 2, 1 and 0 late frames in the load, 25.0 to 39.6 ms
@@ -166,6 +167,49 @@ the load, the longest 356.7 ms. A walk while other programs used 9 of the Mac's 
 late frames in the load and 10 in the 1200 frames
 ([#106](https://github.com/julian-perge/bustinout-recomp/issues/106),
 [#108](https://github.com/julian-perge/bustinout-recomp/issues/108)).
+
+### The frame rule of `household`
+
+One table for macOS and Windows, Vulkan and Direct3D 12, and a cold and a warm shader cache
+([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)). The Direct3D 12 start of
+`tools/check_windows.sh household` lists its late frames by these parts and does not judge them yet.
+
+| Part | Fails | Warns, does not fail |
+| --- | --- | --- |
+| The menus, from the first step of the walk to the first A on the question | 5 late frames in any 60 | a frame of 66.7 ms or more |
+| The loading screen, from there to `no_overlay` | 5 late frames in any 60, or a frame of 1000 ms or more | a frame of 66.7 ms or more |
+| Play, from `no_overlay` to the end of the 1200 frames | 5 late frames in any 60, 6 in the whole part, or a frame of 66.7 ms or more | any other late frame |
+
+One late frame on the loading screen does not fail the check unless it takes 1000 ms, and it warns
+from 66.7 ms. Play begins at `no_overlay` and not at the first message, because the player has
+control there: on the M2 Pro the camera followed the right stick 17 frames after `no_overlay` (one
+run), and the message opened about 7 s later. The check takes that moment from the clock of the
+bridge in the walk log, and a walk log without it fails.
+
+These frames are listed and not judged:
+
+- The first 60 frames of the process.
+- The frames before the first step of the walk. In the Vulkan start on Windows the intro movies play
+  there, and the game takes a frame capture each second. In 38 saved Windows walks the last of
+  these captures ended 0.12 to 0.45 s before the first step, and none came after it.
+- The display rows, where the frame captures run again, and the end of the run.
+
+No draw may wait for its pipeline from the A that loads the household to the end of the 1200 frames.
+[The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
+
+The limits were replayed on 110 saved walks of 2026-12-14 and 2026-12-15. 44 pass, 11 pass with a
+warning and 55 fail, without the rule for waits:
+
+- 5 in 60: 5 walks with the 40 fps lock and a bad one on macOS reach it. The walks that do not fail
+  have at most 2.
+- 6 in play: the walks that do not fail have at most 3. The two bad ones on macOS have 15 and 65.
+- 66.7 ms is 4 frames at 60 fps. The warm walks end at 52.7 ms in play, and the stutter of
+  [#94](https://github.com/julian-perge/bustinout-recomp/issues/94) starts at 89.2 ms. Any limit
+  between the two gives the same verdicts.
+- 1000 ms on the loading screen is a guess: a stop that long looks like a hang. No walk failed on it
+  alone.
+
+### The gaps before the SDK logged late frames
 
 Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
 on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of
