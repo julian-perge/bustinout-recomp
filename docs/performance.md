@@ -42,7 +42,8 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
   to 46 ms for the GPU. It comes and goes
   ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
   4 of 4 covered starts had it and 0 of 4 starts with the window on top. So the check keeps the
-  Vulkan window on top of the others, without the focus, for the walk and the 1200 frames.
+  Vulkan window on top of the others, without the focus, from the intro to the end of the 1200
+  frames.
 - Direct3D 12: this SDK compiles the HLSL of a shader on the render thread when a draw first needs
   it, and keeps nothing on disk, so each start compiles again
   ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of
