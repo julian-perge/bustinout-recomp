@@ -135,7 +135,9 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 `tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
-without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
+without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first starts of `firststart`
+and `tools` set `skip_launcher = true` in `settings.toml` instead, which keeps the ready page of the
+first-start build.
 
 The modes that reach a household (`household`, `package` and `ab`) walk there the same way.
 `tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
@@ -319,7 +321,7 @@ Environment variables for test runs. Unset is the normal path.
 | Variable | Effect |
 | --- | --- |
 | `XBE_MUTE=1` | no sound output |
-| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
+| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and as soon as a game-code build is ready |
 | `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built). Also a `perf: late frame` line for each frame whose guest work and present take more than 25 ms at the frame cap of 60 |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
