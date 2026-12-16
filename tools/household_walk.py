@@ -186,8 +186,8 @@ class PartLimits:
     warn_ms: float
 
 
-# One table for macOS and Windows, Vulkan and Direct3D 12, a cold and a warm shader cache (#97). It
-# was replayed on 110 saved walks of 2026-12-14 and 2026-12-15:
+# One table for macOS and Windows, Vulkan and Direct3D 12, a cold and a warm shader cache, accepted
+# on 2026-12-15 (#97). It was replayed on 110 saved walks of 2026-12-14 and 2026-12-15:
 # - 5 in 60: 9 walks with the 40 fps lock (XboxXBERecomp#91) reach it, and 3 other bad ones. The
 #   walks that do not fail have at most 2.
 # - 6 in play: the walks that do not fail have at most 3, the two bad ones on macOS 15 and 65.

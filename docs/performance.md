@@ -179,10 +179,14 @@ late frames in the load and 10 in the 1200 frames
 
 ### The frame rule of `household`
 
-One table for macOS and Windows, Vulkan and Direct3D 12, and a cold and a warm shader cache
-([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)). In the
-Direct3D 12 start of `tools/check_windows.sh household` the HDR rows run before A closes the first
-message and do not count, and there is no rule for waits, which the SDK counts in Vulkan only.
+One table for macOS and Windows, Vulkan and Direct3D 12, and a cold and a warm shader cache. The
+owner accepted it on 2026-12-15 ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)).
+The Urbz ([urbz-recomp#70](https://github.com/julian-perge/urbz-recomp/issues/70)) and Metal Arms
+([metal-arms-pc-port#80](https://github.com/julian-perge/metal-arms-pc-port/issues/80)) get the
+same table later.
+
+In the Direct3D 12 start of `tools/check_windows.sh household` the HDR rows run before A closes the
+first message and do not count, and there is no rule for waits, which the SDK counts in Vulkan only.
 
 | Part | Fails | Warns, does not fail |
 | --- | --- | --- |
