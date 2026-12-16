@@ -131,6 +131,11 @@ SETTLED_FRAMES = 1200
 # A closes the first message, and the household runs on.
 CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
 
+# docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
+# Create-a-Sim 328 to 480 and a loaded household more than 2000. The timed walk had this floor
+# until #79.
+HOUSE_MIN_DRAWS = 1000
+
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
 LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
@@ -337,6 +342,22 @@ def frames_on_time(
         )
     print(f"PASS: wrote {out}", flush=True)
     return on_time
+
+
+def scene_rule(draws: int, picture: tuple[bool, str]) -> bool:
+    is_picture, text = picture
+    if draws < HOUSE_MIN_DRAWS:
+        print(
+            f"FAIL: household scene: {draws} draws in a frame capture, at least "
+            f"{HOUSE_MIN_DRAWS} needed",
+            flush=True,
+        )
+    if not is_picture:
+        print(f"FAIL: household scene: the frame capture is not a picture: {text}", flush=True)
+    if draws < HOUSE_MIN_DRAWS or not is_picture:
+        return False
+    print(f"PASS: household scene: {draws} draws in a frame capture ({text})", flush=True)
+    return True
 
 
 def note_walk(name: str) -> None:

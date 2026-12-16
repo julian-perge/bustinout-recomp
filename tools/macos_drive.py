@@ -109,9 +109,6 @@ class PadReport(TypedDict):
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
-# docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
-# Create-a-Sim 328 to 480 and a loaded household more than 2000.
-HOUSE_MIN_DRAWS = 1000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
@@ -526,6 +523,14 @@ def walk_household(
     return True
 
 
+def scene_drawn(game: Game, png: Path) -> bool:
+    capture = game.capture_now()
+    if capture is None:
+        say("FAIL: household scene: no frame capture of the household")
+        return False
+    return household_walk.scene_rule(count_draws(capture), save_png(capture / "final.bmp", png))
+
+
 VERIFY_ON = "render thread: XBE_STATE_VERIFY"
 UNMARKED = "changed with no mark"
 
@@ -556,7 +561,7 @@ def household(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     pictures = evidence / "display"
     pictures.mkdir(parents=True, exist_ok=True)
-    for name in ("household.png", "household-frames.txt"):
+    for name in ("household.png", "household-scene.png", "household-frames.txt"):
         (evidence / name).unlink(missing_ok=True)
     env = {
         "XBE_BRIDGE": "1",
@@ -574,7 +579,7 @@ def household(args: argparse.Namespace) -> int:
     # Each frame capture makes a late frame of its own, about 0.2 s.
     game.pause_captures(True)
     marks: list[tuple[household_walk.Step, int]] = []
-    shown = stopped = False
+    drawn = shown = stopped = False
     try:
         walked = walk_household(
             game,
@@ -585,6 +590,7 @@ def household(args: argparse.Namespace) -> int:
         )
         end = len(game.lines())
         if walked:
+            drawn = scene_drawn(game, evidence / "household-scene.png")
             game.pause_captures(False)
             shown = display_rows(game, Panel(game), pictures)
         stopped = why_stopped(game) is not None
@@ -598,7 +604,7 @@ def household(args: argparse.Namespace) -> int:
         lines, marks, end, evidence / "household-frames.txt", household_walk.MACOS_LIMITS
     )
     marked = draw_state_marks(lines, stopped)
-    return 0 if shown and on_time and marked else 1
+    return 0 if drawn and shown and on_time and marked else 1
 
 
 PERF_FRAME_RE = re.compile(
@@ -796,7 +802,7 @@ def ab(args: argparse.Namespace) -> int:
         failed = True
     every = [s for _, samples in windows for s in samples]
     counts = sorted(s["draws"] for s in every)
-    if counts[0] < HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
         say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in every)
@@ -839,7 +845,11 @@ def ab(args: argparse.Namespace) -> int:
         f"at most {max(other)} of {len(lists[0])} draw lines changed"
     )
     ok, text = picture_verdict(pictures[-1])
-    if not ok or len(lists[-1]) < HOUSE_MIN_DRAWS or classify(pictures[-1]) != "dialogue":
+    if (
+        not ok
+        or len(lists[-1]) < household_walk.HOUSE_MIN_DRAWS
+        or classify(pictures[-1]) != "dialogue"
+    ):
         say(f"FAIL: the frame after the measurement is not the household with its message ({text})")
         failed = True
     if args.still and (max(moved) > STILL_MAX_CHANGE or max(other)):

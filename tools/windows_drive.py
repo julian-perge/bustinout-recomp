@@ -122,7 +122,6 @@ MIN_COLOURS = 1000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
 # Create-a-Sim 328 to 480 and a loaded household more than 2000.
 TITLE_MAX_DRAWS = 25
-HOUSE_MIN_DRAWS = 1000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
@@ -446,7 +445,7 @@ class Game:
 
     def fresh_frame(self, timeout: float = 10.0) -> Path | None:
         """The folder of a frame capture that the game finished after this call, or None."""
-        seen = set(self.captures())
+        seen = set(self.cap.iterdir())
         end = time.time() + timeout
         while time.time() < end and self.alive():
             new = sorted(set(self.captures()) - seen)
@@ -554,19 +553,31 @@ def close_message(game: Game, log: Path, before: Callable[[household_walk.Step],
     return True
 
 
+def scene_drawn(game: Game, png: Path) -> bool:
+    game.pause_captures(False)
+    capture = game.fresh_frame(30.0)
+    if capture is None:
+        say("FAIL: household scene: no frame capture of the household")
+        return False
+    return household_walk.scene_rule(count_draws(capture), save_png(capture / "final.bmp", png))
+
+
 def household_in(args: argparse.Namespace) -> int:
     """One new game walk into the household in the renderer of --renderer."""
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     shot = evidence / f"household-{args.renderer}.png"
     shot.unlink(missing_ok=True)
+    scene = evidence / f"household-scene-{args.renderer}.png"
+    scene.unlink(missing_ok=True)
     # This mode lists no late frames: a list from the two-start mode is of another log.
     (evidence / f"household-frames-{args.renderer}.txt").unlink(missing_ok=True)
     game = Game(args.bin, args.stage, args.renderer, {**switches(args), "XBE_BRIDGE": "1"})
     try:
         if not walk_household(game, evidence / f"household-walk-{args.renderer}.log", shot):
             return 1
-        return 0 if check_renderer(game, args.renderer) else 1
+        drawn = scene_drawn(game, scene)
+        return 0 if check_renderer(game, args.renderer) and drawn else 1
     finally:
         game.stop()
         if game.log.exists():
@@ -986,7 +997,7 @@ def perf(args: argparse.Namespace) -> int:
         "samples": window,
     }
     failed = False
-    if any(s["draws"] < HOUSE_MIN_DRAWS for s in window):
+    if any(s["draws"] < household_walk.HOUSE_MIN_DRAWS for s in window):
         say("FAIL: a measured second is not in the household")
         failed = True
     counts = sorted(s["draws"] for s in window)
@@ -1026,7 +1037,11 @@ def perf(args: argparse.Namespace) -> int:
         ok, text = save_png(folder / "final.bmp", evidence / f"perf-{args.label}.png")
         draws = count_draws(folder)
         result["end_frame_draws"] = draws
-        if not ok or classify(load(folder / "final.bmp")) != "dialogue" or draws < HOUSE_MIN_DRAWS:
+        if (
+            not ok
+            or classify(load(folder / "final.bmp")) != "dialogue"
+            or draws < household_walk.HOUSE_MIN_DRAWS
+        ):
             say(
                 "FAIL: the frame after the measurement is not the household with its message "
                 f"({text}, {draws} draws)"
@@ -1181,7 +1196,7 @@ def ab(args: argparse.Namespace) -> int:
         failed = True
     every = [s for _, samples in windows for s in samples]
     counts = sorted(s["draws"] for s in every)
-    if counts[0] < HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
         say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in every)
@@ -1228,7 +1243,7 @@ def ab(args: argparse.Namespace) -> int:
         f"at most {max(moved):.4f} of the pixels changed, "
         f"at most {max(other)} of {len(one)} draw lines changed"
     )
-    if not ok or len(draw_list(shots[-1])) < HOUSE_MIN_DRAWS:
+    if not ok or len(draw_list(shots[-1])) < household_walk.HOUSE_MIN_DRAWS:
         say(f"FAIL: the frame after the measurement is not the household ({text})")
         failed = True
     if args.still and (max(moved) > STILL_MAX_CHANGE or max(other)):
@@ -1887,6 +1902,7 @@ def household(args: argparse.Namespace) -> int:
     pictures.mkdir(parents=True)
     for renderer in ("vulkan", "d3d12"):
         (evidence / f"household-{renderer}.png").unlink(missing_ok=True)
+        (evidence / f"household-scene-{renderer}.png").unlink(missing_ok=True)
         (evidence / f"household-frames-{renderer}.txt").unlink(missing_ok=True)
     env = {
         "XBE_PERF": "1",
@@ -1927,7 +1943,12 @@ def household(args: argparse.Namespace) -> int:
                 keep_on_top(hwnd, False)
         end = len(game.lines())
         game.pause_captures(False)
-        ok = settled and check_renderer(game, "vulkan") and display_vulkan(game, pictures)
+        ok = (
+            settled
+            and check_renderer(game, "vulkan")
+            and scene_drawn(game, evidence / "household-scene-vulkan.png")
+            and display_vulkan(game, pictures)
+        )
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
@@ -1976,8 +1997,9 @@ def household(args: argparse.Namespace) -> int:
         ok = walked and display_d3d12(game, pictures, target is not None)
         settled = walked and close_message(game, walk_log, mark)
         end = len(game.lines())
+        drawn = settled and scene_drawn(game, evidence / "household-scene-d3d12.png")
         # Last, because a lost GPU in the 1200 frames can bring another renderer.
-        ok = settled and check_renderer(game, "d3d12") and ok
+        ok = settled and check_renderer(game, "d3d12") and drawn and ok
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
