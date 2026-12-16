@@ -154,10 +154,14 @@ state that did not match.
   - The walk goes from the title of a new game to a loaded household. The frame that
     `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
+  - Scene: one frame capture of the running household after those 1200 frames has at least 1000
+    draws (a complete scene has about 2080) and is a picture, not a black or flat screen
+    (`household-scene.png`). The check counts the draws in `frame.txt`, because the count in the
+    `perf:` lines also has the draws that the renderer dropped.
   - Frames on time: the game logs each late frame. From the A that loads the household to the
     end of the first message, no frame takes 50 ms or more, and at most two frames take less.
-    None of the 1200 frames after A is late. A log with no late frame line fails (an SDK older
-    than `05fb35f`).
+    No frame from A on the first message to the end of the 1200 frames is late. A log with no late
+    frame line fails (an SDK older than `05fb35f`).
   - No waits: a wait is a draw whose pipeline the render thread built or waited for. The log has
     0 waits from the A that loads the household to the end of the 1200 frames. A log with no count
     of waits fails (an SDK older than `18ca66d`). A draw whose own pipeline is not built yet is a
@@ -228,6 +232,8 @@ the Direct3D 12 start of `household` load a saved family.
   A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
   scene behind the open message. The frame captures are paused during the walk and those frames.
+  - Scene: in each start, one frame capture after the 1200 frames must pass the same test as on
+    macOS, at least 1000 draws and a picture (`household-scene-<renderer>.png`).
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
     which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
@@ -249,7 +255,8 @@ the Direct3D 12 start of `household` load a saved family.
     `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
     logs to `household-<renderer>.log`.
 - `household <renderer>`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
-  with the same picture test and no list of late frames. The family is saved in
+  with the same picture test, the scene test on a frame capture behind the open message, and no
+  list of late frames. The family is saved in
   `out/check/household-<renderer>`.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
