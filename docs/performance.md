@@ -70,7 +70,7 @@ limits of a warm one, and fails on any wait in that time.
 
 M2 Pro, release build, Vulkan on MoltenVK. `tools/check_macos.sh household` on 2026-12-07: 1831
 to 2032 draws per frame in the loaded household. The check fails when a frame capture of the
-household has fewer than 1000 draws. It also judges the picture, the late frames and the waits, not
+household has fewer than 1800 draws. It also judges the picture, the late frames and the waits, not
 the frame rate.
 
 ### Frame rate and the two speed-ups of XboxXBERecomp#28

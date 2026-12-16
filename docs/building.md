@@ -156,7 +156,7 @@ state that did not match.
   - The walk goes from the title of a new game to a loaded household. The frame that
     `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
-  - Scene: one frame capture of the running household after those 1200 frames has at least 1000
+  - Scene: one frame capture of the running household after those 1200 frames has at least 1800
     draws (a complete scene has about 2080) and is a picture, not a black or flat screen
     (`household-scene.png`). The check counts the draws in `frame.txt`, because the count in the
     `perf:` lines also has the draws that the renderer dropped.
@@ -235,7 +235,7 @@ the Direct3D 12 start of `household` load a saved family.
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
   scene behind the open message. The frame captures are paused during the walk and those frames.
   - Scene: in each start, one frame capture after the 1200 frames must pass the same test as on
-    macOS, at least 1000 draws and a picture (`household-scene-<renderer>.png`).
+    macOS, at least 1800 draws and a picture (`household-scene-<renderer>.png`).
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
     which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
