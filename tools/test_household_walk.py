@@ -1,0 +1,312 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
+import contextlib
+import io
+import tempfile
+import unittest
+from collections.abc import Sequence
+from pathlib import Path
+
+import household_walk
+from household_walk import CLOSE_MESSAGE, FIRST_MESSAGE, TO_HOUSEHOLD, TO_TITLE, Part, Step
+
+type Frame = tuple[int, float]
+
+FPS = 60
+WALK = 900
+MENUS = 1000
+LOAD = 1800
+LOADING = 1900
+NO_OVERLAY = 2100
+PLAY = 2200
+CLOSED = 2520
+END = 3780
+AFTER_END = 3900
+STARTED_LATE: Frame = (3, 98.5)
+
+CALL_RETURNS_LATE_S = 0.2
+
+
+def spread(first: int, last: int, count: int, ms: float = 30.0) -> list[Frame]:
+    """Count late frames from first to last, both included."""
+    return [(first + (last - first) * n // (count - 1), ms) for n in range(count)]
+
+
+class Run:
+    """The logs of a made-up household walk at 60 frames per second."""
+
+    def __init__(
+        self,
+        late: Sequence[Frame],
+        *,
+        walk: int = WALK,
+        rows: int | None = None,
+        perf: str = "893 stand-in draws 0 waits",
+        status: str | None = None,
+        no_overlay: str = '{"frames": 9, "matched": true, "value": 0}',
+    ) -> None:
+        events = [
+            (frame, f"perf: late frame {frame}: guest {ms - 0.5:.1f} ms, present 0.5 ms")
+            for frame, ms in late
+        ]
+        events.append((PLAY, f"perf: per frame 2080 draws (2080 raw) | 0 shaders 0 psos, {perf}"))
+        events.sort()
+        self.lines = [f"[{frame / FPS:9.3f}] {text}" for frame, text in events]
+
+        def lines_at(frame: float) -> int:
+            return sum(at < frame for at, _ in events)
+
+        steps: list[tuple[Step, float]] = [
+            (TO_TITLE, walk),
+            (TO_HOUSEHOLD, LOAD),
+            (FIRST_MESSAGE[0], NO_OVERLAY + CALL_RETURNS_LATE_S * FPS),
+            (CLOSE_MESSAGE[0], CLOSED),
+        ]
+        self.marks = [(step, lines_at(frame)) for step, frame in steps]
+        self.end = lines_at(END)
+        self.rows = None if rows is None else lines_at(rows)
+        answered = walk / FPS
+        self.walk_log_starts = answered - 0.5
+        status = status or f'{{"game": "simsbo", "uptime_s": {answered:.3f}, "frames": {walk}}}'
+        self.walk_log = "".join(
+            self.call(words, at, took, reply)
+            for words, at, took, reply in (
+                ("status", answered, 0.24, status),
+                (
+                    "wait --until household_loaded --frames 150",
+                    NO_OVERLAY / FPS - 0.3,
+                    1.5,
+                    '{"frames": 90, "matched": true, "value": 2201699264}',
+                ),
+                ("wait --until no_overlay --frames 600", NO_OVERLAY / FPS, 0.35, no_overlay),
+                (
+                    "status",
+                    CLOSED / FPS,
+                    0.24,
+                    f'{{"game": "simsbo", "uptime_s": {CLOSED / FPS:.3f}, "frames": {CLOSED}}}',
+                ),
+            )
+        )
+
+    def call(self, words: str, answered: float, took: float, reply: str) -> str:
+        began = answered - self.walk_log_starts + CALL_RETURNS_LATE_S - took
+        return f"[{began:7.2f} s] xbe-drive {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
+
+
+class FramesOnTime(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.walk_log = Path(folder.name) / "household-walk.log"
+        self.out = Path(folder.name) / "household-frames.txt"
+
+    def judge(self, run: Run) -> tuple[str, str]:
+        """The verdict and the printed text of frames_on_time."""
+        self.walk_log.write_text(run.walk_log, encoding="utf-8")
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            passed = household_walk.frames_on_time(
+                run.lines, run.marks, run.end, self.walk_log, self.out
+            )
+        text = printed.getvalue()
+        self.assertEqual(passed, "FAIL: " not in text, text)
+        self.assertEqual(passed, "PASS: frames on time: " in text, text)
+        if not passed:
+            return "FAIL", text
+        return "WARN" if "WARN: frames on time: " in text else "PASS", text
+
+    def check(self, cases: dict[str, tuple[str, list[Frame]]], part: Part) -> None:
+        for name, (expected, late) in cases.items():
+            with self.subTest(part=part, case=name):
+                verdict, text = self.judge(Run([STARTED_LATE, *late]))
+                self.assertEqual(verdict, expected, text)
+                if verdict != "PASS":
+                    self.assertIn(f"{verdict}: frames on time: {part}: ", text)
+                longest = max(late, key=lambda frame: frame[1])
+                self.assertIn(
+                    f"late frames, {part}: {len(late)}, the longest frame {longest[0]} "
+                    f"{longest[1]} ms\n",
+                    text,
+                )
+
+    def test_menus(self) -> None:
+        self.check(
+            {
+                "4 in 60": ("PASS", spread(MENUS, MENUS + 59, 4)),
+                "5 in 60": ("FAIL", spread(MENUS, MENUS + 59, 5)),
+                "5 in 61": ("PASS", spread(MENUS, MENUS + 60, 5)),
+                "66.6 ms": ("PASS", [(MENUS, 66.6)]),
+                "66.7 ms": ("WARN", [(MENUS, 66.7)]),
+                "1000 ms": ("WARN", [(MENUS, 1000.0)]),
+            },
+            Part.MENUS,
+        )
+
+    def test_loading_screen(self) -> None:
+        self.check(
+            {
+                "4 in 60": ("PASS", spread(LOADING, LOADING + 59, 4)),
+                "5 in 60": ("FAIL", spread(LOADING, LOADING + 59, 5)),
+                "5 in 61": ("PASS", spread(LOADING, LOADING + 60, 5)),
+                "66.6 ms": ("PASS", [(LOADING, 66.6)]),
+                "66.7 ms": ("WARN", [(LOADING, 66.7)]),
+                "999.9 ms": ("WARN", [(LOADING, 999.9)]),
+                "1000 ms": ("FAIL", [(LOADING, 1000.0)]),
+            },
+            Part.LOADING,
+        )
+
+    def test_play(self) -> None:
+        self.check(
+            {
+                "1": ("WARN", [(PLAY, 25.1)]),
+                "4 in 60": ("WARN", spread(PLAY, PLAY + 59, 4)),
+                "5 in 60": ("FAIL", spread(PLAY, PLAY + 59, 5)),
+                "5 in 61": ("WARN", spread(PLAY, PLAY + 60, 5)),
+                "5 on both sides of A on the message": ("WARN", spread(PLAY, END - 1, 5)),
+                "6 on both sides of A on the message": ("FAIL", spread(PLAY, END - 1, 6)),
+                "66.6 ms": ("WARN", [(PLAY, 66.6)]),
+                "66.7 ms": ("FAIL", [(PLAY, 66.7)]),
+                "66.7 ms in the last frame": ("FAIL", [(END - 1, 66.7)]),
+            },
+            Part.PLAY,
+        )
+
+    def test_no_late_frame_in_a_judged_part_passes_with_a_count_of_each(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE]))
+        self.assertEqual(verdict, "PASS", text)
+        for part in (Part.MENUS, Part.LOADING, Part.PLAY):
+            self.assertIn(f"late frames, {part}: 0\n", text)
+
+    def test_a_span_of_60_frames_stays_in_one_part(self) -> None:
+        late = [*spread(LOAD - 20, LOAD - 1, 3), *spread(LOAD, LOAD + 20, 3)]
+        verdict, text = self.judge(Run([STARTED_LATE, *late]))
+        self.assertEqual(verdict, "PASS", text)
+
+    def test_play_begins_at_no_overlay_and_not_at_the_next_step(self) -> None:
+        before, after = (NO_OVERLAY - 3, 95.5), (NO_OVERLAY + 3, 95.5)
+        verdict, text = self.judge(Run([STARTED_LATE, before]))
+        self.assertEqual(verdict, "WARN", text)
+        self.assertIn(f"WARN: frames on time: {Part.LOADING}: frame {before[0]} ", text)
+
+        run = Run([STARTED_LATE, after])
+        next_step = dict(run.marks)[FIRST_MESSAGE[0]]
+        self.assertTrue(any(f"late frame {after[0]}:" in line for line in run.lines[:next_step]))
+        verdict, text = self.judge(run)
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertIn(f"FAIL: frames on time: {Part.PLAY}: ", text)
+
+    def test_first_60_frames_are_listed_only(self) -> None:
+        verdict, text = self.judge(Run([(frame, 900.0) for frame in range(3, 61)], walk=0))
+        self.assertEqual(verdict, "PASS", text)
+        self.assertIn(f"frame 60\t900.0 ms\t{Part.START}\n", self.out.read_text(encoding="utf-8"))
+        verdict, text = self.judge(Run([(frame, 30.0) for frame in range(57, 65)], walk=0))
+        self.assertEqual(verdict, "PASS", text)
+        verdict, text = self.judge(Run([(frame, 30.0) for frame in range(57, 66)], walk=0))
+        self.assertEqual(verdict, "FAIL", text)
+
+    def test_frames_before_the_walk_are_listed_only(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE, *spread(WALK - 60, WALK - 1, 7, 244.0)]))
+        self.assertEqual(verdict, "PASS", text)
+        listed = self.out.read_text(encoding="utf-8")
+        self.assertEqual(listed.count(f"\t{Part.BEFORE}\n"), 7)
+        verdict, text = self.judge(Run([STARTED_LATE, *spread(WALK, WALK + 59, 7)]))
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertIn(f"FAIL: frames on time: {Part.MENUS}: ", text)
+
+    def test_display_rows_after_the_walk_do_not_count(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE, *spread(END, AFTER_END, 7, 290.0)]))
+        self.assertEqual(verdict, "PASS", text)
+        listed = self.out.read_text(encoding="utf-8")
+        self.assertEqual(listed.count(f"\t{Part.ROWS}\n"), 7)
+
+    def test_display_rows_before_a_closes_the_message_are_not_play(self) -> None:
+        rows = CLOSED - 100
+        run = Run(
+            [
+                STARTED_LATE,
+                (rows - 1, 30.0),
+                (rows, 290.0),
+                (CLOSED - 1, 290.0),
+                (CLOSED, 31.0),
+                (END, 290.0),
+            ],
+            rows=rows,
+        )
+        self.walk_log.write_text(run.walk_log, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            late = household_walk.list_late_frames(
+                run.lines, run.marks, run.end, self.walk_log, self.out, run.rows
+            )
+        self.assertIsNotNone(late)
+        self.assertEqual(
+            self.out.read_text(encoding="utf-8"),
+            f"frame 3\t98.5 ms\t{Part.START}\n"
+            f"frame {rows - 1}\t30.0 ms\t{Part.PLAY}\n"
+            f"frame {rows}\t290.0 ms\t{Part.ROWS}\n"
+            f"frame {CLOSED - 1}\t290.0 ms\t{Part.ROWS}\n"
+            f"frame {CLOSED}\t31.0 ms\t{Part.PLAY}\n"
+            f"frame {END}\t290.0 ms\t{Part.END}\n",
+        )
+
+    def judge_d3d12(self, run: Run) -> tuple[bool, str]:
+        self.walk_log.write_text(run.walk_log, encoding="utf-8")
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            passed = household_walk.d3d12_frames_on_time(
+                run.lines, run.marks, run.end, self.walk_log, self.out, run.rows or run.end
+            )
+        return passed, printed.getvalue()
+
+    def test_direct3d_12_has_the_limits_of_play_and_no_rule_for_waits(self) -> None:
+        rows = CLOSED - 100
+        for ms, expected in ((52.7, True), (66.7, False)):
+            with self.subTest(ms=ms):
+                run = Run([STARTED_LATE, (PLAY, ms), (rows, 290.0)], rows=rows, perf="")
+                passed, text = self.judge_d3d12(run)
+                self.assertEqual(passed, expected, text)
+                self.assertNotIn("waits", text)
+
+    def test_direct3d_12_says_that_the_shader_cache_was_cold(self) -> None:
+        rows = CLOSED - 100
+        compiled = "34 shaders 39 psos this second, 0 stand-in draws 0 waits"
+        for late, expected in (([(PLAY, 1154.7)], False), ([], True)):
+            with self.subTest(late=late):
+                run = Run([STARTED_LATE, *late], rows=rows, perf=compiled)
+                passed, text = self.judge_d3d12(run)
+                self.assertEqual(passed, expected, text)
+                self.assertIn("34 shaders compiled\n", text)
+                self.assertEqual("the shader cache was cold" in text, not expected)
+
+    def test_a_draw_that_waits_fails(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE], perf="893 stand-in draws 1 waits"))
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertIn("FAIL: frames on time: 1 waits ", text)
+
+    def test_no_count_of_waits_fails(self) -> None:
+        verdict, text = self.judge(Run([STARTED_LATE], perf=""))
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertIn("FAIL: frames on time: the log has no 'stand-in draws ... waits' count", text)
+
+    def test_a_log_with_no_late_frame_line_fails(self) -> None:
+        verdict, text = self.judge(Run([]))
+        self.assertEqual(verdict, "FAIL", text)
+        self.assertIn("FAIL: frames on time: the log has no 'perf: late frame' line", text)
+
+    def test_a_walk_log_that_does_not_say_when_play_began_fails(self) -> None:
+        runs = {
+            "no uptime_s": Run([STARTED_LATE], status='{"game": "simsbo", "frames": 13}'),
+            "no match": Run([STARTED_LATE], no_overlay='{"frames": 600, "matched": false}'),
+        }
+        for name, run in runs.items():
+            with self.subTest(name):
+                verdict, text = self.judge(run)
+                self.assertEqual(verdict, "FAIL", text)
+                self.assertIn("does not say when play began", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

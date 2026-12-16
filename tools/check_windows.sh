@@ -24,23 +24,26 @@
 #            picture the game presents (XBE_CAPTURE_PRESENT) must have the place and size that the
 #            settings give it. What the Ultrawide row says decides what a shape wider than 16:9
 #            must show.
-#            Frames on time in Vulkan (XBE_PERF, #97): from the A that loads the household to the
-#            first message no late frame of 50 ms or more and at most one under 50 ms (the loading
-#            screen); none in the 1200 frames. No wait from that A to the end of the 1200 frames:
-#            a wait is a draw whose pipeline the render thread built or waited for
-#            (XboxXBERecomp#88). The limits are the same on a cold shader cache. The window stays
-#            on top of the others, without the focus, while it is measured (XboxXBERecomp#91).
+#            Frames on time in Vulkan (XBE_PERF, #97): 5 late frames in any 60 fail, in the menus,
+#            on the loading screen and in play, which lasts from the end of the loading screen to
+#            the end of the 1200 frames. In play 6 late frames in all or one of 66.7 ms or more fail
+#            too, and on the loading screen one of 1000 ms or more. Any other late frame in play and
+#            one of 66.7 ms or more before it is a WARN line, which does not fail. The frames of the
+#            intro do not count, because the game takes a frame capture each second there. No wait
+#            from the A that loads the household to the end of the 1200 frames: a wait is a draw
+#            whose pipeline the render thread built or waited for (XboxXBERecomp#88). The limits are
+#            the same on a cold shader cache. The window stays on top of the others, without the
+#            focus, while it is measured (XboxXBERecomp#91).
 #            Direct3D 12, on a copy of that save and on a display that Windows runs in HDR when one
 #            is connected: the walk loads the saved family, and the game must draw with Direct3D
 #            12. The HDR rows are changed: the swap chain line of the log and the status line of
 #            the HDR row must follow each change, and a picture of the window must show the
 #            panel. On an HDR display the white level in that log line must follow Paper white
-#            and Peak brightness. Frames on time (#97): the rule of Vulkan with at most two
-#            late frames under 50 ms in the load, which ends when the HDR rows begin, and no rule
-#            for the waits, which the sdk counts in Vulkan only. A cold shader cache can fail this
-#            rule, the output then says so, and the mode must run again.
+#            and Peak brightness. Frames on time (#97): the same limits, and the HDR rows do not
+#            count. No rule for the waits, which the sdk counts in Vulkan only. A cold shader cache
+#            can fail this, the output then says so, and the mode must run again.
 #            In each renderer Save must write the rows to settings.toml, and a log with no late
-#            frame line fails.
+#            frame line or a walk log that does not say when play began fails.
 #            Evidence: <evidence>/household-<renderer>.png (the frame of the walk),
 #            household-walk-<renderer>.log (each xbe-drive call and reply),
 #            household-<renderer>.log (the game log), household-frames-<renderer>.txt (every late

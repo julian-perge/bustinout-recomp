@@ -30,10 +30,10 @@ place and size the settings give it. In Direct3D 12, on a display that Windows r
 there is one, the walk loads that family and the HDR rows are changed. Each start must draw with
 its renderer. In each, A closes the message and the household runs 1200 frames: in Vulkan before the
 rows, in Direct3D 12 after them, because the panel is see-through and its pictures there need the
-still scene behind the open message. The late frames of the load and of those 1200 (XBE_PERF) must
-keep to the Windows limits of household_walk.py in Vulkan, where no draw of that time may wait for
-its pipeline (XboxXBERecomp#88), and in Direct3D 12 (#97), where the load ends when the HDR rows
-begin.
+still scene behind the open message. The late frames of the menus, of the loading screen and of play
+up to the end of those 1200 (XBE_PERF) must keep to the limits of household_walk.py. The frames
+before the walk do not count: the game takes a frame capture each second of the intro. In Vulkan no
+draw from the load on may wait for its pipeline (XboxXBERecomp#88).
 The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is one new game walk
 in that renderer, and its save stays in the stage folder.
 
@@ -1956,11 +1956,7 @@ def household(args: argparse.Namespace) -> int:
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-vulkan.log")
     on_time = settled and household_walk.frames_on_time(
-        game.lines(),
-        marks,
-        end,
-        evidence / "household-frames-vulkan.txt",
-        household_walk.WINDOWS_VULKAN_LIMITS,
+        game.lines(), marks, end, walk_log, evidence / "household-frames-vulkan.txt"
     )
     if not ok:
         say("FAIL: household in vulkan")
@@ -2007,14 +2003,9 @@ def household(args: argparse.Namespace) -> int:
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-d3d12.log")
     if settled:
-        on_time_d3d12 = household_walk.frames_on_time(
-            game.lines(),
-            marks,
-            end,
-            evidence / "household-frames-d3d12.txt",
-            household_walk.WINDOWS_D3D12_LIMITS,
-            rows,
-            d3d12=True,
+        frames = evidence / "household-frames-d3d12.txt"
+        on_time_d3d12 = household_walk.d3d12_frames_on_time(
+            game.lines(), marks, end, walk_log, frames, rows
         )
         ok = on_time_d3d12 and ok
     if not ok:

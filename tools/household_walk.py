@@ -21,6 +21,7 @@ game themselves. Run alone, it walks the game that already runs as process N.
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -28,6 +29,8 @@ import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -138,7 +141,11 @@ HOUSE_MIN_DRAWS = 1000
 
 # XBE_PERF logs each swap whose guest work and present take more than 25 ms at the frame cap of 60
 # (sdk 05fb35f and later).
-LATE_FRAME_RE = re.compile(r"perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms")
+LATE_FRAME_RE = re.compile(
+    r"\[\s*([\d.]+)\] perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms"
+)
+# A call in the walk log, as Bridge.note writes it.
+CALL_RE = re.compile(r"\[\s*([\d.]+) s\] xbe-drive (.*)  \(([\d.]+) s, exit \w+\)")
 CACHE_RE = re.compile(
     r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
     r"(\d+) pipelines made in (\d+) ms"
@@ -151,47 +158,63 @@ COMPILED_RE = re.compile(r"perf: per frame .* (\d+) shaders \d+ psos this second
 
 # The late frames that a printed line names. The file of the run has all of them.
 LISTED_MAX = 10
+START_FRAMES = 60
+STUTTER_SPAN = 60
+
+
+class Part(StrEnum):
+    """A part of a run, as household-frames.txt and the printed lines name it."""
+
+    START = f"first {START_FRAMES} frames"
+    BEFORE = "before the walk"
+    MENUS = "menus"
+    LOADING = "loading screen"
+    PLAY = "play"
+    ROWS = "display rows"
+    END = "end of the run"
 
 
 @dataclass(frozen=True)
-class FrameLimits:
-    """The load of the household: no frame of long_ms or more, at most short_max late ones under."""
+class PartLimits:
+    """A part fails with stutter late frames in any STUTTER_SPAN, total in all, or one of long_ms.
 
+    A late frame of warn_ms or more that fails nothing is a warning.
+    """
+
+    stutter: int
+    total: float
     long_ms: float
-    short_max: int
+    warn_ms: float
 
 
-# The late frames of the load in 9 walks of the household check on macOS (M2 Pro, 1280x720 window,
-# warm shader cache, frame captures paused): 0, 1, 1, 1, 2, 3, 2, 1 and 0, each 25.0 to 39.6 ms
-# (#94, #102). Those of the first 5 walks fell in the loading screen. The 3 was seen once, its cause
-# is not known, and the owner kept the limit at 2 (#102). With the game's vertex shader optimizer
-# (SIMSBO_SPLICE_OPTIMIZE=1) the first frame of the household took 95.5 ms (one run). None in the
-# 1200 frames after A closed the message. Frame 3 of every start is late, and frame 4 of most.
-MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
-# The same in Vulkan on Windows (RTX 3090 Ti), 2 walks of a new game and 2 of a saved one: 1 late
-# frame in each, 31.7 to 32.6 ms, in the loading screen (#97). A walk before them had 1 of 40.2 ms,
-# and one with SIMSBO_SPLICE_OPTIMIZE=1 had 3: 41.1, 77.6 and 25.7 ms (#98). None in the 1200
-# frames. Frame 3 of every start is late there. With sdk 18ca66d 3 walks on a kept shader cache and
-# 2 on an empty one had 1 late frame each, 32.7 to 34.0 ms (#103).
-WINDOWS_VULKAN_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
-# The same in Direct3D 12 (#97): a saved game on a warm shader cache with sdk 39923eb had 2 late
-# frames, 41.1 and 43.8 ms. Vulkan has the first one too. The other falls in a second in which the
-# render thread makes 42 pipelines. None in the 1200 frames.
-WINDOWS_D3D12_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
+# One table for macOS and Windows, Vulkan and Direct3D 12, a cold and a warm shader cache (#97). It
+# was replayed on 110 saved walks of 2026-12-14 and 2026-12-15:
+# - 5 in 60: 5 walks with the 40 fps lock (XboxXBERecomp#91) and a bad one on macOS reach it. The
+#   walks that do not fail have at most 2.
+# - 6 in play: the walks that do not fail have at most 3, the two bad ones on macOS 15 and 65.
+# - 66.7 ms, 4 frames at 60 fps: warm walks end at 52.7 ms, the stutter of #94 starts at 89.2 ms.
+# - 1000 ms on the loading screen looks like a hang. No walk failed on it alone.
+# A part that is not in the table is listed and not judged.
+LIMITS = {
+    Part.MENUS: PartLimits(stutter=5, total=math.inf, long_ms=math.inf, warn_ms=66.7),
+    Part.LOADING: PartLimits(stutter=5, total=math.inf, long_ms=1000.0, warn_ms=66.7),
+    Part.PLAY: PartLimits(stutter=5, total=6, long_ms=66.7, warn_ms=0.0),
+}
 
 
 @dataclass(frozen=True)
 class LateFrame:
     frame: int
     ms: float  # guest work and present
+    part: Part
+
+    def __str__(self) -> str:
+        return f"frame {self.frame} {self.ms} ms"
 
 
-def late_frames(lines: Iterable[str]) -> list[LateFrame]:
-    return [
-        LateFrame(int(m[1]), round(float(m[2]) + float(m[3]), 1))
-        for line in lines
-        if (m := LATE_FRAME_RE.search(line))
-    ]
+def named(late: Sequence[LateFrame]) -> str:
+    more = f" and {len(late) - LISTED_MAX} more" if len(late) > LISTED_MAX else ""
+    return ", ".join(str(f) for f in late[:LISTED_MAX]) + more
 
 
 def stand_in_counts(lines: Iterable[str]) -> tuple[int, int] | None:
@@ -210,49 +233,138 @@ def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
     return next(at for taken, at in marks if taken == step)
 
 
-def log_windows(
-    marks: Sequence[tuple[Step, int]], end: int, rows: int | None = None
-) -> tuple[slice, slice]:
-    """The load and the settled window of the game log, as slices of its lines.
+def play_begins(walk_text: str) -> float | None:
+    """When no_overlay held, on the clock of the game log. None when the walk log does not say it.
+
+    The uptime_s of a status reply is on that clock. An xbe-drive call on Windows returns about
+    0.2 s after the frame it waited for, and a status call returns as late, so the two cancel out.
+    The number of log lines at the next step is too late: it has the first frames of play in it.
+    """
+    ahead = None
+    for call, reply in pairwise(walk_text.splitlines()):
+        if not (m := CALL_RE.match(call)):
+            continue
+        try:
+            answer = json.loads(reply)
+        except ValueError:
+            continue
+        returned = float(m[1]) + float(m[3])
+        if ahead is None and m[2] == "status" and "uptime_s" in answer:
+            ahead = answer["uptime_s"] - returned
+        elif ahead is not None and "--until no_overlay" in m[2] and answer.get("matched") is True:
+            return returned + ahead
+    return None
+
+
+def late_frames(
+    lines: Sequence[str],
+    marks: Sequence[tuple[Step, int]],
+    end: int,
+    play_from: float,
+    rows: int | None,
+) -> list[LateFrame]:
+    first = marks[0][1]
+    load, closed = mark_of(marks, TO_HOUSEHOLD), mark_of(marks, CLOSE_MESSAGE[0])
+
+    def part_of(frame: int, seconds: float, line: int) -> Part:
+        if frame <= START_FRAMES:
+            return Part.START
+        if line < first:
+            return Part.BEFORE
+        if line >= end:
+            return Part.ROWS if rows is None else Part.END
+        if rows is not None and rows <= line < closed:
+            return Part.ROWS
+        if line < load:
+            return Part.MENUS
+        return Part.LOADING if seconds < play_from else Part.PLAY
+
+    return [
+        LateFrame(
+            frame := int(m[2]),
+            round(float(m[3]) + float(m[4]), 1),
+            part_of(frame, float(m[1]), line),
+        )
+        for line, text in enumerate(lines)
+        if (m := LATE_FRAME_RE.match(text))
+    ]
+
+
+def list_late_frames(
+    lines: Sequence[str],
+    marks: Sequence[tuple[Step, int]],
+    end: int,
+    walk_log: Path,
+    out: Path,
+    rows: int | None = None,
+) -> list[LateFrame] | None:
+    """Write every late frame of the run to out, and print the count of each judged part.
 
     marks holds each step of the walk with the number of log lines when it began (the before hook
-    of walk), end the number after the walk. The load runs from TO_HOUSEHOLD to A on the first
-    message, the settled window from that A to the end of CLOSE_MESSAGE. When the display rows
-    ran before that A, rows is the number of log lines when they began, and the load ends there.
+    of walk), end the number after the walk. The game may take frame captures before the first step
+    and after end, and each capture can make a late frame. When the display rows ran before A
+    closed the first message, rows is the number of log lines when they began. None, with a FAIL
+    line, when walk_log does not say when play began or the log has no late frame line, because
+    then the run proves nothing.
     """
-    closed = mark_of(marks, CLOSE_MESSAGE[0])
-    loaded = closed if rows is None else rows
-    return slice(mark_of(marks, TO_HOUSEHOLD), loaded), slice(closed, end)
+    play_from = play_begins(walk_log.read_text(encoding="utf-8"))
+    if play_from is None:
+        print(
+            f"FAIL: frames on time: {walk_log} does not say when play began: it needs a status "
+            "reply with uptime_s and after it a wait for no_overlay that matched",
+            flush=True,
+        )
+        return None
+    late = late_frames(lines, marks, end, play_from, rows)
+    out.write_text(
+        "".join(f"frame {f.frame}\t{f.ms} ms\t{f.part}\n" for f in late), encoding="utf-8"
+    )
+    print(f"PASS: wrote {out}", flush=True)
+    if not late:
+        print(
+            "FAIL: frames on time: the log has no 'perf: late frame' line, though frame 3 of "
+            "every start is late: the sdk does not log late frames (it needs 05fb35f or later, "
+            "with XBE_PERF=1)",
+            flush=True,
+        )
+        return None
+    for part in LIMITS:
+        inside = [f for f in late if f.part is part]
+        longest = f", the longest {max(inside, key=lambda f: f.ms)}" if inside else ""
+        print(f"late frames, {part}: {len(inside)}{longest}", flush=True)
+    return late
 
 
-def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
-    """A text for each rule that the late frames of the two windows break."""
-    loading, still = late_frames(log[load]), late_frames(log[settled])
-    failures = [
-        f"frame {f.frame} took {f.ms} ms in the load of the household, none of "
-        f"{limits.long_ms:g} ms or more allowed (#94)"
-        for f in loading
-        if f.ms >= limits.long_ms
-    ]
-    if (short := sum(f.ms < limits.long_ms for f in loading)) > limits.short_max:
-        failures.append(
-            f"{short} late frames under {limits.long_ms:g} ms in the load of the household, at "
-            f"most {limits.short_max} (the loading screen)"
+def judge_late_frames(late: Sequence[LateFrame]) -> bool:
+    """Hold each part to its LIMITS, with a FAIL line for each limit that it breaks."""
+    on_time = True
+    for part, limits in LIMITS.items():
+        inside = [f for f in late if f.part is part]
+        dense = max(
+            ([f for f in inside if 0 <= f.frame - a.frame < STUTTER_SPAN] for a in inside),
+            key=len,
+            default=[],
         )
-    if still:
-        failures.append(
-            f"{len(still)} late frames from A on the first message to the end of the "
-            f"{SETTLED_FRAMES} frames after it, none allowed"
-        )
-    return failures
+        long = [f for f in inside if f.ms >= limits.long_ms]
+        broken = []
+        if len(dense) >= limits.stutter:
+            rule = f"{len(dense)} late frames in {STUTTER_SPAN} frames, {limits.stutter} fail"
+            broken.append((rule, dense))
+        if len(inside) >= limits.total:
+            broken.append((f"{len(inside)} late frames, {limits.total} fail", inside))
+        if long:
+            broken.append((f"a frame of {limits.long_ms:g} ms or more", long))
+        for rule, frames in broken:
+            print(f"FAIL: frames on time: {part}: {rule}: {named(frames)}", flush=True)
+            on_time = False
+        failed = {f for _, frames in broken for f in frames}
+        if warned := [f for f in inside if f.ms >= limits.warn_ms and f not in failed]:
+            print(f"WARN: frames on time: {part}: {named(warned)}", flush=True)
+    return on_time
 
 
 def wait_rule(counts: tuple[int, int] | None) -> str | None:
-    """A text when a draw waited, or when there is no count.
-
-    counts is stand_in_counts from the start of the load to the end of the settled window. The sdk
-    counts the waits once a second, so each end of that span is right to a second.
-    """
+    """A text when a draw waited for its pipeline, or when the log has no count of them."""
     if counts is None:
         return (
             "the log has no 'stand-in draws ... waits' count from the load of the household to the "
@@ -268,116 +380,75 @@ def wait_rule(counts: tuple[int, int] | None) -> str | None:
     return None
 
 
-def list_late_frames(
-    lines: Sequence[str],
-    marks: Sequence[tuple[Step, int]],
-    end: int,
-    out: Path,
-    rows: int | None,
-) -> bool:
-    """Write every late frame of the run to out, and print those of the two windows.
-
-    marks, end and rows are those of log_windows. False, with a FAIL line, when the log has no late
-    frame line, because then it proves nothing.
-    """
-    loading, settled = log_windows(marks, end, rows)
-    parts = (
-        ("the walk up to the load", slice(0, loading.start)),
-        ("load of the household", loading),
-        ("display rows", slice(loading.stop, settled.start)),
-        (f"A on the first message and {SETTLED_FRAMES} frames after it", settled),
-        ("display rows" if rows is None else "end of the run", slice(end, len(lines))),
-    )
-    out.write_text(
-        "".join(
-            f"frame {f.frame}\t{f.ms} ms\t{name}\n"
-            for name, part in parts
-            for f in late_frames(lines[part])
-        ),
-        encoding="utf-8",
-    )
-
-    def listed(part: slice) -> str:
-        late = late_frames(lines[part])
-        more = f" and {len(late) - LISTED_MAX} more" if len(late) > LISTED_MAX else ""
-        return ", ".join(f"frame {f.frame} {f.ms} ms" for f in late[:LISTED_MAX]) + more or "none"
-
-    print(f"late frames in the load of the household: {listed(loading)}", flush=True)
-    print(
-        f"late frames from A on the first message to the end of the {SETTLED_FRAMES} frames "
-        f"after it: {listed(settled)}",
-        flush=True,
-    )
-    if not late_frames(lines):
-        print(
-            "FAIL: frames on time: the log has no 'perf: late frame' line, though frame 3 of "
-            "every start is late: the sdk does not log late frames (it needs 05fb35f or later, "
-            "with XBE_PERF=1)",
-            flush=True,
-        )
-        return False
-    return True
-
-
 def frames_on_time(
     lines: Sequence[str],
     marks: Sequence[tuple[Step, int]],
     end: int,
+    walk_log: Path,
     out: Path,
-    limits: FrameLimits,
-    rows: int | None = None,
-    *,
-    d3d12: bool = False,
 ) -> bool:
-    """list_late_frames, and then frame_rule and wait_rule, with the same limits on a cold cache.
+    """list_late_frames, judge_late_frames and wait_rule, the same on a cold and a warm cache.
 
-    The sdk counts stand-in draws and waits in Vulkan only and logs 0 of both in Direct3D 12, so
-    d3d12 leaves wait_rule out. A cold cache makes late frames there (XboxXBERecomp#89), and a
-    failure then says so.
+    The waits count from the start of the load to end. The sdk counts them once a second, so each
+    end of that span is right to a second.
     """
-    on_time = list_late_frames(lines, marks, end, out, rows)
-    load, settled = log_windows(marks, end, rows)
-    failures = frame_rule(lines, load, settled, limits)
-    state = "the log has no line about it"
-    compiled = None
-    if d3d12:
-        compiled = shaders_compiled(lines)
-        if compiled is not None:
-            state = f"{compiled} shaders compiled in this run"
-    else:
-        counts = stand_in_counts(lines[load.start : settled.stop])
-        if failure := wait_rule(counts):
-            failures.append(failure)
-        if counts:
-            print(
-                f"from the load of the household to the end of the {SETTLED_FRAMES} frames: "
-                f"{counts[0]} stand-in draws, {counts[1]} waits",
-                flush=True,
-            )
-        if cache := CACHE_RE.findall("\n".join(lines)):
-            state = (
-                f"{cache[-1][0]} shaders compiled in this run and {cache[-1][1]} read from "
-                "shadercache/"
-            )
+    late = list_late_frames(lines, marks, end, walk_log, out)
+    on_time = late is not None and judge_late_frames(late)
+    counts = stand_in_counts(lines[mark_of(marks, TO_HOUSEHOLD) : end])
+    if counts:
+        print(
+            f"from the load of the household to the end of the {SETTLED_FRAMES} frames: "
+            f"{counts[0]} stand-in draws, {counts[1]} waits",
+            flush=True,
+        )
+    cache = CACHE_RE.findall("\n".join(lines))
+    state = (
+        f"{cache[-1][0]} shaders compiled in this run and {cache[-1][1]} read from shadercache/"
+        if cache
+        else "the log has no line about it"
+    )
     print(f"shader cache (0 compiled is a warm one): {state}", flush=True)
-    for failure in failures:
+    if failure := wait_rule(counts):
         print(f"FAIL: frames on time: {failure}", flush=True)
         on_time = False
-    if failures and compiled:
+    if on_time:
+        print(
+            "PASS: frames on time: the menus, the loading screen and play keep to their limits, "
+            "and no draw waited for its pipeline",
+            flush=True,
+        )
+    return on_time
+
+
+def d3d12_frames_on_time(
+    lines: Sequence[str],
+    marks: Sequence[tuple[Step, int]],
+    end: int,
+    walk_log: Path,
+    out: Path,
+    rows: int,
+) -> bool:
+    """list_late_frames and judge_late_frames.
+
+    There is no wait_rule: the sdk counts stand-in draws and waits in Vulkan only and logs 0 of both
+    here. A cold shader cache makes late frames (XboxXBERecomp#89), and a failure then says so.
+    """
+    late = list_late_frames(lines, marks, end, walk_log, out, rows)
+    on_time = late is not None and judge_late_frames(late)
+    compiled = shaders_compiled(lines)
+    state = "the log has no line about it" if compiled is None else f"{compiled} shaders compiled"
+    print(f"shader cache (0 compiled is a warm one): {state}", flush=True)
+    if on_time:
+        print(
+            "PASS: frames on time: the menus, the loading screen and play keep to their limits",
+            flush=True,
+        )
+    elif compiled:
         print(
             f"the shader cache was cold: Direct3D 12 compiled {compiled} shaders on the render "
             "thread, and the next start reads them from shadercache/. Run the mode again",
             flush=True,
         )
-    if on_time:
-        print(
-            f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
-            f"more and at most {limits.short_max} under it; none from A on the first message to "
-            f"the end of the {SETTLED_FRAMES} frames after it"
-            + ("" if d3d12 else ", and no draw waited for its pipeline"),
-            flush=True,
-        )
-    print(f"PASS: wrote {out}", flush=True)
     return on_time
 
 

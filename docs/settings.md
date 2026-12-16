@@ -60,7 +60,7 @@ has the rows. **Apply** uses them at once. **Save** also writes them to `setting
 | `assets/` | your disc image or the extracted disc files |
 | `hdd/` | the Xbox hard disk of the game: the saves |
 | `logs/` | one log for each run |
-| `shadercache/` | the compiled shaders of the Vulkan renderer, and those of the Direct3D 12 renderer in `dxbc/` |
+| `shadercache/` | the compiled shaders of the Vulkan renderer |
 | `compiler/` | the tools that build the game code, and the work files of that build |
 | `CrashDumps/` | Windows: the dump of a crash |
 

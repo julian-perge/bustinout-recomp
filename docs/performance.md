@@ -34,32 +34,20 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
 | Direct3D 12 | saved game, 2 runs | 7 of 50 ms or more in each, up to 1.1 s | 0 |
 
 - Vulkan: the late frame falls in the loading screen. An earlier walk had one of 40.2 ms there.
-  With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). So the rule of
-  `household` is no frame of 50 ms or more and at most 1 under 50 ms in the load, and none in the
-  1200 frames. The waits have a rule too, see below.
+  With `SIMSBO_SPLICE_OPTIMIZE=1` a walk had 3: 41.1, 77.6 and 25.7 ms (one run). The first
+  rule of `household` came from these walks: no frame of 50 ms or more and at most 1 under 50 ms in
+  the load, and none in the 1200 frames. [The rule of now](#the-frame-rule-of-household) is the same
+  for each computer. The waits have a rule too, see below.
 - A Vulkan window that another window covers can lock at 40 fps: every second frame then waits 33
   to 46 ms for the GPU. It comes and goes
   ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
   4 of 4 covered starts had it and 0 of 4 starts with the window on top. So the check keeps the
   Vulkan window on top of the others, without the focus, for the walk and the 1200 frames.
-- Direct3D 12: this SDK compiles the HLSL of a shader on the render thread when a draw first needs
+- Direct3D 12: the SDK compiles the HLSL of a shader on the render thread when a draw first needs
   it, and keeps nothing on disk, so each start compiles again
   ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of
   1.55 s was in the first run from a new folder, when the cache of the driver was cold. The check
-  only listed these frames then.
-
-The SDK now keeps the compiled Direct3D 12 shaders in `shadercache/`
-([XboxXBERecomp#95](https://github.com/julian-perge/XboxXBERecomp/pull/95)). So the Direct3D 12
-start of `household` has a rule too: no frame of 50 ms or more and at most 2 under 50 ms in the load,
-and none in the 1200 frames. Its load ends when the HDR rows begin. It has no rule for the waits,
-which the SDK counts in Vulkan only. A saved game walk with a warm cache on 2026-12-15 (SDK
-`39923eb`, 0 shaders compiled) had 2 late frames in the load, 41.1 and 43.8 ms, and none in the 1200
-frames. The first is the one that Vulkan has too. In the second the game waits for the render
-thread, which makes 42 pipelines in that second. The same walk with an empty `dxbc/` folder had 9
-frames of 50 ms or more, up to 1.25 s.
-
-A shader that is not in the cache is still compiled on the render thread. When that makes the rule
-fail, the check says that the cache was cold. Run the mode again then.
+  lists these frames and does not judge them.
 
 SDK `18ca66d` builds the Vulkan shaders and pipelines on threads
 ([XboxXBERecomp#93](https://github.com/julian-perge/XboxXBERecomp/pull/93)). A draw whose own
@@ -76,8 +64,8 @@ this SDK on 2026-12-15, on the same PC
 | empty, and the `GLCache` folder of the NVIDIA driver empty too | 84 | 1, 33.5 ms | 17058 | 0 |
 
 The stand-in draws and the waits are counted from the A that loads the household to the end of the
-1200 frames. None of the 1200 frames was late. So `household` judges a cold Vulkan shader cache
-by the limits of a warm one, and fails on any wait in that time.
+1200 frames. None of the 1200 frames was late. So `household` judges a cold shader cache by the
+limits of a warm one, and fails on any wait in that time.
 
 ## macOS, current SDK
 
@@ -155,10 +143,10 @@ Every spliced shader is new to the host shader cache after this change, so the f
 stage compiles host shaders. Before SDK `18ca66d` that run had late frames of its own. Since then
 the SDK builds shaders and pipelines on threads, and `household` judges that run like any other.
 
-The rule of `household`: from the A that loads the household to the end of the first message,
-no frame of 50 ms or more and at most 2 frames under 50 ms. No frame from A on the first message
-to the end of the 1200 frames after it is late. There is no wait from the A that loads the household
-to the end of the 1200 frames. [The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
+The first rule of `household` came from the walks below: from the A that loads the household to the
+end of the first message no frame of 50 ms or more and at most 2 frames under 50 ms, and no late
+frame from A on the first message to the end of the 1200 frames after it.
+[The rule of now](#the-frame-rule-of-household) has other parts and limits.
 
 9 walks of the check on 2026-12-15, each with a warm shader cache (0 shaders compiled, 75 read), had
 0, 1, 1, 1, 2, 3, 2, 1 and 0 late frames in the load, 25.0 to 39.6 ms
@@ -179,6 +167,50 @@ the load, the longest 356.7 ms. A walk while other programs used 9 of the Mac's 
 late frames in the load and 10 in the 1200 frames
 ([#106](https://github.com/julian-perge/bustinout-recomp/issues/106),
 [#108](https://github.com/julian-perge/bustinout-recomp/issues/108)).
+
+### The frame rule of `household`
+
+One table for macOS and Windows, Vulkan and Direct3D 12, and a cold and a warm shader cache
+([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)). In the
+Direct3D 12 start of `tools/check_windows.sh household` the HDR rows run before A closes the first
+message and do not count, and there is no rule for waits, which the SDK counts in Vulkan only.
+
+| Part | Fails | Warns, does not fail |
+| --- | --- | --- |
+| The menus, from the first step of the walk to the first A on the question | 5 late frames in any 60 | a frame of 66.7 ms or more |
+| The loading screen, from there to `no_overlay` | 5 late frames in any 60, or a frame of 1000 ms or more | a frame of 66.7 ms or more |
+| Play, from `no_overlay` to the end of the 1200 frames | 5 late frames in any 60, 6 in the whole part, or a frame of 66.7 ms or more | any other late frame |
+
+One late frame on the loading screen does not fail the check unless it takes 1000 ms, and it warns
+from 66.7 ms. Play begins at `no_overlay` and not at the first message, because the player has
+control there: on the M2 Pro the camera followed the right stick 17 frames after `no_overlay` (one
+run), and the message opened about 7 s later. The check takes that moment from the clock of the
+bridge in the walk log, and a walk log without it fails.
+
+These frames are listed and not judged:
+
+- The first 60 frames of the process.
+- The frames before the first step of the walk. In the Vulkan start on Windows the intro movies play
+  there, and the game takes a frame capture each second. In 38 saved Windows walks the last of
+  these captures ended 0.12 to 0.45 s before the first step, and none came after it.
+- The display rows, where the frame captures run again, and the end of the run.
+
+No draw may wait for its pipeline from the A that loads the household to the end of the 1200 frames.
+[The Windows part](#the-load-of-the-first-household-on-windows) says what a wait is.
+
+The limits were replayed on 110 saved walks of 2026-12-14 and 2026-12-15. 44 pass, 11 pass with a
+warning and 55 fail, without the rule for waits:
+
+- 5 in 60: 5 walks with the 40 fps lock and a bad one on macOS reach it. The walks that do not fail
+  have at most 2.
+- 6 in play: the walks that do not fail have at most 3. The two bad ones on macOS have 15 and 65.
+- 66.7 ms is 4 frames at 60 fps. The warm walks end at 52.7 ms in play, and the stutter of
+  [#94](https://github.com/julian-perge/bustinout-recomp/issues/94) starts at 89.2 ms. Any limit
+  between the two gives the same verdicts.
+- 1000 ms on the loading screen is a guess: a stop that long looks like a hang. No walk failed on it
+  alone.
+
+### The gaps before the SDK logged late frames
 
 Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
 on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of
