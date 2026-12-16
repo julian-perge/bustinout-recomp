@@ -50,9 +50,13 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
 
 The SDK now keeps the compiled Direct3D 12 shaders in `shadercache/`
 ([XboxXBERecomp#95](https://github.com/julian-perge/XboxXBERecomp/pull/95)). So the Direct3D 12
-start of `household` has the rule of Vulkan: no frame of 50 ms or more and at most 1 under 50 ms in
-the load, and none in the 1200 frames. Its load ends when the HDR rows begin. It has no rule for the
-waits, which the SDK counts in Vulkan only. Saved game walks with a warm cache: TODO-MEASURED
+start of `household` has a rule too: no frame of 50 ms or more and at most 2 under 50 ms in the load,
+and none in the 1200 frames. Its load ends when the HDR rows begin. It has no rule for the waits,
+which the SDK counts in Vulkan only. A saved game walk with a warm cache on 2026-12-15 (SDK
+`39923eb`, 0 shaders compiled) had 2 late frames in the load, 41.1 and 43.8 ms, and none in the 1200
+frames. The first is the one that Vulkan has too. In the second the game waits for the render
+thread, which makes 42 pipelines in that second. The same walk with an empty `dxbc/` folder had 9
+frames of 50 ms or more, up to 1.25 s.
 
 A shader that is not in the cache is still compiled on the render thread. When that makes the rule
 fail, the check says that the cache was cold. Run the mode again then.

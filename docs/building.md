@@ -248,9 +248,9 @@ the Direct3D 12 start of `household` load a saved family.
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
     white level in the log must follow Paper white and Peak brightness.
-  - Frames on time in Direct3D 12: the limits of the Vulkan start
-    ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)), but the load ends when the
-    HDR rows begin. There is no rule for the waits, because the SDK counts them in Vulkan only. The
+  - Frames on time in Direct3D 12: the rule of the Vulkan start with at most two late frames under
+    50 ms in the load ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)). The load
+    ends when the HDR rows begin. There is no rule for the waits, because the SDK counts them in Vulkan only. The
     check prints how many shaders the run compiled. With a cold shader cache the compiles make late
     frames: the check fails and says that the cache was cold. Run the mode again then.
   - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
@@ -338,7 +338,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
-| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
 | `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
 | `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |

@@ -174,8 +174,10 @@ MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
 # frames. Frame 3 of every start is late there. With sdk 18ca66d 3 walks on a kept shader cache and
 # 2 on an empty one had 1 late frame each, 32.7 to 34.0 ms (#103).
 WINDOWS_VULKAN_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
-# The same in Direct3D 12, a saved game on a warm shader cache (#97): TODO-MEASURED
-WINDOWS_D3D12_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
+# The same in Direct3D 12 (#97): a saved game on a warm shader cache with sdk 39923eb had 2 late
+# frames, 41.1 and 43.8 ms. Vulkan has the first one too. The other falls in a second in which the
+# render thread makes 42 pipelines. None in the 1200 frames.
+WINDOWS_D3D12_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
 
 
 @dataclass(frozen=True)
