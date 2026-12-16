@@ -32,7 +32,8 @@ its renderer. In each, A closes the message and the household runs 1200 frames: 
 rows, in Direct3D 12 after them, because the panel is see-through and its pictures there need the
 still scene behind the open message. The late frames of the load and of those 1200 (XBE_PERF) must
 keep to the Windows limits of household_walk.py in Vulkan, where no draw of that time may wait for
-its pipeline (XboxXBERecomp#88). In Direct3D 12 the late frames are only listed (#97).
+its pipeline (XboxXBERecomp#88), and in Direct3D 12 (#97), where the load ends when the HDR rows
+begin.
 The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is one new game walk
 in that renderer, and its save stays in the stage folder.
 
@@ -1891,8 +1892,8 @@ def household(args: argparse.Namespace) -> int:
 
     vulkan: the intro must fill the window, a new game is walked into the household, and the
     display rows are changed there. d3d12: the family that the vulkan start saved is loaded, and
-    the HDR rows are changed there. Each start must draw with its renderer. The late frames of the
-    vulkan start must pass the frame rule; those of d3d12 are only listed (#97).
+    the HDR rows are changed there. Each start must draw with its renderer, and its late frames must
+    pass the frame rule (#97).
     """
     if args.renderer is not None:
         return household_in(args)
@@ -2006,10 +2007,16 @@ def household(args: argparse.Namespace) -> int:
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-d3d12.log")
     if settled:
-        frames = evidence / "household-frames-d3d12.txt"
-        ok = household_walk.list_late_frames(game.lines(), marks, end, frames, rows) and ok
-        say(f"PASS: wrote {frames}")
-        say("  d3d12: the check lists these late frames and does not judge them (#97)")
+        on_time_d3d12 = household_walk.frames_on_time(
+            game.lines(),
+            marks,
+            end,
+            evidence / "household-frames-d3d12.txt",
+            household_walk.WINDOWS_D3D12_LIMITS,
+            rows,
+            d3d12=True,
+        )
+        ok = on_time_d3d12 and ok
     if not ok:
         say("FAIL: household in d3d12")
         return 1

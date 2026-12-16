@@ -35,7 +35,10 @@
 #            12. The HDR rows are changed: the swap chain line of the log and the status line of
 #            the HDR row must follow each change, and a picture of the window must show the
 #            panel. On an HDR display the white level in that log line must follow Paper white
-#            and Peak brightness. Its late frames are listed and not judged (#97).
+#            and Peak brightness. Frames on time (#97): the limits of Vulkan, but the load ends
+#            when the HDR rows begin, and no rule for the waits, which the sdk counts in Vulkan
+#            only. A cold shader cache can fail this rule, the output then says so, and the mode
+#            must run again.
 #            In each renderer Save must write the rows to settings.toml, and a log with no late
 #            frame line fails.
 #            Evidence: <evidence>/household-<renderer>.png (the frame of the walk),

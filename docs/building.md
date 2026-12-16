@@ -245,9 +245,12 @@ the Direct3D 12 start of `household` load a saved family.
   - Direct3D 12, on a display that Windows runs in HDR when there is one: the walk loads the family
     that the Vulkan start saved. It does not make a family with a new game in Direct3D 12. The HDR
     rows are changed: the log and the HDR row must follow each change, and on an HDR display the
-    white level in the log must follow Paper white and Peak brightness. The late frames of this
-    start are listed and not judged: whether it gets a rule is open in
-    [#97](https://github.com/julian-perge/bustinout-recomp/issues/97).
+    white level in the log must follow Paper white and Peak brightness.
+  - Frames on time in Direct3D 12: the limits of the Vulkan start
+    ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)), but the load ends when the
+    HDR rows begin. There is no rule for the waits, because the SDK counts them in Vulkan only. The
+    check prints how many shaders the run compiled. With a cold shader cache the compiles make late
+    frames: the check fails and says that the cache was cold. Run the mode again then.
   - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
     frame line fails. [performance.md](performance.md#the-load-of-the-first-household-on-windows)
     has the measurements.

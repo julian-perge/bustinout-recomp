@@ -146,6 +146,7 @@ CACHE_RE = re.compile(
 # The counts of one second. A wait is a draw whose pipeline the render thread built or waited for
 # (sdk 18ca66d and later).
 STAND_IN_RE = re.compile(r"perf: per frame .* (\d+) stand-in draws (\d+) waits")
+COMPILED_RE = re.compile(r"perf: per frame .* (\d+) shaders \d+ psos this second")
 
 
 # The late frames that a printed line names. The file of the run has all of them.
@@ -173,6 +174,8 @@ MACOS_LIMITS = FrameLimits(long_ms=50.0, short_max=2)
 # frames. Frame 3 of every start is late there. With sdk 18ca66d 3 walks on a kept shader cache and
 # 2 on an empty one had 1 late frame each, 32.7 to 34.0 ms (#103).
 WINDOWS_VULKAN_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
+# The same in Direct3D 12, a saved game on a warm shader cache (#97): TODO-MEASURED
+WINDOWS_D3D12_LIMITS = FrameLimits(long_ms=50.0, short_max=1)
 
 
 @dataclass(frozen=True)
@@ -195,6 +198,12 @@ def stand_in_counts(lines: Iterable[str]) -> tuple[int, int] | None:
     return (sum(n for n, _ in counts), sum(n for _, n in counts)) if counts else None
 
 
+def shaders_compiled(lines: Iterable[str]) -> int | None:
+    """The shaders that the lines of each second count, None when no line counts them."""
+    counts = [int(m[1]) for line in lines if (m := COMPILED_RE.search(line))]
+    return sum(counts) if counts else None
+
+
 def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
     return next(at for taken, at in marks if taken == step)
 
@@ -215,12 +224,7 @@ def log_windows(
 
 
 def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLimits) -> list[str]:
-    """A text for each rule that the game log breaks.
-
-    The rules are for the late frames of the two windows, and for the waits from the start of the
-    load to the end of the settled window. The sdk counts the waits once a second, so each end of
-    that span is right to a second.
-    """
+    """A text for each rule that the late frames of the two windows break."""
     loading, still = late_frames(log[load]), late_frames(log[settled])
     failures = [
         f"frame {f.frame} took {f.ms} ms in the load of the household, none of "
@@ -238,20 +242,28 @@ def frame_rule(log: Sequence[str], load: slice, settled: slice, limits: FrameLim
             f"{len(still)} late frames from A on the first message to the end of the "
             f"{SETTLED_FRAMES} frames after it, none allowed"
         )
-    counts = stand_in_counts(log[load.start : settled.stop])
+    return failures
+
+
+def wait_rule(counts: tuple[int, int] | None) -> str | None:
+    """A text when a draw waited, or when there is no count.
+
+    counts is stand_in_counts from the start of the load to the end of the settled window. The sdk
+    counts the waits once a second, so each end of that span is right to a second.
+    """
     if counts is None:
-        failures.append(
+        return (
             "the log has no 'stand-in draws ... waits' count from the load of the household to the "
             f"end of the {SETTLED_FRAMES} frames: the sdk does not count the draws that wait for "
             "their pipeline (it needs 18ca66d or later, with XBE_PERF=1, XboxXBERecomp#88)"
         )
-    elif waits := counts[1]:
-        failures.append(
+    if waits := counts[1]:
+        return (
             f"{waits} waits from the load of the household to the end of the {SETTLED_FRAMES} "
             "frames, none allowed: the render thread built or waited for the pipeline of a draw "
             "(XboxXBERecomp#88)"
         )
-    return failures
+    return None
 
 
 def list_late_frames(
@@ -259,7 +271,7 @@ def list_late_frames(
     marks: Sequence[tuple[Step, int]],
     end: int,
     out: Path,
-    rows: int | None = None,
+    rows: int | None,
 ) -> bool:
     """Write every late frame of the run to out, and print those of the two windows.
 
@@ -311,31 +323,56 @@ def frames_on_time(
     end: int,
     out: Path,
     limits: FrameLimits,
+    rows: int | None = None,
+    *,
+    d3d12: bool = False,
 ) -> bool:
-    """list_late_frames, and then frame_rule, with the same limits on a cold shader cache."""
-    on_time = list_late_frames(lines, marks, end, out)
-    load, settled = log_windows(marks, end)
-    if counts := stand_in_counts(lines[load.start : settled.stop]):
-        print(
-            f"from the load of the household to the end of the {SETTLED_FRAMES} frames: "
-            f"{counts[0]} stand-in draws, {counts[1]} waits",
-            flush=True,
-        )
-    cache = CACHE_RE.findall("\n".join(lines))
-    state = (
-        f"{cache[-1][0]} shaders compiled in this run and {cache[-1][1]} read from shadercache/"
-        if cache
-        else "the log has no line about it"
-    )
+    """list_late_frames, and then frame_rule and wait_rule, with the same limits on a cold cache.
+
+    The sdk counts stand-in draws and waits in Vulkan only and logs 0 of both in Direct3D 12, so
+    d3d12 leaves wait_rule out. A cold cache makes late frames there (XboxXBERecomp#89), and a
+    failure then says so.
+    """
+    on_time = list_late_frames(lines, marks, end, out, rows)
+    load, settled = log_windows(marks, end, rows)
+    failures = frame_rule(lines, load, settled, limits)
+    state = "the log has no line about it"
+    compiled = None
+    if d3d12:
+        compiled = shaders_compiled(lines)
+        if compiled is not None:
+            state = f"{compiled} shaders compiled in this run"
+    else:
+        counts = stand_in_counts(lines[load.start : settled.stop])
+        if failure := wait_rule(counts):
+            failures.append(failure)
+        if counts:
+            print(
+                f"from the load of the household to the end of the {SETTLED_FRAMES} frames: "
+                f"{counts[0]} stand-in draws, {counts[1]} waits",
+                flush=True,
+            )
+        if cache := CACHE_RE.findall("\n".join(lines)):
+            state = (
+                f"{cache[-1][0]} shaders compiled in this run and {cache[-1][1]} read from "
+                "shadercache/"
+            )
     print(f"shader cache (0 compiled is a warm one): {state}", flush=True)
-    for failure in frame_rule(lines, load, settled, limits):
+    for failure in failures:
         print(f"FAIL: frames on time: {failure}", flush=True)
         on_time = False
+    if failures and compiled:
+        print(
+            f"the shader cache was cold: Direct3D 12 compiled {compiled} shaders on the render "
+            "thread, and the next start reads them from shadercache/. Run the mode again",
+            flush=True,
+        )
     if on_time:
         print(
             f"PASS: frames on time: in the load of the household none of {limits.long_ms:g} ms or "
             f"more and at most {limits.short_max} under it; none from A on the first message to "
-            f"the end of the {SETTLED_FRAMES} frames after it, and no draw waited for its pipeline",
+            f"the end of the {SETTLED_FRAMES} frames after it"
+            + ("" if d3d12 else ", and no draw waited for its pipeline"),
             flush=True,
         )
     print(f"PASS: wrote {out}", flush=True)
