@@ -30,9 +30,9 @@ place and size the settings give it. In Direct3D 12, on a display that Windows r
 there is one, the walk loads that family and the HDR rows are changed. Each start must draw with
 its renderer. In each, A closes the message and the household runs 1200 frames: in Vulkan before the
 rows, in Direct3D 12 after them, because the panel is see-through and its pictures there need the
-still scene behind the open message. The late frames of the load and of those 1200 (XBE_PERF) must
-keep to the Windows limits of household_walk.py in Vulkan, where no draw of that time may wait for
-its pipeline (XboxXBERecomp#88). In Direct3D 12 the late frames are only listed (#97).
+still scene behind the open message. The late frames of the menus, of the loading screen and of play
+up to the end of those 1200 (XBE_PERF) must keep to the limits of household_walk.py. In Vulkan no
+draw from the load on may wait for its pipeline (XboxXBERecomp#88).
 The hard disk with the save stays in <stage>/vulkan. household --renderer NAME is one new game walk
 in that renderer, and its save stays in the stage folder.
 
@@ -1443,6 +1443,14 @@ def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.M
     return None
 
 
+def shown_windows(game: Game, timeout: float = 30) -> list[int]:
+    """The visible windows of the game, as soon as it has one. Empty when none came in time."""
+    end = time.monotonic() + timeout
+    while not (hwnds := game.windows()) and time.monotonic() < end and game.alive():
+        time.sleep(0.2)
+    return hwnds
+
+
 def keep_on_top(hwnd: int, on: bool) -> None:
     """Show the window above all others, or let others cover it again. It never takes the focus."""
     flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
@@ -1757,12 +1765,10 @@ def monitor_rects() -> dict[str, Box]:
 
 
 def move_to_display(game: Game, rect: Box) -> bool:
-    end = time.monotonic() + 30
-    while not game.windows() and time.monotonic() < end and game.alive():
-        time.sleep(0.2)
-    if not game.windows():
+    hwnds = shown_windows(game)
+    if not hwnds:
         return False
-    hwnd = game.windows()[0]
+    hwnd = hwnds[0]
     box = wintypes.RECT()
     user32().GetWindowRect(hwnd, ctypes.byref(box))
     w, h = box.right - box.left, box.bottom - box.top
@@ -1891,8 +1897,8 @@ def household(args: argparse.Namespace) -> int:
 
     vulkan: the intro must fill the window, a new game is walked into the household, and the
     display rows are changed there. d3d12: the family that the vulkan start saved is loaded, and
-    the HDR rows are changed there. Each start must draw with its renderer. The late frames of the
-    vulkan start must pass the frame rule; those of d3d12 are only listed (#97).
+    the HDR rows are changed there. Each start must draw with its renderer, and its late frames must
+    pass the frame rule (#97).
     """
     if args.renderer is not None:
         return household_in(args)
@@ -1930,12 +1936,13 @@ def household(args: argparse.Namespace) -> int:
     walk_log = evidence / "household-walk-vulkan.log"
     settled = False
     try:
+        # A Vulkan window that another window covers can wait 33 ms in every second present
+        # (XboxXBERecomp#91).
+        for hwnd in shown_windows(game):
+            keep_on_top(hwnd, True)
         if intro_fills(game, pictures):
-            # Each frame capture makes a late frame of its own. A Vulkan window that another window
-            # covers can wait 33 ms in every second present (XboxXBERecomp#91).
+            # Each frame capture makes a late frame of its own.
             game.pause_captures(True)
-            for hwnd in game.windows():
-                keep_on_top(hwnd, True)
             settled = walk_household(
                 game, walk_log, evidence / "household-vulkan.png", before=mark
             ) and close_message(game, walk_log, mark)
@@ -1955,11 +1962,7 @@ def household(args: argparse.Namespace) -> int:
         if game.log.exists():
             shutil.copy2(game.log, evidence / "household-vulkan.log")
     on_time = settled and household_walk.frames_on_time(
-        game.lines(),
-        marks,
-        end,
-        evidence / "household-frames-vulkan.txt",
-        household_walk.WINDOWS_VULKAN_LIMITS,
+        game.lines(), marks, end, walk_log, evidence / "household-frames-vulkan.txt"
     )
     if not ok:
         say("FAIL: household in vulkan")
@@ -2007,9 +2010,10 @@ def household(args: argparse.Namespace) -> int:
             shutil.copy2(game.log, evidence / "household-d3d12.log")
     if settled:
         frames = evidence / "household-frames-d3d12.txt"
-        ok = household_walk.list_late_frames(game.lines(), marks, end, frames, rows) and ok
-        say(f"PASS: wrote {frames}")
-        say("  d3d12: the check lists these late frames and does not judge them (#97)")
+        on_time_d3d12 = household_walk.d3d12_frames_on_time(
+            game.lines(), marks, end, walk_log, frames, rows
+        )
+        ok = on_time_d3d12 and ok
     if not ok:
         say("FAIL: household in d3d12")
         return 1

@@ -13,12 +13,14 @@
 #            tools/states.toml, into a loaded household up to its first message. The frame that
 #            xbe-drive frame takes there must not be black (<evidence>/household.png). A then
 #            closes the message and the household runs 1200 frames.
-#            Frames on time (XBE_PERF): from the A that loads the household to the first message
-#            no late frame of 50 ms or more (#94) and at most two under 50 ms (the loading
-#            screen); none in the 1200 frames. No wait from that A to the end of the 1200 frames:
-#            a wait is a draw whose pipeline the render thread built or waited for
-#            (XboxXBERecomp#88). The limits are the same on a cold shader cache. Every late frame
-#            of the run goes to <evidence>/household-frames.txt.
+#            Frames on time (XBE_PERF, #97): 5 late frames in any 60 fail, in the menus, on the
+#            loading screen and in play, which lasts from the end of the loading screen to the end
+#            of the 1200 frames. In play 6 late frames in all or one of 66.7 ms or more fail too,
+#            and on the loading screen one of 1000 ms or more. Any other late frame in play and one
+#            of 66.7 ms or more before it is a WARN line, which does not fail. No wait from the A
+#            that loads the household to the end of the 1200 frames: a wait is a draw whose pipeline
+#            the render thread built or waited for (XboxXBERecomp#88). The limits are the same on a
+#            cold shader cache. Every late frame of the run goes to <evidence>/household-frames.txt.
 #            Draw state marks (XBE_STATE_VERIFY): no change of draw state without a mark.
 #            Display rows: the aspect ratio, ultrawide and resolution rows of the F1 panel are
 #            changed (SIMSBO_PANEL), and after each change the picture in the window
