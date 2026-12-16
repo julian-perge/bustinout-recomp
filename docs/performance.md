@@ -6,8 +6,8 @@ on. A number from the old SDK base says so. [sdk.md](sdk.md) has the two bases.
 ## Windows, current SDK
 
 PC with a Ryzen 9 3950X and an RTX 3090 Ti, release build, no frame cap and no vsync, measured
-with `tools/check_windows.sh ab --still --uncapped --draws N` at SDK commit `f6f205a`. The scene
-is the household behind its first message (2079 draws per frame).
+with `tools/check_windows.sh ab <renderer> <label> --still --uncapped --draws N` at SDK commit
+`f6f205a`. The scene is the household behind its first message (2079 draws per frame).
 
 | Renderer | Frames per second |
 | --- | --- |
