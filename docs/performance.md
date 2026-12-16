@@ -43,11 +43,19 @@ The late frames of 8 walks on 2026-12-15 on the RTX 3090 Ti, release build, SDK 
   ([XboxXBERecomp#91](https://github.com/julian-perge/XboxXBERecomp/issues/91)). While it was there,
   4 of 4 covered starts had it and 0 of 4 starts with the window on top. So the check keeps the
   Vulkan window on top of the others, without the focus, for the walk and the 1200 frames.
-- Direct3D 12: the SDK compiles the HLSL of a shader on the render thread when a draw first needs
+- Direct3D 12: this SDK compiles the HLSL of a shader on the render thread when a draw first needs
   it, and keeps nothing on disk, so each start compiles again
   ([XboxXBERecomp#89](https://github.com/julian-perge/XboxXBERecomp/issues/89)). The frame of
-  1.55 s was in the first run from a new folder, when the cache of the driver was cold. The check
-  lists these frames and does not judge them.
+  1.55 s was in the first run from a new folder, when the cache of the driver was cold.
+
+SDK `3821bd0` keeps the compiled Direct3D 12 shaders in `shadercache/dxbc/`
+([XboxXBERecomp#95](https://github.com/julian-perge/XboxXBERecomp/pull/95)). 5 saved game walks on
+2026-12-15 with 0 shaders compiled had 2 or 3 late frames in the load, 40.6 to 52.7 ms, and none in
+the 1200 frames ([#115](https://github.com/julian-perge/bustinout-recomp/issues/115)). One of them is
+the frame that makes about 40 pipelines, 43.8 to 52.7 ms. On the first start of a new exe that frame
+took 504 ms ([XboxXBERecomp#112](https://github.com/julian-perge/XboxXBERecomp/issues/112)). 
+[The frame rule](#the-frame-rule-of-household) warns for the frame of a warm start and fails for the
+one of a first start.
 
 SDK `18ca66d` builds the Vulkan shaders and pipelines on threads
 ([XboxXBERecomp#93](https://github.com/julian-perge/XboxXBERecomp/pull/93)). A draw whose own
