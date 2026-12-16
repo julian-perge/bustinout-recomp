@@ -130,7 +130,8 @@ SAVED_GAME: tuple[Step, ...] = (
 # opens and differs in 0.02 percent of its pixels from then on (measured on macOS), so the walk
 # holds no button for 60 frames more.
 FIRST_MESSAGE: tuple[Step, ...] = (Wait("live_dialogue", 7200), Hold(60))
-# 20 s at the frame cap of 60.
+FRAMES_PER_S = 60  # the frame cap
+# 20 s at the frame cap.
 SETTLED_FRAMES = 1200
 # A closes the first message, and the household runs on.
 CLOSE_MESSAGE: tuple[Step, ...] = (Tap("a", 1), Hold(SETTLED_FRAMES))
@@ -250,13 +251,16 @@ def mark_of(marks: Sequence[tuple[Step, int]], step: Step) -> int:
 
 
 def play_begins(walk_text: str) -> float | None:
-    """When no_overlay held, on the clock of the game log. None when the walk log does not say it.
+    """The earliest time at which no_overlay can have held, on the clock of the game log.
 
-    The uptime_s of a status reply is on that clock. An xbe-drive call on Windows returns about
-    0.2 s after the frame it waited for, and a status call returns as late, so the two cancel out.
-    The number of log lines at the next step is too late: it has the first frames of play in it.
+    None when the walk log does not say it. The uptime_s of a status reply is on that clock. A wait
+    began at a known time, and its reply has the number of frames that the game counted until the
+    state held. The time of its return is no border: beside a build the call returned 0.1 s later
+    than on a quiet PC, and a frame of 91 ms in play passed as loading screen (#129). The border is
+    early, by up to 0.9 s in the saved walks, so a late frame at the end of the loading screen can
+    count as play.
     """
-    ahead = None
+    ahead = held = None
     for call, reply in pairwise(walk_text.splitlines()):
         if not (m := CALL_RE.match(call)):
             continue
@@ -264,11 +268,18 @@ def play_begins(walk_text: str) -> float | None:
             answer = json.loads(reply)
         except ValueError:
             continue
-        returned = float(m[1]) + float(m[3])
-        if ahead is None and m[2] == "status" and "uptime_s" in answer:
-            ahead = answer["uptime_s"] - returned
-        elif ahead is not None and "--until no_overlay" in m[2] and answer.get("matched") is True:
-            return returned + ahead
+        began, words, took = float(m[1]), m[2], float(m[3])
+        if ahead is None:
+            if words == "status" and "uptime_s" in answer:
+                ahead = answer["uptime_s"] - (began + took)
+        elif "matched" in answer:
+            # A match on the first frame can have held since the last frame of the call before, so
+            # held stays there. After a late frame the game catches up by one frame at most, so one
+            # is left out of the count.
+            if answer["frames"] > 1:
+                held = began + ahead + (answer["frames"] - 2) / FRAMES_PER_S
+            if "--until no_overlay" in words and answer["matched"] is True:
+                return held
     return None
 
 
