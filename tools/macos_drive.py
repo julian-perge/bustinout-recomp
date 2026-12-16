@@ -404,14 +404,7 @@ class Game:
         return None
 
     def captures(self) -> list[Path]:
-        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
-        # The game writes final.bmp last, so the newest folder can still be in writing.
-        done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
-        if self.keep_captures:
-            return done[-12:]
-        for old in done[:-12]:
-            shutil.rmtree(old, ignore_errors=True)
-        return done[-12:]
+        return household_walk.finished_captures(self.cap, delete_old=not self.keep_captures)
 
     def pause_captures(self, paused: bool) -> None:
         if paused:

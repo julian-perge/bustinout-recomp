@@ -24,6 +24,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -160,6 +161,22 @@ COMPILED_RE = re.compile(r"perf: per frame .* (\d+) shaders \d+ psos this second
 LISTED_MAX = 10
 START_FRAMES = 60
 STUTTER_SPAN = 60
+
+
+def finished_captures(cap: Path, *, delete_old: bool = True) -> list[Path]:
+    """The last 12 capture folders in cap that are completely written, oldest first.
+
+    The game names a folder after the time of day without the date, so 000000 is newer than 235959
+    in a run over midnight, and only the time of the last write gives the order. delete_old deletes
+    the finished folders before these 12.
+    """
+    dirs = sorted((d for d in cap.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime_ns)
+    # The game writes final.bmp last, so the newest folder can still be in writing.
+    done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
+    if delete_old:
+        for old in done[:-12]:
+            shutil.rmtree(old, ignore_errors=True)
+    return done[-12:]
 
 
 class Part(StrEnum):
