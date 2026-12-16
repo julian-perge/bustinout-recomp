@@ -5,6 +5,7 @@
 # ///
 import contextlib
 import io
+import os
 import tempfile
 import unittest
 from collections.abc import Sequence
@@ -302,6 +303,38 @@ class FramesOnTime(unittest.TestCase):
                 verdict, text = self.judge(run)
                 self.assertEqual(verdict, "FAIL", text)
                 self.assertIn("does not say when play began", text)
+
+
+class FinishedCaptures(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.cap = Path(folder.name)
+
+    def capture(self, names: Sequence[str]) -> None:
+        """Make finished capture folders, each written one second after the one before."""
+        for second, name in enumerate(names, start=1_000_000):
+            folder = self.cap / name
+            folder.mkdir()
+            (folder / "final.bmp").touch()
+            os.utime(folder, (second, second))
+
+    def names(self, *, delete_old: bool = True) -> list[str]:
+        found = household_walk.finished_captures(self.cap, delete_old=delete_old)
+        return [folder.name for folder in found]
+
+    def test_a_capture_after_midnight_is_the_newest(self) -> None:
+        self.capture(["235958", "235959", "000000", "000001"])
+        self.assertEqual(self.names(), ["235958", "235959", "000000"])
+
+    def test_the_captures_before_midnight_are_deleted_first(self) -> None:
+        self.capture([f"2359{n}" for n in range(50, 60)] + [f"00000{n}" for n in range(5)])
+        kept = [f"2359{n}" for n in range(52, 60)] + [f"00000{n}" for n in range(4)]
+        self.assertEqual(self.names(delete_old=False), kept)
+        self.assertTrue((self.cap / "235950").exists())
+        self.assertEqual(self.names(), kept)
+        self.assertFalse((self.cap / "235950").exists())
+        self.assertTrue((self.cap / "000000").exists())
 
 
 if __name__ == "__main__":

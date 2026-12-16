@@ -429,12 +429,7 @@ class Game:
 
     def captures(self) -> list[Path]:
         """The capture folders that are completely written, oldest first. Old ones are deleted."""
-        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
-        # The game writes final.bmp last, so the newest folder can still be in writing.
-        done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
-        for old in done[:-12]:
-            shutil.rmtree(old, ignore_errors=True)
-        return done[-12:]
+        return household_walk.finished_captures(self.cap)
 
     def pause_captures(self, paused: bool) -> None:
         """The game takes no timed capture while its capture folder holds the file pause."""
@@ -448,7 +443,7 @@ class Game:
         seen = set(self.cap.iterdir())
         end = time.time() + timeout
         while time.time() < end and self.alive():
-            new = sorted(set(self.captures()) - seen)
+            new = [d for d in self.captures() if d not in seen]
             if new:
                 return new[-1]
             time.sleep(0.2)
@@ -976,7 +971,7 @@ def perf(args: argparse.Namespace) -> int:
         shown = time.time() + 30
         while time.time() < shown and not set(game.captures()) - old:
             time.sleep(0.5)
-        new = sorted(set(game.captures()) - old)
+        new = [d for d in game.captures() if d not in old]
         folder = new[-1] if new else None
     finally:
         game.stop()
