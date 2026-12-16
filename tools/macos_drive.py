@@ -1118,7 +1118,9 @@ def other_buttons(game: Game, port: int, since: int) -> list[str]:
 def wait_for(game: Game, pattern: str, timeout: float) -> re.Match[str] | None:
     end = time.time() + timeout
     rx = re.compile(pattern)
-    while time.time() < end and game.alive():
+    running = True
+    while time.time() < end and running:
+        running = game.alive()
         for line in game.lines():
             if m := rx.search(line):
                 return m
