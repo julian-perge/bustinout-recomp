@@ -166,7 +166,6 @@ class Part(StrEnum):
     """A part of a run, as household-frames.txt and the printed lines name it."""
 
     START = f"first {START_FRAMES} frames"
-    BEFORE = "before the walk"
     MENUS = "menus"
     LOADING = "loading screen"
     PLAY = "play"
@@ -189,7 +188,7 @@ class PartLimits:
 
 # One table for macOS and Windows, Vulkan and Direct3D 12, a cold and a warm shader cache (#97). It
 # was replayed on 110 saved walks of 2026-12-14 and 2026-12-15:
-# - 5 in 60: 5 walks with the 40 fps lock (XboxXBERecomp#91) and a bad one on macOS reach it. The
+# - 5 in 60: 9 walks with the 40 fps lock (XboxXBERecomp#91) reach it, and 3 other bad ones. The
 #   walks that do not fail have at most 2.
 # - 6 in play: the walks that do not fail have at most 3, the two bad ones on macOS 15 and 65.
 # - 66.7 ms, 4 frames at 60 fps: warm walks end at 52.7 ms, the stutter of #94 starts at 89.2 ms.
@@ -263,14 +262,11 @@ def late_frames(
     play_from: float,
     rows: int | None,
 ) -> list[LateFrame]:
-    first = marks[0][1]
     load, closed = mark_of(marks, TO_HOUSEHOLD), mark_of(marks, CLOSE_MESSAGE[0])
 
     def part_of(frame: int, seconds: float, line: int) -> Part:
         if frame <= START_FRAMES:
             return Part.START
-        if line < first:
-            return Part.BEFORE
         if line >= end:
             return Part.ROWS if rows is None else Part.END
         if rows is not None and rows <= line < closed:
@@ -301,9 +297,9 @@ def list_late_frames(
     """Write every late frame of the run to out, and print the count of each judged part.
 
     marks holds each step of the walk with the number of log lines when it began (the before hook
-    of walk), end the number after the walk. The game may take frame captures before the first step
-    and after end, and each capture can make a late frame. When the display rows ran before A
-    closed the first message, rows is the number of log lines when they began. None, with a FAIL
+    of walk), end the number after the walk. The game takes frame captures after end, and each one
+    makes a late frame. When the display rows ran before A closed the first message, rows is the
+    number of log lines when they began. None, with a FAIL
     line, when walk_log does not say when play began or the log has no late frame line, because
     then the run proves nothing.
     """
