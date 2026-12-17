@@ -338,7 +338,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and as soon as a game-code build is ready. When the game code cannot be built or loaded, the start logs the reason and exits with code 1 |
 | `XBE_PERF=1` | three `perf:` lines a second in the log: the render thread, the title thread and the counts (draws, shaders and pipelines built). Also a `perf: late frame` line for each frame whose guest work and present take more than 25 ms at the frame cap of 60 |
-| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
+| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the date and the time, such as `20261217-061102`: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
