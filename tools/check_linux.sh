@@ -41,8 +41,7 @@ need_xbe() {
     pass "$XBE has SHA-1 $got"
 }
 
-# How many object files of the game's translated code the link of a build target takes.
-linked_code() {
+count_linked_game_objects() {
     ninja -C "$(dirname "$BIN")" -t commands -s "$1" | tr ' ' '\n' | grep -c '/x86_recomp[^/]*\.o$'
 }
 
@@ -57,16 +56,13 @@ need_binary() {
     esac
     LC_ALL=C grep -a -q -F "$WANT_SHA1" "$BIN" || fail "$BIN was not built from the XBE with SHA-1 $WANT_SHA1"
     pass "$BIN was built from the XBE with SHA-1 $WANT_SHA1"
-    # Every function of the game's translated code is named sub_<address>. The release link strips
-    # the names, so the list of what was linked is tested too. The library beside the executable
-    # has the code, which shows that the test finds it.
-    local functions code
+    local functions in_library in_executable
     functions="$({ nm "$BIN"; nm -D "$BIN"; } 2>/dev/null | grep -c -E ' (__imp__)?sub_[0-9A-Fa-f]{8}$')"
     [ "$functions" -eq 0 ] || fail "$BIN holds $functions sub_ symbols of the game's translated code"
-    code="$(linked_code SimsBustinOut.so)"
-    [ "$code" -gt 0 ] || fail "the build files name no game code in $BIN.so, so they prove nothing about $BIN"
-    code="$(linked_code SimsBustinOut)"
-    [ "$code" -eq 0 ] || fail "$BIN is linked with $code files of the game's translated code"
+    in_library="$(count_linked_game_objects SimsBustinOut.so)"
+    [ "$in_library" -gt 0 ] || fail "the build files name no game code in $BIN.so, so they prove nothing about $BIN"
+    in_executable="$(count_linked_game_objects SimsBustinOut)"
+    [ "$in_executable" -eq 0 ] || fail "$BIN is linked with $in_executable files of the game's translated code"
     pass "$BIN holds no sub_ symbols and is linked with none of the game's translated code"
 }
 

@@ -17,13 +17,12 @@ picture test are those of macos_drive.py.
 import argparse
 import contextlib
 import shutil
-import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import household_walk
-from macos_drive import Game, say, walk_household, why_stopped
+from macos_drive import Game, exit_on_signals, say, walk_household, why_stopped
 
 
 def show_late_frames(
@@ -34,7 +33,7 @@ def show_late_frames(
         say(f"late frames: not counted, {walk_log} does not say when play began")
         return
     say("late frames, for information (this check has no limit for them):")
-    household_walk.count_late_frames(
+    household_walk.print_late_frame_counts(
         household_walk.late_frames(lines, marks, len(lines), play_from, None)
     )
 
@@ -47,7 +46,6 @@ def household(args: argparse.Namespace) -> int:
     game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1", "XBE_PERF": "1"})
     marks: list[tuple[household_walk.Step, int]] = []
     try:
-        # A frame capture makes a late frame of its own.
         game.pause_captures(True)
         walked = walk_household(
             game,
@@ -86,9 +84,7 @@ def main() -> int:
     args = parser.parse_args()
     if sys.platform != "linux":
         sys.exit("linux_drive.py runs on Linux only")
-    # A kill or a closed terminal must run the finally block, which stops the game.
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, lambda number, frame: sys.exit(128 + number))
+    exit_on_signals()
     return household(args)
 
 

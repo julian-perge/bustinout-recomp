@@ -67,6 +67,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import FrameType
 from typing import Any, TypedDict
 
 import household_walk
@@ -116,7 +117,6 @@ TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to (\S+)")
 CAPTURE_SETTLE_SECONDS = 0.7
 MACOS = sys.platform == "darwin"
-# The game code library beside the executable. tools/linux_drive.py starts Game on Linux.
 LIBRARY_SUFFIX = ".dylib" if MACOS else ".so"
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
@@ -1990,6 +1990,23 @@ def at_least_one(text: str) -> int:
     return value
 
 
+def exit_on_signals() -> None:
+    """Make a kill or a closed terminal run the finally blocks, which stop the game.
+
+    A kill of the process group comes twice, because uv passes it on too. The second one would end
+    Game.stop before it kills a game that hangs.
+    """
+    signals = (signal.SIGTERM, signal.SIGHUP)
+
+    def leave(number: int, _frame: FrameType | None) -> None:
+        for sig in signals:
+            signal.signal(sig, signal.SIG_IGN)
+        sys.exit(128 + number)
+
+    for sig in signals:
+        signal.signal(sig, leave)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
@@ -2059,9 +2076,7 @@ def main() -> int:
         return 0 if ok else 1
     if sys.platform != "darwin":
         sys.exit(f"macos_drive.py: the {args.mode} mode runs on macOS only")
-    # A kill or a closed terminal must run the finally blocks, which stop the game.
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, lambda number, frame: sys.exit(128 + number))
+    exit_on_signals()
     modes = {
         "household": household,
         "pad": pad,
