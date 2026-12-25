@@ -67,6 +67,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import FrameType
 from typing import Any, TypedDict
 
 import household_walk
@@ -115,6 +116,8 @@ DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to (\S+)")
 CAPTURE_SETTLE_SECONDS = 0.7
+MACOS = sys.platform == "darwin"
+LIBRARY_SUFFIX = ".dylib" if MACOS else ".so"
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
@@ -215,7 +218,8 @@ def classify(img: Picture) -> str:
 
 def clone(source: Path, target: Path) -> None:
     """An APFS clone, which takes no disk space and keeps the file's time, else a copy."""
-    if subprocess.run(["/bin/cp", "-cR", str(source), str(target)], check=False).returncode != 0:
+    copy = ["/bin/cp", "-cR", str(source), str(target)]
+    if not MACOS or subprocess.run(copy, check=False).returncode != 0:
         if source.is_dir():
             shutil.copytree(source, target, symlinks=True)
         else:
@@ -260,7 +264,7 @@ class Game:
             )
         self.awake: subprocess.Popen[bytes] | None = None
         self.exe = self.stage / self.binary.name
-        self.library = self.exe.with_name(self.exe.name + ".dylib")
+        self.library = self.exe.with_name(self.exe.name + LIBRARY_SUFFIX)
         self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / self.exe.name
         if not keep:
@@ -323,8 +327,10 @@ class Game:
             command, cwd=self.stage, env=env, stdout=self.logf, stderr=subprocess.STDOUT
         )
         try:
-            # The owner can be away: keep the display awake so the window server keeps presenting.
-            self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
+            if MACOS:
+                # The owner can be away: keep the display awake so the window server keeps
+                # presenting.
+                self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
         except BaseException:
@@ -339,7 +345,7 @@ class Game:
         shutil.rmtree(self.stage, ignore_errors=True)
         self.stage.mkdir(parents=True)
         clone(self.binary, self.exe)
-        built = self.binary.with_name(self.binary.name + ".dylib")
+        built = self.binary.with_name(self.binary.name + LIBRARY_SUFFIX)
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
@@ -1984,6 +1990,23 @@ def at_least_one(text: str) -> int:
     return value
 
 
+def exit_on_signals() -> None:
+    """Make a kill or a closed terminal run the finally blocks, which stop the game.
+
+    A kill of the process group comes twice, because uv passes it on too. The second one would end
+    Game.stop before it kills a game that hangs.
+    """
+    signals = (signal.SIGTERM, signal.SIGHUP)
+
+    def leave(number: int, _frame: FrameType | None) -> None:
+        for sig in signals:
+            signal.signal(sig, signal.SIG_IGN)
+        sys.exit(128 + number)
+
+    for sig in signals:
+        signal.signal(sig, leave)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
@@ -2053,9 +2076,7 @@ def main() -> int:
         return 0 if ok else 1
     if sys.platform != "darwin":
         sys.exit(f"macos_drive.py: the {args.mode} mode runs on macOS only")
-    # A kill or a closed terminal must run the finally blocks, which stop the game.
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, lambda number, frame: sys.exit(128 + number))
+    exit_on_signals()
     modes = {
         "household": household,
         "pad": pad,

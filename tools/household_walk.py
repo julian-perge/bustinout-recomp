@@ -350,11 +350,15 @@ def list_late_frames(
             flush=True,
         )
         return None
+    print_late_frame_counts(late)
+    return late
+
+
+def print_late_frame_counts(late: Sequence[LateFrame]) -> None:
     for part in LIMITS:
         inside = [f for f in late if f.part is part]
         longest = f", the longest {max(inside, key=lambda f: f.ms)}" if inside else ""
         print(f"late frames, {part}: {len(inside)}{longest}", flush=True)
-    return late
 
 
 def judge_late_frames(late: Sequence[LateFrame]) -> bool:
