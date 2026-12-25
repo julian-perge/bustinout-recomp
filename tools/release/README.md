@@ -46,12 +46,14 @@ tarball in an emulated amd64 container, which is the slow part. To skip the emul
 tarball in the same image on a Linux x64 machine, and pass it with
 `--linux-tar SimsBustinOut-linux-x64.tar.zst`. A tarball built outside the image can ask for a
 newer glibc than the floor below, and then `check` refuses it. When `assets` or `sdk` is a link
-to a folder outside the repo, mount that folder too, as `release.py` does.
+to a folder outside the repo, mount that folder too, as `release.py` does. The volume `recomp-llvm`
+keeps the compiler that the SDK downloads, so the next run does not download 1.2 GB again.
 
 ```
 podman build --platform linux/amd64 -t localhost/recomp-release-linux:2 \
     -f tools/release/Containerfile.linux tools/release
-podman run --rm -v "$PWD:$PWD" -w "$PWD" localhost/recomp-release-linux:2 bash -c \
+podman run --rm -v "$PWD:$PWD" -w "$PWD" -v recomp-llvm:/root/.cache/xbe-recomp \
+    localhost/recomp-release-linux:2 bash -c \
     'cmake --preset linux-release --fresh && cmake --build --preset linux-release && ./release.sh'
 ```
 
