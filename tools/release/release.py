@@ -6,10 +6,11 @@
 """Check, package and publish a release of this fork: its packages and SHA256SUMS.txt.
 
     release.py check <package>... [--record]
-    release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
+    release.py package <tag> [--windows-zip <zip>] [--linux-tar <tar>]
                        [--macos-zip <zip> | --no-macos] [--only linux|windows] [--record]
-    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>] [--mingw-zip <zip>]
-                       [--macos-zip <zip> | --no-macos] [--dry-run] [--draft]
+    release.py publish <tag> [--windows-zip <zip>] [--linux-tar <tar>]
+                       [--macos-zip <zip> | --no-macos] [--only linux|windows]
+                       [--dry-run] [--draft]
 
 Run it with uv. One release is one command:
 
@@ -19,8 +20,9 @@ Run it with uv. One release is one command:
 
 check    Checks packages that exist, on macOS, on Linux or in the MSYS2 UCRT64 shell. The
          name of a package says which system it is for: SimsBustinOut-macos-arm64.zip,
-         SimsBustinOut-linux-x64.tar.zst, SimsBustinOut-win64-mingw.zip, and any other .zip is the
-         Windows package.
+         SimsBustinOut-win64-mingw.zip, any .tar.zst is the Linux package, and any other .zip is
+         the Windows package. RecompLauncher picks a file of a release by its name, so keep no
+         other packages in the folder of the one that you check.
 package  Builds and checks the packages, and publishes nothing. It builds each package that is
          not given as a file:
            macOS    on a Mac only. It runs tools/check_macos.sh all (builds the macOS build,
@@ -29,30 +31,28 @@ package  Builds and checks the packages, and publishes nothing. It builds each p
                     it builds in an amd64 container of Containerfile.linux on the podman
                     machine, which is slow on a Mac.
            Windows  on Linux only. It builds the windows-cross preset and packs the zip.
-         It copies the packages to out/dist/<tag>/, checks them there and writes
-         SHA256SUMS.txt beside them. With --no-macos, package and publish run on Linux.
+         It copies the packages to out/dist/<tag>/ under the names of the release, such as
+         SimsBustinOut-<tag>-windows-x64.zip, checks them there and writes SHA256SUMS.txt beside
+         them. With --no-macos, package and publish run on Linux.
          --windows-zip  the zip that release.bat makes on a Windows PC, or that
                         "./release.sh windows" makes on Linux after a build of the
                         windows-cross preset
          --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine
          --macos-zip    a zip that "./release.sh macos" made on a Mac after
                         tools/check_macos.sh all passed there
-         --mingw-zip    a zip that "./release.sh mingw" made in the MSYS2 UCRT64 shell on a
-                        Windows PC. The release then has the MinGW package too, beside the
-                        Windows package. package never builds it.
          --no-macos     leaves the macOS package out of the release
-         --only         builds and checks the Linux or the Windows package only, copies it to
-                        out/dist/<tag>/ and writes no SHA256SUMS.txt. The release workflow
-                        builds the two packages this way in two jobs at the same time, and
-                        gives them to publish as files.
+         --only         the Linux or the Windows package only, with a SHA256SUMS.txt for it
+                        alone. The release workflow builds the two packages this way in two
+                        jobs at the same time, and gives them to publish as files.
 publish  Refuses a work tree with changes, a HEAD that is not origin/master and a tag that
          exists here or on origin. Then it runs package, unless out/dist/<tag>/ holds the
          packages that package made from HEAD and from the given files, and no other packages.
          It checks the packages again, makes a draft GitHub release of HEAD with the packages
-         and SHA256SUMS.txt, and publishes it. It pushes no tag: GitHub makes the tag at HEAD
-         when the release is published. --dry-run does all of that except the last step: it
-         prints the gh commands instead of running them. --draft leaves the release a draft,
-         to be published on GitHub after a review. Until then the tag does not exist.
+         and SHA256SUMS.txt, with docs/release-notes.md as its text, and publishes it. It pushes
+         no tag: GitHub makes the tag at HEAD when the release is published. --dry-run does all of
+         that except the last step: it prints the gh commands instead of running them. --draft
+         leaves the release a draft, to be published on GitHub after a review. Until then the tag
+         does not exist.
 
 --record writes the expected file and library lists (tools/release/*.txt) from the packages
 instead of comparing against them. Review the diff of those lists before committing.
@@ -60,8 +60,8 @@ instead of comparing against them. Review the diff of those lists before committ
 Refused in a package: a file that is not in the list of its system, a listed file that is
 missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/, the game
 code library), an executable of the wrong kind, an executable made for another XBE than
-assets/default.xbe, a library or DLL import that is not in its list. Also refused, for macOS
-and Linux: an executable with a sub_ symbol, or of 16 MB and more. For macOS: a library from
+assets/default.xbe, a library or DLL import that is not in its list. For Linux and Windows: a
+recomplauncher.json that sdk/tools/launcher/check_file.py refuses. For macOS and Linux: an executable with a sub_ symbol, or of 16 MB and more. For macOS: a library from
 Homebrew, or a build for another macOS than 12.0. For Linux: an ELF file (the executable, lib/ or
 compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which is GLIBC_2.35,
 GLIBCXX_3.4.30 and CXXABI_1.3.13.
@@ -98,10 +98,11 @@ DIST = ROOT / "out" / "dist"
 
 EXE = "SimsBustinOut"
 MACOS_PKG = f"{EXE}-macos-arm64.zip"
+# What release.sh writes. package_names has the names in a release.
 LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
-WINDOWS_PKG = "SimsBustinOut-win64.zip"
-MINGW_PKG = f"{EXE}-win64-mingw.zip"
 SUMS = "SHA256SUMS.txt"
+NOTES = ROOT / "docs" / "release-notes.md"
+LAUNCHER_CHECK = ROOT / "sdk" / "tools" / "launcher" / "check_file.py"
 IMAGE = "localhost/recomp-release-linux:2"
 SDK_COMPILER_CACHE = "recomp-llvm:/root/.cache/xbe-recomp"
 
@@ -282,6 +283,20 @@ def game_code(exe: bytes) -> list[str]:
     return refusals
 
 
+def launcher_file(package_path: Path) -> list[str]:
+    """Returns what the SDK's check refuses in the recomplauncher.json of a package."""
+    result = subprocess.run(
+        ["uv", "run", "--script", LAUNCHER_CHECK, package_path],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    refusals = re.findall(r"^FAIL (.+)$", result.stdout, re.MULTILINE)
+    if result.returncode != 0 and not refusals:
+        refuse(f"{LAUNCHER_CHECK.relative_to(ROOT)} failed: {result.stderr.strip()}")
+    return refusals
+
+
 def linux_elf_files(package_path: Path) -> list[tuple[str, bytes]]:
     """Returns the name and the content of each ELF file in a Linux package."""
     files = []
@@ -364,6 +379,8 @@ def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
     print(f"== {package_path.name} ({system})")
     failed = verdict("no game files and no game code", game_files(names))
     failed += compare(names, f"{system}-files.txt", record)
+    if system in ("linux", "windows"):
+        failed += verdict("recomplauncher.json passes check_file.py", launcher_file(package_path))
     if system == "linux":
         elf_files = linux_elf_files(package_path)
         refusals = [
@@ -413,6 +430,7 @@ def check_packages(packages: list[Path], record: bool) -> None:
     xbe = ROOT / "assets" / "default.xbe"
     if not xbe.is_file():
         refuse("assets/default.xbe is missing")
+    need("uv")
     xbe_sha1 = hashlib.sha1(xbe.read_bytes()).hexdigest()
     failed = [line for package in packages for line in check_package(package, xbe_sha1, record)]
     if failed:
@@ -500,10 +518,18 @@ def sha256sums(packages: list[Path]) -> str:
     return "".join(lines)
 
 
-def package_names(no_macos: bool, mingw: bool) -> list[str]:
-    """Returns the names of the packages of a release, in the order of SHA256SUMS.txt."""
-    names = [LINUX_PKG, WINDOWS_PKG] if no_macos else [MACOS_PKG, LINUX_PKG, WINDOWS_PKG]
-    return [*names, MINGW_PKG] if mingw else names
+def package_names(tag: str, no_macos: bool, only: str | None) -> dict[str, str]:
+    """Returns the package of each system in a release, in the order of SHA256SUMS.txt."""
+    names = {
+        "macos": MACOS_PKG,
+        "linux": f"{EXE}-{tag}-linux-x64.tar.zst",
+        "windows": f"{EXE}-{tag}-windows-x64.zip",
+    }
+    if only:
+        return {only: names[only]}
+    if no_macos:
+        del names["macos"]
+    return names
 
 
 def package(
@@ -512,22 +538,24 @@ def package(
     linux_tar: Path | None,
     macos_zip: Path | None,
     no_macos: bool,
-    mingw_zip: Path | None,
+    only: str | None,
     record: bool,
-    only: str | None = None,
 ) -> None:
     if not TAG.fullmatch(tag):
         refuse(f"tag {tag} is not v<x>.<y>.<z>-jp.<n>")
-    if only and (macos_zip or mingw_zip):
-        refuse(f"--only {only} makes one package: leave out --macos-zip and --mingw-zip")
+    names = package_names(tag, no_macos, only)
+    files = {"macos": macos_zip, "linux": linux_tar, "windows": windows_zip}
+    for system, given in files.items():
+        if given and system not in names:
+            refuse(f"--only {only} makes one package: leave out {given}")
     # These refusals come before any build, so that a long build does not end in one.
-    if only is None and not no_macos and macos_zip is None and sys.platform != "darwin":
+    if "macos" in names and macos_zip is None and sys.platform != "darwin":
         refuse("the macOS package builds on a Mac only: give --macos-zip, or --no-macos")
-    if only in (None, "windows") and windows_zip is None and sys.platform != "linux":
+    if "windows" in names and windows_zip is None and sys.platform != "linux":
         refuse("the windows-cross preset builds on Linux only: give --windows-zip")
     need("git")
     folder = DIST / tag
-    for given in (windows_zip, linux_tar, macos_zip, mingw_zip):
+    for given in files.values():
         if given and not given.is_file():
             refuse(f"{given} is not a file")
         if given and folder in given.resolve().parents:
@@ -538,18 +566,10 @@ def package(
     if git("status", "--porcelain", "--untracked-files=no"):
         commit += " with changes"
 
-    sources = {}
-    if only is None and not no_macos:
-        sources[MACOS_PKG] = macos_zip or build_macos()
-    if only in (None, "linux"):
-        sources[LINUX_PKG] = linux_tar or build_linux()
-    if only in (None, "windows"):
-        sources[WINDOWS_PKG] = windows_zip or build_windows()
-    if mingw_zip:
-        sources[MINGW_PKG] = mingw_zip
+    build = {"macos": build_macos, "linux": build_linux, "windows": build_windows}
+    sources = {name: files[system] or build[system]() for system, name in names.items()}
     if only:
-        # The folder can hold the other package of the tag, which stays. SHA256SUMS.txt and
-        # commit.txt go, so that publish does not take the folder for a whole set from one commit.
+        # The folder can hold the other package of the tag, which stays.
         folder.mkdir(parents=True, exist_ok=True)
         for stale in (folder / SUMS, folder / "commit.txt"):
             stale.unlink(missing_ok=True)
@@ -562,9 +582,6 @@ def package(
     check_packages(packages, record)
     if record:
         print("review the diff of tools/release/*.txt, commit it and run package again")
-        return
-    if only:
-        print(f"wrote {packages[0].relative_to(ROOT)} from commit {commit}")
         return
     (folder / SUMS).write_text(sha256sums(packages))
     (folder / "commit.txt").write_text(f"{commit}\n")
@@ -617,11 +634,13 @@ def publish(
     linux_tar: Path | None,
     macos_zip: Path | None,
     no_macos: bool,
-    mingw_zip: Path | None,
+    only: str | None,
     dry_run: bool,
     draft: bool,
 ) -> None:
     head = release_commit(tag)
+    if not NOTES.is_file():
+        refuse(f"no {NOTES.relative_to(ROOT)}, the text of the release")
     origin = git("remote", "get-url", "origin")
     repo = re.sub(r"^(git@github\.com:|https://github\.com/)|\.git$", "", origin)
     # A draft release has no tag yet, so the tag check of release_commit does not see it.
@@ -633,13 +652,12 @@ def publish(
     if "not found" not in found.stderr:
         refuse(f"gh release view {tag} failed: {found.stderr.strip()}")
     folder = DIST / tag
-    files = {MACOS_PKG: macos_zip, LINUX_PKG: linux_tar, WINDOWS_PKG: windows_zip}
-    files[MINGW_PKG] = mingw_zip
-    given = {name: files[name] for name in package_names(no_macos, mingw_zip is not None)}
+    files = {"macos": macos_zip, "linux": linux_tar, "windows": windows_zip}
+    given = {name: files[system] for system, name in package_names(tag, no_macos, only).items()}
     if already_packaged(tag, head, given):
         print(f"== the packages of out/dist/{tag}/ were made from HEAD, so nothing is built")
     else:
-        package(tag, windows_zip, linux_tar, macos_zip, no_macos, mingw_zip, record=False)
+        package(tag, windows_zip, linux_tar, macos_zip, no_macos, only, record=False)
     packages = [folder / name for name in given]
     for file in [*packages, folder / SUMS]:
         if not file.is_file():
@@ -651,7 +669,7 @@ def publish(
     # A draft release with --target makes no tag. GitHub makes the tag at that commit when the
     # release is published, so a draft that is deleted leaves no tag behind.
     create = ["gh", "release", "create", tag, "--repo", repo, "--draft", "--target", head]
-    create += ["--generate-notes", "--title", tag, *map(str, packages), str(folder / SUMS)]
+    create += ["--notes-file", str(NOTES), "--title", tag, *map(str, packages), str(folder / SUMS)]
     commands = [create]
     if not draft:
         commands.append(["gh", "release", "edit", tag, "--repo", repo, "--draft=false", "--latest"])
@@ -688,11 +706,10 @@ def main() -> None:
         command.add_argument("tag")
         command.add_argument("--windows-zip", type=Path)
         command.add_argument("--linux-tar", type=Path)
-        command.add_argument("--mingw-zip", type=Path)
         macos = command.add_mutually_exclusive_group()
         macos.add_argument("--macos-zip", type=Path)
         macos.add_argument("--no-macos", action="store_true")
-    pack.add_argument("--only", choices=("linux", "windows"))
+        command.add_argument("--only", choices=("linux", "windows"))
     pack.add_argument("--record", action="store_true")
     pub.add_argument("--dry-run", action="store_true")
     pub.add_argument("--draft", action="store_true")
@@ -705,10 +722,10 @@ def main() -> None:
         arguments.linux_tar,
         arguments.macos_zip,
         arguments.no_macos,
-        arguments.mingw_zip,
+        arguments.only,
     )
     if arguments.command == "package":
-        package(arguments.tag, *given, arguments.record, arguments.only)
+        package(arguments.tag, *given, arguments.record)
     else:
         publish(arguments.tag, *given, arguments.dry_run, arguments.draft)
 

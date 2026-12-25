@@ -39,6 +39,7 @@ package_windows() {
     mkdir -p "$stage/assets"
     cp "$build/$EXE.exe" "$build/dxcompiler.dll" "$build/dxil.dll" "$build/msvcp140.dll" \
        "$build/vcruntime140.dll" "$build/vcruntime140_1.dll" README.md "$stage/"
+    cp tools/release/recomplauncher-windows.json "$stage/recomplauncher.json"
     # the configure step writes where the SDK is
     cp "$(cat "$build/sdk_dir.txt")/THIRD_PARTY.txt" "$stage/"
     # the compiler folder without its work folder: no game code goes in the zip, the
@@ -166,6 +167,7 @@ ldd "$BUILD/$EXE" | awk '/=> \// && $3 ~ /glslang|SPIRV/ {print $3}' |
     while read -r so; do cp -L "$so" "$STAGE/lib/"; done
 
 cp README.md "$STAGE/"
+cp tools/release/recomplauncher-linux.json "$STAGE/recomplauncher.json"
 [ -f sdk/THIRD_PARTY.txt ] && cp sdk/THIRD_PARTY.txt "$STAGE/"
 cat > "$STAGE/assets/PUT_YOUR_GAME_HERE.txt" <<'EOF'
 Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)
