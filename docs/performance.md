@@ -62,8 +62,9 @@ SDK `d1547d1` makes the pipelines of earlier runs on threads at the start and ta
 shared heaps ([XboxXBERecomp#128](https://github.com/julian-perge/XboxXBERecomp/pull/128)). On the
 same PC on 2026-12-24 that frame was 44.4 to 53.9 ms in 3 warm starts before and on time in each
 start after. In a folder that the driver had not seen it was 623 to 666 ms in 4 starts before and on
-time in 2 after. A start with an empty `shadercache/` still has a frame of 2.2 s
-([XboxXBERecomp#129](https://github.com/julian-perge/XboxXBERecomp/issues/129)).
+time in 2 after. The first start with this SDK has no list of pipelines yet: one such start in a
+folder that the driver knew had the frame at 25.7 ms. A start with an empty `shadercache/` still has
+a frame of 2.2 s ([XboxXBERecomp#129](https://github.com/julian-perge/XboxXBERecomp/issues/129)).
 
 SDK `18ca66d` builds the Vulkan shaders and pipelines on threads
 ([XboxXBERecomp#93](https://github.com/julian-perge/XboxXBERecomp/pull/93)). A draw whose own
