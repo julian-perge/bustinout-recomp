@@ -115,6 +115,9 @@ DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
 CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to (\S+)")
 CAPTURE_SETTLE_SECONDS = 0.7
+MACOS = sys.platform == "darwin"
+# The game code library beside the executable. tools/linux_drive.py starts Game on Linux.
+LIBRARY_SUFFIX = ".dylib" if MACOS else ".so"
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
@@ -215,7 +218,8 @@ def classify(img: Picture) -> str:
 
 def clone(source: Path, target: Path) -> None:
     """An APFS clone, which takes no disk space and keeps the file's time, else a copy."""
-    if subprocess.run(["/bin/cp", "-cR", str(source), str(target)], check=False).returncode != 0:
+    copy = ["/bin/cp", "-cR", str(source), str(target)]
+    if not MACOS or subprocess.run(copy, check=False).returncode != 0:
         if source.is_dir():
             shutil.copytree(source, target, symlinks=True)
         else:
@@ -260,7 +264,7 @@ class Game:
             )
         self.awake: subprocess.Popen[bytes] | None = None
         self.exe = self.stage / self.binary.name
-        self.library = self.exe.with_name(self.exe.name + ".dylib")
+        self.library = self.exe.with_name(self.exe.name + LIBRARY_SUFFIX)
         self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / self.exe.name
         if not keep:
@@ -323,8 +327,10 @@ class Game:
             command, cwd=self.stage, env=env, stdout=self.logf, stderr=subprocess.STDOUT
         )
         try:
-            # The owner can be away: keep the display awake so the window server keeps presenting.
-            self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
+            if MACOS:
+                # The owner can be away: keep the display awake so the window server keeps
+                # presenting.
+                self.awake = subprocess.Popen(["caffeinate", "-dimsu", "-w", str(self.proc.pid)])
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
         except BaseException:
@@ -339,7 +345,7 @@ class Game:
         shutil.rmtree(self.stage, ignore_errors=True)
         self.stage.mkdir(parents=True)
         clone(self.binary, self.exe)
-        built = self.binary.with_name(self.binary.name + ".dylib")
+        built = self.binary.with_name(self.binary.name + LIBRARY_SUFFIX)
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
