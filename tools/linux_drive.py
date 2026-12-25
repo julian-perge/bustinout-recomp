@@ -15,8 +15,10 @@ picture test are those of macos_drive.py.
 """
 
 import argparse
+import contextlib
 import shutil
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,6 +56,10 @@ def household(args: argparse.Namespace) -> int:
             close=True,
             before=lambda step: marks.append((step, len(game.lines()))),
         )
+        if not walked:
+            # The bridge of a killed game is gone a moment before its process is.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                game.proc.wait(timeout=2)
         stopped = why_stopped(game)
         lines = game.lines()
     finally:
