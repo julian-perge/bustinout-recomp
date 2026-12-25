@@ -162,8 +162,7 @@ cp -r "$BUILD/compiler" "$STAGE/"
 rm -rf "$STAGE/compiler/work"
 
 # every non-system shared object the binary resolves, by what it actually links
-ldd "$BUILD/$EXE" | awk '/=> \//{print $3}' |
-    grep -E 'glslang|SPIRV' |
+ldd "$BUILD/$EXE" | awk '/=> \// && $3 ~ /glslang|SPIRV/ {print $3}' |
     while read -r so; do cp -L "$so" "$STAGE/lib/"; done
 
 cp README.md "$STAGE/"
