@@ -452,8 +452,9 @@ def d3d12_frames_on_time(
 ) -> bool:
     """list_late_frames and judge_late_frames.
 
-    There is no wait_rule: the sdk counts stand-in draws and waits in Vulkan only and logs 0 of both
-    here. A cold shader cache makes late frames (XboxXBERecomp#89), and a failure then says so.
+    There is no wait_rule: Direct3D 12 has no stand-in draws, so a draw waits for each pipeline that
+    no earlier run made. A cold shader cache makes late frames (XboxXBERecomp#129), and a failure
+    then says so.
     """
     late = list_late_frames(lines, marks, end, walk_log, out, rows)
     on_time = late is not None and judge_late_frames(late)

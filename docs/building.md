@@ -253,8 +253,8 @@ the Direct3D 12 start of `household` load a saved family.
     white level in the log must follow Paper white and Peak brightness.
   - Frames on time in Direct3D 12: the limits of the other starts
     ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)), where the HDR rows do not
-    count. There is no rule for the waits, because the SDK counts them in Vulkan only. The check
-    prints how many shaders the run compiled. With a cold shader cache the compiles make late frames:
+    count. There is no rule for the waits: a draw waits for each pipeline that no earlier run made.
+    The check prints how many shaders the run compiled. With a cold shader cache the compiles make late frames:
     the check fails and says that the cache was cold. Run the mode again then.
   - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
     frame line or a walk log that does not say when play began fails.

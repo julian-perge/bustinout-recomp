@@ -58,6 +58,14 @@ took 504 ms ([XboxXBERecomp#112](https://github.com/julian-perge/XboxXBERecomp/i
 [The frame rule](#the-frame-rule-of-household) warns for the frame of a warm start and fails for the
 one of a first start.
 
+SDK `d1547d1` makes the pipelines of earlier runs on threads at the start and takes textures from
+shared heaps ([XboxXBERecomp#128](https://github.com/julian-perge/XboxXBERecomp/pull/128)). On the
+same PC on 2026-12-24 that frame was 44.4 to 53.9 ms in 3 warm starts before and on time in each
+start after. In a folder that the driver had not seen it was 623 to 666 ms in 4 starts before and on
+time in 2 after. The first start with this SDK has no list of pipelines yet: one such start in a
+folder that the driver knew had the frame at 25.7 ms. A start with an empty `shadercache/` still has
+a frame of 2.2 s ([XboxXBERecomp#129](https://github.com/julian-perge/XboxXBERecomp/issues/129)).
+
 SDK `18ca66d` builds the Vulkan shaders and pipelines on threads
 ([XboxXBERecomp#93](https://github.com/julian-perge/XboxXBERecomp/pull/93)). A draw whose own
 pipeline is not built yet is a stand-in draw: it uses shaders that the SDK built at the start. A
@@ -186,7 +194,8 @@ The Urbz ([urbz-recomp#70](https://github.com/julian-perge/urbz-recomp/issues/70
 same table later.
 
 In the Direct3D 12 start of `tools/check_windows.sh household` the HDR rows run before A closes the
-first message and do not count, and there is no rule for waits, which the SDK counts in Vulkan only.
+first message and do not count, and there is no rule for waits: a draw waits for each pipeline that
+no earlier run made.
 
 | Part | Fails | Warns, does not fail |
 | --- | --- | --- |
