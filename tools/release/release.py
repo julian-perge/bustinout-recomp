@@ -103,6 +103,7 @@ WINDOWS_PKG = "SimsBustinOut-win64.zip"
 MINGW_PKG = f"{EXE}-win64-mingw.zip"
 SUMS = "SHA256SUMS.txt"
 IMAGE = "localhost/recomp-release-linux:2"
+SDK_COMPILER_CACHE = "recomp-llvm:/root/.cache/xbe-recomp"
 
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-jp\.[0-9]+")
 
@@ -474,6 +475,7 @@ def build_linux() -> Path:
     command: list[str | Path] = ["podman", "run", "--rm", "--platform", "linux/amd64"]
     command += [f"--volume={ROOT}:{ROOT}", f"--workdir={ROOT}"]
     command += [f"--volume={assets}:{assets}:ro", f"--volume={sdk}:{sdk}:ro"]
+    command += [f"--volume={SDK_COMPILER_CACHE}"]
     command += [IMAGE, "bash", "-c", build]
     run_logged(command, "release-linux.log", "the Linux build")
     return ROOT / LINUX_PKG
