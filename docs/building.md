@@ -315,9 +315,11 @@ the picture test from `tools/macos_drive.py`.
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. Then it runs `tools/test_household_walk.py`, the tests of the frame rule of
-`household`, which start no game. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules.
-Each script has a PEP 723 header and runs with `uv run tools/<script>.py`.
+of each script. Then it runs two tests, which start no game. `tools/test_household_walk.py` tests
+the frame rule of `household`. `tools/test_release_hashes.py` compares the SHA-1 of the retail XBE
+and of the XBE that extract-xiso rewrote with the check scripts and `src/common/game_info.cpp`.
+The script needs `uv` and `assets/default.xbe`. `ruff.toml` and `ty.toml` hold the rules. Each
+script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
 ### tools/check_docs.py
 
