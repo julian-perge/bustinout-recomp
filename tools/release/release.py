@@ -61,10 +61,11 @@ Refused in a package: a file that is not in the list of its system, a listed fil
 missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/, the game
 code library), an executable of the wrong kind, an executable made for another XBE than
 assets/default.xbe, a library or DLL import that is not in its list. For Linux and Windows: a
-recomplauncher.json that sdk/tools/launcher/check_file.py refuses. For macOS and Linux: an executable with a sub_ symbol, or of 16 MB and more. For macOS: a library from
-Homebrew, or a build for another macOS than 12.0. For Linux: an ELF file (the executable, lib/ or
-compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which is GLIBC_2.35,
-GLIBCXX_3.4.30 and CXXABI_1.3.13.
+recomplauncher.json that sdk/tools/launcher/check_file.py refuses, or that passes the executable an
+option it does not hold. For macOS and Linux: an executable with a sub_ symbol, or of 16 MB and
+more. For macOS: a library from Homebrew, or a build for another macOS than 12.0. For Linux: an ELF
+file (the executable, lib/ or compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04
+has, which is GLIBC_2.35, GLIBCXX_3.4.30 and CXXABI_1.3.13.
 
 Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which stays on
 the owner's own machines. A release workflow runs package --only on the owner's self-hosted
@@ -76,6 +77,7 @@ import argparse
 import filecmp
 import hashlib
 import io
+import json
 import platform
 import re
 import shlex
@@ -179,21 +181,25 @@ def system_of(package_path: Path) -> str:
     refuse(f"{package_path} is not a .zip or a .tar.zst package")
 
 
-def read_package(package_path: Path, system: str) -> tuple[list[str], bytes | None]:
-    """Returns the names in a package, folders with a slash at the end, and its executable."""
-    wanted = re.compile(EXECUTABLE[system][0])
+def read_package(package_path: Path, system: str) -> tuple[list[str], list[bytes | None]]:
+    """Returns the names in a package, folders with a slash at the end, and two of its files.
+
+    The files are the executable and the recomplauncher.json, None for one that is missing.
+    """
+
+    def wanted(names: list[str]) -> list[str | None]:
+        patterns = (EXECUTABLE[system][0], r"(.*/)?recomplauncher\.json")
+        return [next((n for n in names if re.fullmatch(p, n)), None) for p in patterns]
+
     try:
         if system == "linux":
             with tarfile.open(package_path, "r:zst") as tar:
-                members = tar.getmembers()
-                names = [f"{m.name}/" if m.isdir() else m.name for m in members]
-                found = next((m for m in members if m.isfile() and wanted.fullmatch(m.name)), None)
-                file = tar.extractfile(found) if found else None
-                return names, file.read() if file else None
+                names = [f"{m.name}/" if m.isdir() else m.name for m in tar.getmembers()]
+                files = [tar.extractfile(name) if name else None for name in wanted(names)]
+                return names, [file.read() if file else None for file in files]
         with zipfile.ZipFile(package_path) as zipped:
             names = zipped.namelist()
-            found = next((name for name in names if wanted.fullmatch(name)), None)
-            return names, zipped.read(found) if found else None
+            return names, [zipped.read(name) if name else None for name in wanted(names)]
     except (
         OSError,
         EOFError,
@@ -297,6 +303,18 @@ def launcher_file(package_path: Path) -> list[str]:
     return refusals
 
 
+def missing_options(exe: bytes, launcher: bytes) -> list[str]:
+    """Refuses each option of the recomplauncher.json that is not in the bytes of the executable."""
+    manifest = json.loads(launcher)
+    words = [*manifest["start"]["args"], *manifest["prepare"]["args"]]
+    options = {word.partition("=")[0] for word in words if word.startswith("--")}
+    return [
+        f"the executable does not hold {option}, which recomplauncher.json passes to it"
+        for option in sorted(options)
+        if option.encode() not in exe and option.encode("utf-16-le") not in exe
+    ]
+
+
 def linux_elf_files(package_path: Path) -> list[tuple[str, bytes]]:
     """Returns the name and the content of each ELF file in a Linux package."""
     files = []
@@ -375,12 +393,16 @@ def compare(names: list[str], list_name: str, record: bool) -> list[str]:
 def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
     """Runs every check on one package and returns the FAIL lines."""
     system = system_of(package_path)
-    names, exe = read_package(package_path, system)
+    names, (exe, launcher) = read_package(package_path, system)
     print(f"== {package_path.name} ({system})")
     failed = verdict("no game files and no game code", game_files(names))
     failed += compare(names, f"{system}-files.txt", record)
     if system in ("linux", "windows"):
-        failed += verdict("recomplauncher.json passes check_file.py", launcher_file(package_path))
+        refusals = launcher_file(package_path)
+        failed += verdict("recomplauncher.json passes check_file.py", refusals)
+        if exe and launcher and not refusals:
+            passed = "the executable holds the options of recomplauncher.json"
+            failed += verdict(passed, missing_options(exe, launcher))
     if system == "linux":
         elf_files = linux_elf_files(package_path)
         refusals = [
