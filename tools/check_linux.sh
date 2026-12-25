@@ -28,8 +28,6 @@ XBE="assets/default.xbe"
 # The redump USA disc. docs/xbe-redump.md explains why this is not the upstream hash.
 WANT_SHA1="${SIMSBO_XBE_SHA1:-cd46fd3bf40471823076ca795fec9b1feda4f984}"
 EVIDENCE="${SIMSBO_EVIDENCE_DIR:-out/evidence}"
-# The limit of tools/release/release.py for an executable without the game's code.
-MAX_EXE_BYTES=16000000
 
 fail() { echo "FAIL: $*"; exit 1; }
 pass() { echo "PASS: $*"; }
@@ -43,6 +41,11 @@ need_xbe() {
     pass "$XBE has SHA-1 $got"
 }
 
+# How many object files of the game's translated code the link of a build target takes.
+linked_code() {
+    ninja -C "$(dirname "$BIN")" -t commands -s "$1" | tr ' ' '\n' | grep -c '/x86_recomp[^/]*\.o$'
+}
+
 need_binary() {
     [ -f "$BIN" ] || fail "no built binary at $BIN: run tools/check_linux.sh build"
     [ -x "$BIN" ] || fail "$BIN is not executable"
@@ -54,15 +57,17 @@ need_binary() {
     esac
     LC_ALL=C grep -a -q -F "$WANT_SHA1" "$BIN" || fail "$BIN was not built from the XBE with SHA-1 $WANT_SHA1"
     pass "$BIN was built from the XBE with SHA-1 $WANT_SHA1"
-    # Every function of the game's translated code is named sub_<address>. A stripped executable
-    # has no names, so its size is tested too.
-    local symbols functions size
-    symbols="$(nm "$BIN" 2>&1)" || fail "nm cannot read $BIN: $symbols"
-    functions="$(grep -c -E ' (__imp__)?sub_[0-9A-Fa-f]{8}$' <<< "$symbols")"
+    # Every function of the game's translated code is named sub_<address>. The release link strips
+    # the names, so the list of what was linked is tested too. The library beside the executable
+    # has the code, which shows that the test finds it.
+    local functions code
+    functions="$({ nm "$BIN"; nm -D "$BIN"; } 2>/dev/null | grep -c -E ' (__imp__)?sub_[0-9A-Fa-f]{8}$')"
     [ "$functions" -eq 0 ] || fail "$BIN holds $functions sub_ symbols of the game's translated code"
-    size="$(stat -c %s "$BIN")"
-    [ "$size" -lt "$MAX_EXE_BYTES" ] || fail "$BIN is $size bytes, too large for an executable without the game's code"
-    pass "$BIN holds no sub_ symbols and is $size bytes"
+    code="$(linked_code SimsBustinOut.so)"
+    [ "$code" -gt 0 ] || fail "the build files name no game code in $BIN.so, so they prove nothing about $BIN"
+    code="$(linked_code SimsBustinOut)"
+    [ "$code" -eq 0 ] || fail "$BIN is linked with $code files of the game's translated code"
+    pass "$BIN holds no sub_ symbols and is linked with none of the game's translated code"
 }
 
 check_build() {

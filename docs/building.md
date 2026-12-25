@@ -298,8 +298,8 @@ work.
 needs `uv`.
 
 - `build`: `./build.sh` exits 0 and `out/build/linux-release/SimsBustinOut` is an x86-64 ELF
-  executable built from the XBE in `assets/`. It holds no `sub_` symbol of the translated code and
-  is below 16 MB.
+  executable built from the XBE in `assets/`. It holds no `sub_` symbol, and its link takes no
+  object file of the translated code (the release link strips the names).
 - `household`: the game starts on an empty hard disk and walks a new game into a loaded household
   as the macOS check does. The frame that `xbe-drive frame` takes at the first message is a
   picture, not a black or flat screen (`household.png`). Then A closes the message, and the
