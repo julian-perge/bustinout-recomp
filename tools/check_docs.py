@@ -4,12 +4,16 @@
 # dependencies = []
 # ///
 import argparse
+import json
 import re
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "tools/release/recomplauncher-linux.json"
+REPO = json.loads(MANIFEST.read_text(encoding="utf-8"))["repo"]
+REPO_FILES = f"https://github.com/{REPO}/blob/master/"
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
 LINK = re.compile(r"\[[^\]]*\]\(([^()\s]+)\)")
@@ -58,9 +62,17 @@ def links(path: Path) -> list[tuple[int, str]]:
     ]
 
 
-def local_fault(source: Path, target: str) -> str | None:
+def link_fault(source: Path, target: str) -> str | None:
     file_part, _, anchor = target.partition("#")
-    dest = (source.parent / file_part).resolve() if file_part else source
+    if file_part.startswith(REPO_FILES):
+        file_part = file_part.removeprefix(REPO_FILES)
+        dest = ROOT / file_part
+    elif target.startswith(("http://", "https://", "mailto:")):
+        return None
+    elif source == ROOT / "README.md":
+        return f"relative link in the packaged README: {target}"
+    else:
+        dest = (source.parent / file_part).resolve() if file_part else source
     if not dest.exists():
         return f"{file_part} does not exist"
     if anchor and dest.suffix == ".md" and anchor not in anchors(dest):
@@ -102,10 +114,9 @@ def main() -> int:
             count += 1
             if target.startswith(("http://", "https://")):
                 urls.setdefault(target.partition("#")[0], f"{shown}:{number}")
-            elif not target.startswith("mailto:"):
-                fault = local_fault(path, target)
-                if fault:
-                    faults.append(f"{shown}:{number}: {fault}")
+            fault = link_fault(path, target)
+            if fault:
+                faults.append(f"{shown}:{number}: {fault}")
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     for number, line in enumerate(readme.splitlines(), 1):
