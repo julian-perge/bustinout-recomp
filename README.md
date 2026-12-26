@@ -2,7 +2,7 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-An unofficial native port of the original Xbox game *The Sims: Bustin' Out* (USA) to Windows,
+An unofficial native port of the original Xbox game The Sims: Bustin' Out (USA) to Windows,
 Linux and macOS. The game's x86 code is translated to C++ ahead of time with the
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
@@ -25,7 +25,8 @@ mode.
 
    An empty Library does not show **Add a Recomp**. In that case, add any game from the Catalog to
    the Library first. You do not have to install that game.
-3. Choose **Play**, then **Choose File**, and select your [disc image](#the-disc).
+3. Choose **Play**, then **Choose File**, and select your
+   [disc image](https://github.com/julian-perge/bustinout-recomp/blob/master/README.md#the-disc).
 4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
    build took 11 to 26 seconds on the test computers.
 5. When the launcher says "Ready to Play", choose **Play**.
@@ -40,7 +41,7 @@ Keep the disc image where it is, because the game reads it each time you play.
   second. Then choose **Quit**. With a keyboard, press Alt+F4.
 
 To move from release v0.1.0-jp.2, read
-[how to keep your saves](docs/release-notes.md#keep-your-saves-from-v010-jp2).
+[how to keep your saves](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/release-notes.md#keep-your-saves-from-v010-jp2).
 
 ### The disc
 
@@ -59,8 +60,9 @@ supported.
 | Free space | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB |
 
 Nobody has looked for the slowest computer that runs the game.
-[docs/windows.md](docs/windows.md) and [docs/linux.md](docs/linux.md) have the details of each
-package.
+[docs/windows.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md) and
+[docs/linux.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md)
+have the details of each package.
 
 ## Play without RecompLauncher
 
@@ -71,7 +73,7 @@ package.
    | --- | --- |
    | Windows | `SimsBustinOut-<version>-windows-x64.zip` |
    | Linux | `SimsBustinOut-<version>-linux-x64.tar.zst` |
-   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](docs/macos.md) |
+   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md) |
 
 2. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux. The game's own launcher
    opens.
@@ -107,8 +109,10 @@ gaps:
 - Texture packs, texture dumps and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
 - macOS draws no point sprites.
 
-[docs/performance.md](docs/performance.md) has the measured frame rates.
-[docs/status.md](docs/status.md) is the record of the first bring-up.
+[docs/performance.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/performance.md)
+has the measured frame rates.
+[docs/status.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/status.md)
+is the record of the first bring-up.
 
 ## Controls
 
@@ -169,12 +173,12 @@ writes them to `settings.toml`.
 | Quality | Render scale | 50% to 200% of the output height |
 | | Anisotropic filtering | as the game asks, 2x, 4x, 8x, 16x |
 | Input | | shows the keyboard and mouse controls |
-| Cheats | Cheat gnome, Give money, Fill motives, Unlock all objects, Unlock all locations, Unlock all socials, Unlock all skins, Team picture | each row enters the game's own cheat code ([docs/cheats.md](docs/cheats.md)) |
+| Cheats | Cheat gnome, Give money, Fill motives, Unlock all objects, Unlock all locations, Unlock all socials, Unlock all skins, Team picture | each row enters the game's own cheat code ([docs/cheats.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/cheats.md)) |
 
 **F2** shows the frame times.
 
-[docs/settings.md](docs/settings.md) lists each key of `settings.toml`, the presets and the
-folders that the game makes (saves, logs).
+[docs/settings.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/settings.md)
+lists each key of `settings.toml`, the presets and the folders that the game makes (saves, logs).
 
 ## Credits
 
@@ -227,28 +231,38 @@ generated/     the recompiler's output (never committed)
 
 | To do this | Read |
 | --- | --- |
-| Build the game from source on Windows, Linux or macOS | [docs/building.md](docs/building.md) |
-| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_linux.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](docs/building.md#checks) |
-| Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](docs/building.md#work-on-the-port) |
-| Merge a pull request into `master`: it needs a passing `recomp-build/windows` status | [docs/building.md](docs/building.md) |
-| Make a release with `tools/release/release.py` | [tools/release/README.md](tools/release/README.md) |
-| Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](docs/sdk.md) |
-| Know one platform: packages, limits, what was tested | [docs/windows.md](docs/windows.md), [docs/linux.md](docs/linux.md), [docs/macos.md](docs/macos.md) |
-| See the measurements | [docs/performance.md](docs/performance.md) |
-| See the toolchain versions and the Windows cross build | [docs/toolchain.md](docs/toolchain.md) |
+| Build the game from source on Windows, Linux or macOS | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
+| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_linux.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
+| Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#work-on-the-port) |
+| Merge a pull request into `master`: it needs a passing `recomp-build/windows` status | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
+| Make a release with `tools/release/release.py` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |
+| Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/sdk.md) |
+| Know one platform: packages, limits, what was tested | [docs/windows.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md), [docs/linux.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md), [docs/macos.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md) |
+| See the measurements | [docs/performance.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/performance.md) |
+| See the toolchain versions and the Windows cross build | [docs/toolchain.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/toolchain.md) |
 
 Research write-ups. The ones marked "history" at their top were made on the old SDK base:
 
-- The disc and the XBE: [iso-extract](docs/iso-extract.md), [xbe-analysis](docs/xbe-analysis.md),
-  [xbe-redump](docs/xbe-redump.md), [kernel-coverage](docs/kernel-coverage.md),
-  [gap-analysis](docs/gap-analysis.md), [d3d-gap-functions](docs/d3d-gap-functions.md)
-- Bring-up: [status](docs/status.md), [playtest](docs/playtest.md),
-  [boot-crash](docs/boot-crash.md), [black-scene](docs/black-scene.md),
-  [code-review](docs/code-review.md), [windows-target](docs/windows-target.md)
-- The picture: [picture-rect](docs/picture-rect.md), [movie-quad](docs/movie-quad.md),
-  [movie-draw](docs/movie-draw.md), [guest-projection](docs/guest-projection.md),
-  [widescreen-flag](docs/widescreen-flag.md), [ultrawide](docs/ultrawide.md)
-- The game: [frame-rate](docs/frame-rate.md), [cheats](docs/cheats.md)
+- The disc and the XBE: [iso-extract](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/iso-extract.md),
+  [xbe-analysis](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/xbe-analysis.md),
+  [xbe-redump](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/xbe-redump.md),
+  [kernel-coverage](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/kernel-coverage.md),
+  [gap-analysis](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/gap-analysis.md),
+  [d3d-gap-functions](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/d3d-gap-functions.md)
+- Bring-up: [status](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/status.md),
+  [playtest](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/playtest.md),
+  [boot-crash](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/boot-crash.md),
+  [black-scene](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/black-scene.md),
+  [code-review](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/code-review.md),
+  [windows-target](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows-target.md)
+- The picture: [picture-rect](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/picture-rect.md),
+  [movie-quad](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/movie-quad.md),
+  [movie-draw](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/movie-draw.md),
+  [guest-projection](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/guest-projection.md),
+  [widescreen-flag](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/widescreen-flag.md),
+  [ultrawide](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/ultrawide.md)
+- The game: [frame-rate](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/frame-rate.md),
+  [cheats](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/cheats.md)
 
 ## Legal
 
