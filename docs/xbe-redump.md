@@ -188,6 +188,7 @@ Evidence: `xbe-recomp-count.txt`.
 - Update 2026-12-05: `README.md` no longer states a hash. `docs/building.md` lists both images.
 - The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
 - A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `tools/xiso_extract.py` gets the retail hash. Both are the same game release.
+- Update 2026-12-25: `kGame.releases` in `src/common/game_info.cpp` lists the pinned hash, so a build from the owner's XBE also accepts the pinned XBE. `tools/test_release_hashes.py` checks both hashes.
 
 ## Evidence files
 

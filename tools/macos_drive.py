@@ -65,6 +65,7 @@ import statistics
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
@@ -1901,6 +1902,19 @@ DISPLAY_CHANGES = [
 ]
 
 
+def saved(stage: Path, want: list[str]) -> bool:
+    with (stage / "settings.toml").open("rb") as file:
+        written = tomllib.load(file)
+    expected = tomllib.loads("\n".join(want))
+    for key, value in expected.items():
+        actual = written.get(key)
+        if type(actual) is not type(value) or actual != value:
+            say(f"FAIL: settings.toml after Save has {key} = {actual!r}, expected {value!r}")
+            return False
+    say(f"PASS: Save wrote {', '.join(want)}")
+    return True
+
+
 def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
     width, height, setting, ultrawide = 1280, 720, "21:9", "false"
     for line in OLD_KEYS.splitlines():
@@ -1963,7 +1977,6 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         say("FAIL: the game did not save the settings")
         return False
     time.sleep(0.5)
-    saved = (game.stage / "settings.toml").read_text().splitlines()
     want = [
         f"aspect_ratio = '{setting}'",
         f"ultrawide = {ultrawide}",
@@ -1973,10 +1986,8 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         "hdr_paper_white = 250",
         "hdr_peak = 600",
     ]
-    if missing := [line for line in want if line not in saved]:
-        say(f"FAIL: settings.toml after Save has no line {missing}")
+    if not saved(game.stage, want):
         return False
-    say(f"PASS: Save wrote {', '.join(want)}")
     if not game.alive() or game.trapped():
         say("FAIL: the game stopped or its log reports a crash")
         return False
