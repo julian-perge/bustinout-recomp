@@ -41,3 +41,4 @@ SimsBustinOut-linux-x64/compiler/xdk/5849/layout.toml
 SimsBustinOut-linux-x64/lib/
 SimsBustinOut-linux-x64/lib/libSPIRV-Tools-opt.so
 SimsBustinOut-linux-x64/lib/libSPIRV-Tools.so
+SimsBustinOut-linux-x64/recomplauncher.json

@@ -39,5 +39,6 @@ compiler/xdk/5849/layout.toml
 dxcompiler.dll
 dxil.dll
 msvcp140.dll
+recomplauncher.json
 vcruntime140.dll
 vcruntime140_1.dll

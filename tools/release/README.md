@@ -1,9 +1,9 @@
 # Releases
 
 `release.py` checks, packages and publishes a release of this fork: the macOS zip, the Linux
-tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out, and
-`--mingw-zip` adds the MinGW zip. Run it
-with no argument for its usage text, which lists every option and every refusal.
+tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out, and `--only`
+makes a release of one system. Run it with no argument for its usage text, which lists every option
+and every refusal.
 
 The script needs `uv`, `git`, `gh` and `assets/default.xbe`. `package`, and a `publish` that
 builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
@@ -36,26 +36,17 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    uv run tools/release/release.py publish v0.1.0-jp.2
    ```
 
-   `publish` pushes no tag. It makes a draft release of HEAD and publishes it, and GitHub makes
-   the tag at HEAD then. With `--draft` it stops at the draft: the tag appears when you click
-   **Publish release** on GitHub. A draft that you delete leaves no tag, so the next run can use
-   the same tag. `publish` refuses a tag that has a release already, a draft too.
+   The text of the release is `docs/release-notes.md`. `publish` pushes no tag. It makes a draft
+   release of HEAD and publishes it, and GitHub makes the tag at HEAD then. With `--draft` it stops
+   at the draft: the tag appears when you click **Publish release** on GitHub. A draft that you
+   delete leaves no tag, so the next run can use the same tag. `publish` refuses a tag that has a
+   release already, a draft too.
 
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
-tarball in the same image on a Linux x64 machine, and pass it with
-`--linux-tar SimsBustinOut-linux-x64.tar.zst`. A tarball built outside the image can ask for a
-newer glibc than the floor below, and then `check` refuses it. When `assets` or `sdk` is a link
-to a folder outside the repo, mount that folder too, as `release.py` does. The volume `recomp-llvm`
-keeps the compiler that the SDK downloads, so the next run does not download 1.2 GB again.
-
-```
-podman build --platform linux/amd64 -t localhost/recomp-release-linux:2 \
-    -f tools/release/Containerfile.linux tools/release
-podman run --rm -v "$PWD:$PWD" -w "$PWD" -v recomp-llvm:/root/.cache/xbe-recomp \
-    localhost/recomp-release-linux:2 bash -c \
-    'cmake --preset linux-release --fresh && cmake --build --preset linux-release && ./release.sh'
-```
+tarball in the same image on a Linux x64 machine
+([the commands](#on-another-linux-than-ubuntu-2204)), and pass it with
+`--linux-tar SimsBustinOut-linux-x64.tar.zst`.
 
 ## A release on Linux
 
@@ -76,17 +67,60 @@ nothing:
 uv run tools/release/release.py package v0.1.0-jp.2 --only linux
 uv run tools/release/release.py package v0.1.0-jp.2 --only windows
 uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --draft \
-    --linux-tar SimsBustinOut-linux-x64.tar.zst --windows-zip SimsBustinOut-win64.zip
+    --linux-tar SimsBustinOut-v0.1.0-jp.2-linux-x64.tar.zst \
+    --windows-zip SimsBustinOut-v0.1.0-jp.2-windows-x64.zip
 ```
 
 `--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
 passed there, so a release made on Linux can carry the macOS zip too.
 
+`publish --only linux` or `--only windows` makes a release of that one system. It holds the package
+and a `SHA256SUMS.txt` for it alone.
+
+### On another Linux than Ubuntu 22.04
+
+Build both packages in their images with podman, and give the files to `publish`. A tarball built
+outside its image can ask for a newer glibc than the floor below, and then `check` refuses it.
+
+```
+podman build --platform linux/amd64 -t localhost/recomp-release-linux:2 \
+    -f tools/release/Containerfile.linux tools/release
+podman run --rm -v "$PWD:$PWD" -w "$PWD" -v recomp-llvm:/root/.cache/xbe-recomp \
+    localhost/recomp-release-linux:2 bash -c \
+    'cmake --preset linux-release --fresh && cmake --build --preset linux-release && ./release.sh'
+
+podman build -t xbe-windows-cross sdk/tools/windows-cross
+podman run --rm -v "$PWD":/work xbe-windows-cross \
+    sh -c 'cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows'
+
+uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos \
+    --linux-tar SimsBustinOut-linux-x64.tar.zst --windows-zip SimsBustinOut.zip --dry-run
+```
+
+When `assets` or `sdk` is a link to a folder outside the repo, mount that folder too, for example
+with `-v "$(realpath assets):$(realpath assets):ro"`. The volume `recomp-llvm` keeps the compiler
+that the SDK downloads, so the next run does not download 1.2 GB again.
+
+## RecompLauncher
+
+The Linux and the Windows package each hold a `recomplauncher.json` beside the program.
+RecompLauncher reads it to set the game up, to show the settings and to back up the saves.
+`release.sh` and `release.bat` copy it from `recomplauncher-linux.json` and
+`recomplauncher-windows.json`. The settings that work on Windows only are in the Windows file only.
+
+- `check` runs `sdk/tools/launcher/check_file.py` on both packages. The README of that folder lists
+  its rules. It also refuses an executable that does not hold an option of `start.args` or
+  `prepare.args`, such as one from before the setup step.
+- Keep the number and the order of the `saves` entries after a release. The launcher restores a
+  backup by the position of each entry.
+- The launcher chooses the file of a release by its name. `package` therefore names the files
+  `SimsBustinOut-<tag>-windows-x64.zip` and `SimsBustinOut-<tag>-linux-x64.tar.zst`.
+
 ## The MinGW zip
 
-The MinGW zip is a second Windows package, beside the Windows zip. It is built in the MSYS2 UCRT64
-shell of a Windows PC, with MinGW and nothing from Visual Studio, and it needs no Visual C++
-runtime. The runner on Linux cannot build it, so a release has it only when `--mingw-zip` gives it:
+The MinGW zip is a second Windows package. It is built in the MSYS2 UCRT64 shell of a Windows PC,
+with MinGW and nothing from Visual Studio, and it needs no Visual C++ runtime. No release carries
+it, because RecompLauncher could give it to a player in place of the Windows zip:
 
 ```
 ./build.sh             # the mingw-release preset in the UCRT64 shell
@@ -94,8 +128,7 @@ runtime. The runner on Linux cannot build it, so a release has it only when `--m
 uv run tools/release/release.py check SimsBustinOut-win64-mingw.zip
 ```
 
-Copy the zip to the machine that publishes, and add `--mingw-zip SimsBustinOut-win64-mingw.zip` to
-`package` or `publish`. `check` compares the zip with `mingw-files.txt` and `mingw-imports.txt`.
+`check` compares the zip with `mingw-files.txt` and `mingw-imports.txt`.
 The exe links libstdc++, libgcc and winpthread statically, so it imports only DLLs of Windows.
 `compiler/` holds `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load. A new
 major version of MSYS2's LLVM changes the name `libLLVM-23.dll`, and then `mingw-files.txt` too.
@@ -140,8 +173,7 @@ To move the floor, change these together: the base image of `Containerfile.linux
   tree. `publish` builds again unless the packages were made from the commit
   that it releases.
 - `package <tag> --only linux` or `--only windows` builds and checks that one package into
-  `out/dist/<tag>/`. It writes no `SHA256SUMS.txt`, so `publish` takes the package only as a
-  file that is given with `--linux-tar` or `--windows-zip`.
+  `out/dist/<tag>/`, with a `SHA256SUMS.txt` for it alone.
 - `check <package>...` checks packages that exist.
 - `check --record <package>...` writes the lists below from the packages. Use it when a file, a
   library or a DLL import of a package changed on purpose. Review the diff and commit it.
@@ -153,4 +185,5 @@ To move the floor, change these together: the base image of `Containerfile.linux
 | `macos-files.txt`, `linux-files.txt`, `windows-files.txt`, `mingw-files.txt` | the names in each package |
 | `linux-needed.txt` | the libraries that the Linux executable loads |
 | `windows-imports.txt`, `mingw-imports.txt` | the DLLs that the exe of each Windows package imports |
+| `recomplauncher-linux.json`, `recomplauncher-windows.json` | what RecompLauncher reads in each package |
 | `Containerfile.linux` | the image of the Linux x64 build, at the floor of the Linux package |
