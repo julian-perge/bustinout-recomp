@@ -353,10 +353,10 @@ entered through the game's own setter (`out/shots/ui2.log`).
   through visible gameplay have not been observed end to end.
 - **The remaining cheat rows in play** - the gnome menu offering Give Money in the house,
   and the other seven cheat rows; only Give Money's setter entry is logged (`docs/cheats.md`).
-- **The per-call frame-rate consumers `docs/frame-rate.md` lists as unproven leads** - 
-  pad button auto-repeat; camera zoom, idle auto-return and shot-mode glide; the menu
-  held-direction repeat gate. None could be proven per-call in this image, so none was
-  wrapped; they are to be re-hunted in visible play.
+- **Frame rate and controls** - pad button auto-repeat, idle camera auto-return and shot-mode
+  glide remain open. The [2026-12-26 checks](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26)
+  showed that zoom stepped once per frame and the menu repeated by elapsed time. The zoom fix
+  starts with v0.1.0-jp.4.
 - **The Windows target on Windows** - Direct3D 12 + XAudio2. The exe cross-compiles and
   links on this Linux box (`windows-cross` preset, `docs/toolchain.md`) and runs under
   Wine 11.20 into Create-a-Sim, but Wine's D3D12 is vkd3d over Vulkan, not Microsoft's
