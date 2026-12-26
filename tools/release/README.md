@@ -42,6 +42,13 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    delete leaves no tag, so the next run can use the same tag. `publish` refuses a tag that has a
    release already, a draft too.
 
+5. Scan the published files with VirusTotal, and send or update
+   [the listing](#the-listing-on-recomplauncher):
+
+   ```
+   uv run sdk/tools/launcher/virustotal.py out/dist/v0.1.0-jp.2/*.zip out/dist/v0.1.0-jp.2/*.tar.zst
+   ```
+
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
 tarball in the same image on a Linux x64 machine
@@ -129,6 +136,52 @@ The app has an ad hoc signature, because this project has no Apple Developer ID.
 starts such an app without a question. After a download with a browser, macOS asks the player to
 allow it in System Settings. `check` refuses a zip whose app was changed after the signing. Only a
 Mac can check that, so run `check` there before a release.
+
+## The listing on RecompLauncher
+
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form. The scan in step 5 needs an SDK
+that includes [XboxXBERecomp #166](https://github.com/julian-perge/XboxXBERecomp/pull/166).
+
+For v0.1.0-jp.4, leave a box open until a run on that system's release file shows the feature.
+Replace **open** with the date and result of that run before ticking the box.
+**No** means the feature is unavailable on that system.
+
+| Box for v0.1.0-jp.4 | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Widescreen, 4K | open | open | open |
+| 60 FPS | open | open | open |
+| 120 FPS and up | open | open | open |
+| Unlocked frame rate | open | open | open |
+| HDR | open | No | No |
+| Local multiplayer, Co-op, Split-screen | open | open | open |
+| Controller support | open | open | open |
+| Keyboard and mouse | open | open | open |
+| Texture packs | open | No | No |
+| Cheats | open | open | open |
+| Ultrawide | No | No | No |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
+
+### Earlier runs on 2026-12-26
+
+These runs from [#158](https://github.com/julian-perge/bustinout-recomp/pull/158) were on
+the **v0.1.0-jp.3 release files**. Above 60 fps, the tester used the F1 panel.
+
+| Box | What the run showed |
+| --- | --- |
+| Widescreen, 4K | The game ran on a 3840 x 2160 display. |
+| 60 FPS, 120 FPS and up, Unlocked frame rate | The clock advanced 11 minutes in 14 seconds at 60 and 379 fps on Linux and 144 fps on Windows. The 379 fps run had no limit. |
+| HDR | On Windows with Direct3D 12, the log showed an HDR10 swap chain on an HDR display. The game itself draws in SDR. |
+| Texture packs | On Windows, the game drew a [pack of 169 changed textures](../../docs/windows.md#texture-packs). |
+
+A **modified Mac build** of the v0.1.0-jp.3 commit added a second test controller.
+With two saved families, the second player joined and moved a separate Sim on a split screen.
+The game also accepted two cheat codes from a controller and changed the cheat flags.
+That run did not check the effects of the cheats or the F1 rows.
+Check the [controls](../../README.md#controls) on each release file before ticking either input box.
+
+The port has no anti-aliasing setting. A render resolution of 200% smooths the edges, and 16x is the
+texture filtering.
 
 ## The MinGW zip
 

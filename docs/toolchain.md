@@ -77,8 +77,9 @@ vulkan-loader 1.4.363.0
 
 clang is the one of the Xcode command line tools (`/usr/bin/clang`). SDL3 3.4.16 and glslang 16.7.0 are
 downloaded and built as static libraries by CMake, so the executable loads no library from Homebrew. DirectX
-Shader Compiler is not used on macOS. The first start of a release compiles the game's code with the clang
-of Apple's Command Line Tools on the player's Mac.
+Shader Compiler is not used on macOS. From v0.1.0-jp.4 on, the app of a release
+holds its own clang and ld64.lld, so the player's Mac needs no developer tools.
+[tools/release/README.md](../tools/release/README.md) says how they are built.
 
 ## Windows target
 
