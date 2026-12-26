@@ -122,8 +122,9 @@ brew install cmake ninja vulkan-loader vulkan-headers molten-vk
 On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` and
 `SimsBustinOut.dylib` into `out/build/macos-release`. clang comes from the Xcode command line
 tools. CMake downloads and builds SDL3 and glslang itself, and links both statically. Start the
-game with `./out/build/macos-release/SimsBustinOut`. `./release.sh macos` packs
-`SimsBustinOut-macos-arm64.zip`: the executable and the `compiler` folder, without the library.
+game with `./out/build/macos-release/SimsBustinOut`. `./release.sh macos <tag>` packs
+`SimsBustinOut-<tag>-macos-arm64.zip`: the app with its own compiler and MoltenVK, without the
+library. The first run builds that compiler, which takes about 10 minutes.
 [macos.md](macos.md) has the details.
 
 ## Checks
@@ -141,11 +142,12 @@ the log must show 0.99 to 1.01 game seconds per real second. A missing reading f
 
 ### tools/check_macos.sh
 
-`tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|tools|update|package|all]`.
+`tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|update|tools|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
-without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first starts of `firststart`
-and `tools` set `skip_launcher = true` in `settings.toml` instead, which keeps the ready page of the
-first-start build.
+without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
+sets `skip_launcher = true` in `settings.toml` instead, which keeps the ready page of the
+first-start build. `SIMSBO_BIN` names another program for `household`, `speed` and `pad`, such as the one
+in the app of a release.
 
 The modes that reach a household (`household`, `speed`, `package` and `ab`) walk there the same way.
 `tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
@@ -198,15 +200,15 @@ state that did not match.
 - `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
   the next start carries on. A `default.xbe` of another release makes the game ask and build
   nothing.
-- `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
-  Tools, waits in its window, and builds once they are there.
 - `update`: after a first start, files of the compiler folder are changed, as when a newer
   release is unpacked over the game. The game compiles one file again for a new build of the
   executable, and every file for a changed header.
-- `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
-  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
-  its launcher, builds the game code after PLAY, reaches a loaded household, and builds nothing on
-  the second PLAY.
+- `tools`: with Apple's developer tools and Homebrew hidden from it, the app of
+  `./release.sh macos` builds the game code with its own compiler and starts the game with its own
+  MoltenVK.
+- `package`: `release.py check` accepts the zip of `./release.sh macos`. Unpacked, the app opens its
+  launcher, where a script clicks through the pages. After PLAY it builds the game code and reaches a
+  loaded household. The second PLAY builds nothing, and the signature of the app is still valid.
 
 - `all`: the modes above in this order. Each walk into the household adds a line to
   `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household

@@ -9,18 +9,21 @@
   macos_drive.py pad        --bin BIN --stage DIR --evidence DIR
   macos_drive.py firststart --bin BIN --stage DIR --evidence DIR
   macos_drive.py interrupt  --bin BIN --stage DIR --evidence DIR
-  macos_drive.py quarantine --bin BIN --stage DIR --evidence DIR
+  macos_drive.py launcherstart --bin BIN --stage DIR --evidence DIR
   macos_drive.py tools      --bin BIN --stage DIR --evidence DIR
   macos_drive.py update     --bin BIN --stage DIR --evidence DIR
   macos_drive.py frame FILE
 
-household and pad run the game with the game code library that build.sh made. firststart,
-interrupt and quarantine run it as a player gets it: the executable and the compiler folder,
-no library, so the first start builds the game code from the disc files. quarantine marks
-those files as a browser download does. tools hides the compiler of the Mac from the game at
-first, as on a Mac without Apple's Command Line Tools, and then has the game delete its compiler
-folder from the ready page. update changes files of the compiler folder after a first start, as
-a newer release does when it is unpacked over the game.
+BIN is the program that build.sh made, or the one in the app that release.sh packed. An app gets a
+folder for its data in the stage (RECOMPLAUNCHER_DATA), as RecompLauncher gives it one.
+
+household and pad run the game with the game code library that build.sh made. An app has none, so
+it builds it with --prepare first. firststart and interrupt run the game without the library, so
+the first start builds the game code from the disc files. launcherstart and tools need an app.
+launcherstart clicks through the launcher of the game with the script that windows_drive.py has,
+builds the game code after PLAY and walks into a household. tools hides Apple's developer tools and
+Homebrew from the app, which must build its code and start without them. update changes files of the
+compiler folder after a first start, as a newer release does when it is unpacked over the game.
 
 household starts the game once and checks there everything that needs a household: it walks a
 new game to the first message and tests the frame there, closes the message with A and lets the
@@ -40,9 +43,9 @@ starts on the hard disk that household left and loads its family; the other mode
 household then closes the message with A; the other modes leave it open, and the scene stands
 still behind it.
 
-SIMSBO_SETTINGS holds lines that every mode but household adds to the settings.toml of its runs,
-for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. household starts with the settings of its
-display rows.
+SIMSBO_SETTINGS holds lines that every mode but household and launcherstart adds to the
+settings.toml of its runs, for example SIMSBO_SETTINGS='aspect_ratio = "21:9"'. household starts
+with the settings of its display rows, and launcherstart with none, as a player does.
 
 The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
 for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), XBE_BRIDGE
@@ -50,7 +53,7 @@ answers xbe-drive, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TR
 XINPUT state the game reads. macOS asks the owner for Screen Recording and Accessibility
 permission before screencapture or synthetic key events work, and this check must run unattended.
 
-Each run uses a fresh stage folder: a copy of the binary with an empty hard disk beside it, so
+Each run uses a fresh stage folder: a copy of the game with an empty hard disk, so
 the walk starts with no save. ab copies the hard disk that household left there instead.
 """
 
@@ -73,6 +76,7 @@ from typing import Any, TypedDict
 
 import household_walk
 import numpy as np
+import windows_drive
 from numpy.typing import NDArray
 from PIL import Image
 
@@ -231,10 +235,11 @@ class Game:
     """One run of the built game in a stage folder.
 
     code says where the game code comes from: "library" stages the library that build.sh made,
-    "compiler" stages the compiler folder alone, so the game builds the library at its start.
+    "compiler" stages the compiler folder alone, so the game builds the library at its start. An app
+    has no library to stage, so for "library" it builds one with --prepare first.
     keep runs the game again in the folder of an earlier run, with what that run left there.
     xbe puts these bytes in the stage as assets/default.xbe, in place of the owner's game files.
-    quarantined gives the staged files the mark that macOS puts on a download.
+    prefix is a command that runs the game.
     ready_page keeps the ready page of the first-start build: settings.toml skips the launcher with
     skip_launcher, because XBE_SKIP_LAUNCHER also starts the game at once after that build.
     """
@@ -248,7 +253,7 @@ class Game:
         keep: bool = False,
         log: str = "run.log",
         xbe: bytes | None = None,
-        quarantined: bool = False,
+        prefix: tuple[str, ...] = (),
         settings: str | None = None,
         launcher_script: str | None = None,
         hdd: Path | None = None,
@@ -264,29 +269,34 @@ class Game:
                 f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}"
             )
         self.awake: subprocess.Popen[bytes] | None = None
+        self.app = next((p for p in self.binary.parents if p.suffix == ".app"), None)
+        # what the game writes: beside the executable, and for an app in its data folder
+        self.data = self.stage
         self.exe = self.stage / self.binary.name
-        self.library = self.exe.with_name(self.exe.name + LIBRARY_SUFFIX)
-        self.stamp = self.exe.with_name(self.exe.name + "_built.txt")
-        self.work = self.stage / "compiler" / "work" / self.exe.name
+        code_folder, work = self.stage, self.stage / "compiler" / "work"
+        if self.app:
+            self.data = self.stage / "data"
+            self.exe = self.stage / self.binary.relative_to(self.app.parent)
+            code_folder, work = self.data / "build", self.data / "cache" / "work"
+        self.library = code_folder / (self.exe.name + LIBRARY_SUFFIX)
+        self.stamp = code_folder / (self.exe.name + "_built.txt")
+        self.work = work / self.exe.name
         if not keep:
-            self.fill(code, xbe, settings, ready_page)
+            shutil.rmtree(self.stage, ignore_errors=True)
+            self.data.mkdir(parents=True)
+            if self.app:
+                clone(self.app, self.stage / self.app.name)
+                assets = Path(__file__).resolve().parent.parent / "assets"
+                (self.stage / "assets").symlink_to(assets.resolve())
+            else:
+                self.fill(code, xbe)
+            if launcher_script is None:
+                self.write_settings(settings, ready_page)
         if hdd is not None:
-            shutil.copytree(hdd, self.stage / "hdd")
-        if quarantined:
-            subprocess.run(
-                [
-                    "xattr",
-                    "-rw",
-                    "com.apple.quarantine",
-                    "0083;00000000;Safari;",
-                    str(self.exe),
-                    str(self.stage / "compiler"),
-                ],
-                check=True,
-            )
-        self.vpad = self.stage / "vpad.txt"
-        self.cap = self.stage / "cap"
-        self.log = self.stage / log
+            shutil.copytree(hdd, self.data / "hdd")
+        self.vpad = self.data / "vpad.txt"
+        self.cap = self.data / "cap"
+        self.log = self.data / log
         env = {
             k: v
             for k, v in os.environ.items()
@@ -313,7 +323,13 @@ class Game:
                 "SDL_WINDOW_ACTIVATE_WHEN_SHOWN": "0",
             }
         )
-        command = [str(self.exe)]
+        if self.app:
+            env["RECOMPLAUNCHER_DATA"] = str(self.data)
+        command = [*prefix, str(self.exe)]
+        if self.app and code == "library":
+            prepare = [*command, "--prepare", f"--game={self.stage / 'assets'}"]
+            if subprocess.run(prepare, env=env, stdout=subprocess.DEVNULL, check=False).returncode:
+                raise SystemExit(f"FAIL: the app did not build its code: {self.data / 'logs'}")
         if launcher_script is None and not ready_page:
             env["XBE_SKIP_LAUNCHER"] = "1"
         else:
@@ -326,7 +342,7 @@ class Game:
         env.update(extra_env)
         self.logf = self.log.open("wb")
         self.proc = subprocess.Popen(
-            command, cwd=self.stage, env=env, stdout=self.logf, stderr=subprocess.STDOUT
+            command, cwd=self.data, env=env, stdout=self.logf, stderr=subprocess.STDOUT
         )
         try:
             if MACOS:
@@ -339,13 +355,11 @@ class Game:
             self.stop()
             raise
 
-    def fill(self, code: str, xbe: bytes | None, settings: str | None, ready_page: bool) -> None:
-        """A fresh stage folder.
+    def fill(self, code: str, xbe: bytes | None) -> None:
+        """Puts the program that build.sh made into the stage folder.
 
         The game looks for its hard disk, logs and settings beside the executable.
         """
-        shutil.rmtree(self.stage, ignore_errors=True)
-        self.stage.mkdir(parents=True)
         clone(self.binary, self.exe)
         built = self.binary.with_name(self.binary.name + LIBRARY_SUFFIX)
         if code == "library":
@@ -367,6 +381,8 @@ class Game:
         cache = self.binary.parent / "shadercache"
         cache.mkdir(exist_ok=True)
         (self.stage / "shadercache").symlink_to(cache)
+
+    def write_settings(self, settings: str | None, ready_page: bool) -> None:
         if settings is None:
             settings = (
                 WINDOW_SETTINGS.format(width=1280, height=960)
@@ -375,7 +391,7 @@ class Game:
             )
         if ready_page:
             settings += "skip_launcher = true\n"
-        (self.stage / "settings.toml").write_text(settings)
+        (self.data / "settings.toml").write_text(settings)
 
     def alive(self) -> bool:
         return self.proc.poll() is None
@@ -1247,7 +1263,7 @@ def progress_verdict(bmp: Path) -> tuple[bool, str]:
 def log_tail(game: Game, name: str = "compile.log", lines: int = 15) -> str:
     try:
         return "\n".join(
-            (game.stage / "logs" / name).read_text(errors="replace").splitlines()[-lines:]
+            (game.data / "logs" / name).read_text(errors="replace").splitlines()[-lines:]
         )
     except OSError:
         return ""
@@ -1392,10 +1408,20 @@ def firststart(args: argparse.Namespace) -> int:
     return 0
 
 
-LAUNCHER_FIRST_PLAY = (
-    "wait 800\nexpect play on\nshot launcher-home\npad start\nwait 1500\nshot launcher-build\n"
-)
+# A Mac has no Steam Deck preset. Texture packs work on Windows only, so no preset sets them here.
+LAUNCHER_PRESETS = {
+    name: {key: value for key, value in settings.items() if key != "custom_textures"}
+    for name, settings in windows_drive.LAUNCHER_PRESETS.items()
+    if name != "Steam Deck"
+}
+LAUNCHER_BUILD_SHOT = "wait 1500\nshot launcher-build\n"
 LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
+HIDDEN_TOOLS = (
+    "/Library/Developer",
+    "/Applications/Xcode.app",
+    "/opt/homebrew",
+    "/usr/local",
+)
 LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}$"
 
 
@@ -1416,16 +1442,11 @@ def wait_play(game: Game, timeout: float = 3600) -> bool:
     return False
 
 
-def launcher_script_passed(game: Game) -> bool:
-    failures = [line for line in game.lines() if "launcher-script: FAIL" in line]
-    for line in failures:
-        say(line)
-    return not failures and "launcher-script: finished with 0 failures" in game.text()
-
-
 def launcherstart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
-    shots = ("launcher-home.png", "launcher-build.png")
+    disc = Path(args.stage).resolve() / "assets"
+    script = windows_drive.launcher_commands(disc, LAUNCHER_PRESETS) + LAUNCHER_BUILD_SHOT
+    shots = [f"{name}.png" for name in re.findall(r"^shot (.+)$", script, re.MULTILINE)]
     for name in (*shots, "launcher-household.png"):
         (evidence / name).unlink(missing_ok=True)
     game = Game(
@@ -1433,7 +1454,7 @@ def launcherstart(args: argparse.Namespace) -> int:
         args.stage,
         {"XBE_BRIDGE": "1"},
         code="compiler",
-        launcher_script=LAUNCHER_FIRST_PLAY,
+        launcher_script=script,
     )
     ok = False
     try:
@@ -1443,14 +1464,13 @@ def launcherstart(args: argparse.Namespace) -> int:
             return 1
         say(f"PASS: the game opens its launcher: {m.group(1)}")
         if not wait_for(game, r"launcher: the game code is built first", 60):
-            launcher_script_passed(game)
+            windows_drive.launcher_script_passed(game.lines(), script)
             say("FAIL: PLAY in the launcher did not start to build the game code")
             return 1
         say("PASS: with no game code library beside it, PLAY in the launcher builds one")
         if not wait_play(game):
             return 1
-        if not launcher_script_passed(game):
-            say("FAIL: the launcher script did not finish with 0 failures")
+        if not windows_drive.launcher_script_passed(game.lines(), script):
             return 1
         began = re.search(
             LAUNCHER_TIME_RE.format("the game code is built first"), game.text(), re.MULTILINE
@@ -1466,14 +1486,11 @@ def launcherstart(args: argparse.Namespace) -> int:
                 say(f"FAIL: the launcher saved no picture {name}")
                 return 1
             shutil.copy2(game.stage / name, evidence / name)
-        say(f"PASS: the launcher saved its home page and its build page: {evidence / shots[1]}")
+        say(f"PASS: the launcher saved {len(shots)} pictures of its pages in {evidence}")
         if not game.library.exists() or not game.stamp.exists():
             say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
             return 1
-        say(
-            f"PASS: {game.library.name} is beside the executable,"
-            f" {game.library.stat().st_size} bytes"
-        )
+        say(f"PASS: {game.library.name} is in the data folder, {game.library.stat().st_size} bytes")
         if not wait_for(game, r"Vulkan device", 60):
             say("FAIL: PLAY did not start the game after the build")
             return 1
@@ -1497,121 +1514,47 @@ def launcherstart(args: argparse.Namespace) -> int:
             say("FAIL: the second PLAY built the game code again")
             return 1
         say("PASS: the second PLAY used the library of the first and built nothing")
+        app = game.stage / f"{game.exe.name}.app"
+        verify = ["codesign", "--verify", "--deep", "--strict", str(app)]
+        if subprocess.run(verify, check=False).returncode != 0:
+            say(f"FAIL: the game wrote into {app.name}, which breaks its signature")
+            return 1
+        say(f"PASS: the signature of {app.name} is valid after the build and the play")
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "launcher-second.log")
     return 0
 
 
-def quarantine(args: argparse.Namespace) -> int:
-    evidence = Path(args.evidence).resolve()
-    game = Game(args.bin, args.stage, {}, code="compiler", quarantined=True)
-    try:
-        if not wait_for(game, r"macOS still marks the game's files as downloaded", 30):
-            say(
-                "FAIL: with the download mark on its files, the game did not tell the player "
-                "how to clear it"
-            )
-            return 1
-        if game.library.exists() or game.work.exists():
-            say("FAIL: the game started to build its code with the download mark on its files")
-            return 1
-        say(
-            "PASS: with the download mark on its files, the game names the xattr command that "
-            "clears it, and builds nothing"
-        )
-        return 0
-    finally:
-        game.stop()
-        shutil.copy2(game.log, evidence / "quarantine.log")
-
-
 def tools(args: argparse.Namespace) -> int:
-    """A Mac with no compiler: the game asks macOS for the Command Line Tools and waits for them."""
-    real = Path("/Library/Developer/CommandLineTools")
-    if not (real / "usr/bin/clang++").exists():
-        # Without them the game's request would open the install window of macOS on this Mac.
-        say(f"FAIL: this check needs the Command Line Tools in {real}")
+    """A Mac without Apple's developer tools and Homebrew: the app builds its code and starts."""
+    evidence = Path(args.evidence).resolve()
+    hidden = [f for f in HIDDEN_TOOLS if Path(f).exists()]
+    rules = "".join(f'(deny file-read* (subpath "{f}"))' for f in HIDDEN_TOOLS)
+    without_tools = ("sandbox-exec", "-p", f"(version 1)(allow default){rules}")
+    seen = [
+        folder
+        for folder in hidden
+        if subprocess.run([*without_tools, "ls", folder], capture_output=True, check=False).stdout
+    ]
+    if seen or not hidden:
+        say(f"FAIL: this check hides {hidden} from the app, and it can still read {seen}")
         return 1
-    # XBE_DEVELOPER_DIR makes the game look for its compiler in this folder alone, which does not
-    # exist yet.
-    absent = Path(args.stage).resolve().parent / "tools-developer-dir"
-    absent.unlink(missing_ok=True)
-    game = Game(
-        args.bin,
-        args.stage,
-        {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": "vpad.txt"},
-        code="compiler",
-        ready_page=True,
-    )
+    say(f"PASS: the app cannot read {', '.join(hidden)}")
+    game = Game(args.bin, args.stage, {}, code="compiler", prefix=without_tools)
     try:
-        if not wait_for(game, r"Game code: no Command Line Tools on this Mac", 60):
-            say(
-                "FAIL: with no compiler on the Mac, the game did not ask for the Command Line Tools"
-            )
+        if not wait_for(game, r"Game code: compiling \d+ files", 300) or not wait_ready(game):
+            say("FAIL: without the tools of the Mac, the app did not build the game code")
             return 1
-        time.sleep(8)
-        if "Game code: translating" in game.text() or not game.alive():
-            say("FAIL: with no compiler on the Mac, the game did not wait")
-            return 1
-        if not (game.stage / "cap" / "game_code_tools.bmp").exists():
-            say("FAIL: the window saved no picture of its wait for the Command Line Tools")
-            return 1
-        Image.open(game.stage / "cap" / "game_code_tools.bmp").convert("RGB").save(
-            Path(args.evidence).resolve() / "tools-waiting.png"
-        )
-        say(
-            "PASS: with no compiler on the Mac, the game asks for the Command Line Tools and "
-            "waits in its window"
-        )
-        absent.symlink_to(real)
-        if not wait_for(game, r"Game code: Command Line Tools found", 20) or not wait_for(
-            game, r"Game code: compiling \d+ files", 300
-        ):
-            say("FAIL: the game did not carry on within 20 s of the Command Line Tools being there")
-            return 1
-        say(
-            "PASS: the game found the Command Line Tools once they were there, and compiles "
-            "with them"
-        )
-        if not wait_ready(game):
-            return 1
-        # X ticks "Delete the compiler files" on the ready page, then A starts the game.
-        vpad = VirtualPad(game)
-        for buttons in (["x"], [], ["a"], []):
-            if vpad.send({**NEUTRAL, "buttons": buttons}) is None:
-                say("FAIL: the window did not read the virtual gamepad")
-                return 1
-            time.sleep(0.3)
+        say("PASS: without the tools of the Mac, the app built the game code")
         if not wait_for(game, r"Vulkan device", 60):
-            say("FAIL: A on the gamepad did not start the game from the ready page")
+            say("FAIL: without Homebrew, the game did not reach its renderer")
             return 1
-        if (
-            game.stage / "compiler"
-        ).exists() or "Game code: compiler folder deleted" not in game.text():
-            say("FAIL: with the delete box ticked, the compiler folder is still there")
-            return 1
-        say(
-            "PASS: with the delete box ticked on the ready page, the game deleted its compiler "
-            "folder and started"
-        )
-    finally:
-        game.stop()
-        absent.unlink(missing_ok=True)
-        shutil.copy2(game.log, Path(args.evidence).resolve() / "tools.log")
-    game = Game(args.bin, args.stage, {}, keep=True, log="second.log")
-    try:
-        if not wait_for(game, r"Vulkan device", 60) or "Game code: building" in game.text():
-            say(
-                "FAIL: without the compiler folder, the next start did not run from the library "
-                "it has"
-            )
-            return 1
-        say("PASS: without the compiler folder, the next start runs from the library it has")
+        say("PASS: without Homebrew, the game started with the MoltenVK of the app")
         return 0
     finally:
         game.stop()
-        shutil.copy2(game.log, Path(args.evidence).resolve() / "tools-second.log")
+        shutil.copy2(game.log, evidence / "tools.log")
 
 
 def update(args: argparse.Namespace) -> int:
@@ -1822,7 +1765,7 @@ def lit_box(bmp: Path) -> tuple[int, int, int, int] | None:
 class Panel:
     def __init__(self, game: Game) -> None:
         self.game = game
-        self.path = game.stage / "panel.txt"
+        self.path = game.data / "panel.txt"
         self.sent = 0
 
     def send(self, *commands: str) -> bool:
@@ -1987,7 +1930,7 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         "hdr_paper_white = 250",
         "hdr_peak = 600",
     ]
-    if not saved(game.stage, want):
+    if not saved(game.data, want):
         return False
     if not game.alive() or game.trapped():
         say("FAIL: the game stopped or its log reports a crash")
@@ -2036,7 +1979,7 @@ def speed(args: argparse.Namespace) -> int:
         return household_walk.speed(
             game.proc.pid,
             evidence,
-            game.stage,
+            game.data,
             game.lines,
             Panel(game).send,
             lambda: why_stopped(game),
@@ -2056,7 +1999,6 @@ def main() -> int:
         "firststart",
         "launcherstart",
         "interrupt",
-        "quarantine",
         "tools",
         "update",
     ):
@@ -2124,7 +2066,6 @@ def main() -> int:
         "firststart": firststart,
         "launcherstart": launcherstart,
         "interrupt": interrupt,
-        "quarantine": quarantine,
         "tools": tools,
         "update": update,
         "ab": ab,
