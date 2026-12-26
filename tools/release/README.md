@@ -143,24 +143,32 @@ Mac can check that, so run `check` there before a release.
 has the fields and the picture sizes of the submit form. The scan in step 5 needs an SDK
 that includes [XboxXBERecomp #166](https://github.com/julian-perge/XboxXBERecomp/pull/166).
 
-For v0.1.0-jp.4, leave a box open until a run on that system's release file shows the feature.
-Replace **open** with the date and result of that run before ticking the box.
+Leave a box **open** until a run on that system's release file shows the feature.
+Replace **open** with the result of that run before ticking the box.
 **No** means the feature is unavailable on that system.
 
 | Box for v0.1.0-jp.4 | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Widescreen, 4K | open | open | open |
-| 60 FPS | open | open | open |
-| 120 FPS and up | open | open | open |
-| Unlocked frame rate | open | open | open |
-| HDR | open | No | No |
-| Local multiplayer, Co-op, Split-screen | open | open | open |
-| Controller support | open | open | open |
-| Keyboard and mouse | open | open | open |
-| Texture packs | open | No | No |
-| Cheats | open | open | open |
+| Widescreen | shown | shown | shown |
+| 4K | shown on a 4K display | shown on a virtual 4K display | no 4K display tested |
+| 60 FPS | 60.0 fps | 60.0 fps | 60.0 fps |
+| 120 FPS and up | 120, 144 and 240 fps | 120, 144 and 240 fps | 120 fps |
+| Unlocked frame rate | 327 fps | 539 fps | 120 fps, the rate of the display |
+| HDR | shown | No | No |
+| Local multiplayer, Co-op, Split-screen | shown | shown | shown |
+| Controller support | virtual controller | virtual controller | virtual controller |
+| Keyboard and mouse | shown | shown | shown |
+| Texture packs | shown | No | No |
+| Cheats | shown | shown | shown |
 | Ultrawide | No | No | No |
 | Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
+
+The runs were on 2026-12-26 with the packages of commit 285dcb5. The changes after it are texts only.
+On a 3840 x 2160 display the game draws 2880 x 2160 and widens it to 16:9. With **Render resolution** at
+200%, it draws 5760 x 4320.
+The game kept its normal speed at every frame rate: `speed` compared the HUD clock at all seven limits.
+Each controller walked its own Sim. **Cheat gnome** put a gnome beside the street.
+Nobody tested a real controller or listened to the sound.
 
 ### Earlier runs on 2026-12-26
 

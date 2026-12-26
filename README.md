@@ -42,7 +42,8 @@ for one second before step 3 and let go. That opens Big Picture mode.
 Keep the disc image where it is, because the game reads it each time you play.
 
 - **Settings** are under **Game Settings** on the game's page in RecompLauncher. **F1** opens a
-  panel with most of them in the game.
+  panel with most of them in the game. In Big Picture mode the game always
+  covers the screen, also with a window setting.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
