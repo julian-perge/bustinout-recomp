@@ -143,10 +143,15 @@
       "id": "fps",
       "label": "Frame rate limit",
       "group": "Display",
-      "help": "The game keeps its normal speed at both limits.",
+      "help": "V-Sync can limit the frame rate to your display's refresh rate.",
       "choices": [
         {"label": "30", "set": {"fps_cap": "30"}},
-        {"label": "60", "set": {"fps_cap": "60"}}
+        {"label": "60", "set": {"fps_cap": "60"}},
+        {"label": "120", "set": {"fps_cap": "120"}},
+        {"label": "144", "set": {"fps_cap": "144"}},
+        {"label": "240", "set": {"fps_cap": "240"}},
+        {"label": "Your display's rate", "set": {"fps_cap": "1"}},
+        {"label": "No limit", "set": {"fps_cap": "0"}}
       ],
       "defaults": {"fps_cap": "60"}
     },

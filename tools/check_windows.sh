@@ -2,7 +2,7 @@
 # Proof that the native Windows build runs the owner's disc into a loaded household, and the
 # frame times the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|household|launcher|perf|ab|all]     (default: all)
+#   tools/check_windows.sh [build|speed|household|launcher|perf|ab|all]     (default: all)
 #
 # build      out/build/release/SimsBustinOut.exe exists, was made from assets/default.xbe and
 #            has its game code DLL beside it. The check does not build: run build.bat first.
@@ -176,6 +176,10 @@ check_ab() {
 
 case "$MODE" in
     build) check_build ;;
+    speed)
+        check_build
+        drive speed --bin "$BIN" --stage out/check/speed --evidence "$EVIDENCE"
+        ;;
     household) shift; check_household "$@" ;;
     launcher) shift; check_launcher "$@" ;;
     perf) shift; check_perf "$@" ;;
@@ -203,5 +207,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|speed|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]" >&2; exit 2 ;;
 esac

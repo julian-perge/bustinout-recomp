@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 import household_walk
-from macos_drive import Game, exit_on_signals, say, walk_household, why_stopped
+from macos_drive import Game, exit_on_signals, say, speed, walk_household, why_stopped
 
 
 def show_late_frames(
@@ -77,7 +77,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("mode", choices=("household",))
+    parser.add_argument("mode", choices=("household", "speed"))
     parser.add_argument("--bin", required=True)
     parser.add_argument("--stage", required=True, help="a folder inside out/check, which is wiped")
     parser.add_argument("--evidence", required=True)
@@ -85,7 +85,7 @@ def main() -> int:
     if sys.platform != "linux":
         sys.exit("linux_drive.py runs on Linux only")
     exit_on_signals()
-    return household(args)
+    return speed(args) if args.mode == "speed" else household(args)
 
 
 if __name__ == "__main__":

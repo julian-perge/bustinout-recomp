@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|tools|update|package|all]     (default: all)
 #   tools/check_macos.sh ab [options]     (tools/macos_drive.py ab --help lists them)
 #
 # build      ./build.sh with no argument exits 0, and the built SimsBustinOut is a Mach-O
@@ -181,7 +181,7 @@ check_package() {
 
 case "$MODE" in
     build) check_build ;;
-    household) run_driver household ;;
+    household|speed) run_driver "$MODE" ;;
     pad) run_driver pad ;;
     firststart) run_driver firststart ;;
     interrupt) run_driver interrupt ;;
@@ -211,7 +211,7 @@ case "$MODE" in
         exit "$rc"
         ;;
     *)
-        echo "usage: tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]" >&2
+        echo "usage: tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|tools|update|package|all]" >&2
         echo "       tools/check_macos.sh ab [options]   (tools/macos_drive.py ab --help lists them)" >&2
         exit 2
         ;;
