@@ -55,6 +55,18 @@ set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
 set(CMAKE_C_FLAGS_INIT "-Xmicrosoft-windows-sys-root \"${XWIN_DIR}\" -march=x86-64-v2")
 set(CMAKE_CXX_FLAGS_INIT "-Xmicrosoft-windows-sys-root \"${XWIN_DIR}\" -march=x86-64-v2")
 
+# CMake preprocesses .rc files without the C flags. Give llvm-rc the newest headers in clang's search order.
+file(GLOB XWIN_MSVC_INCLUDES "${XWIN_DIR}/VC/Tools/MSVC/[0-9]*/include")
+file(GLOB XWIN_SDK_INCLUDES "${XWIN_DIR}/Windows Kits/10/Include/[0-9]*")
+list(SORT XWIN_MSVC_INCLUDES COMPARE NATURAL ORDER DESCENDING)
+list(SORT XWIN_SDK_INCLUDES COMPARE NATURAL ORDER DESCENDING)
+list(GET XWIN_MSVC_INCLUDES 0 XWIN_MSVC_INCLUDE)
+list(GET XWIN_SDK_INCLUDES 0 XWIN_SDK_INCLUDE)
+set(CMAKE_RC_FLAGS_INIT "-I \"${XWIN_MSVC_INCLUDE}\"")
+foreach(folder ucrt shared um winrt cppwinrt)
+    string(APPEND CMAKE_RC_FLAGS_INIT " -I \"${XWIN_SDK_INCLUDE}/${folder}\"")
+endforeach()
+
 # headers and libraries come from the Windows sysroot only; programs (the host tools) from this machine
 set(CMAKE_FIND_ROOT_PATH "${XWIN_DIR}")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)

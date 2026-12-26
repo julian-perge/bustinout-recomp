@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
-# dependencies = []
+# dependencies = ["numpy", "pillow"]
 # ///
 import contextlib
 import io
@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import ClassVar
 
 import household_walk
+import macos_drive
+import windows_drive
 from household_walk import CLOSE_MESSAGE, FIRST_MESSAGE, TO_HOUSEHOLD, TO_TITLE, Part, Step
 
 type Frame = tuple[int, float]
@@ -438,6 +440,26 @@ class FinishedCaptures(unittest.TestCase):
         self.assertEqual(self.names(), kept)
         self.assertFalse((self.cap / "235950").exists())
         self.assertTrue((self.cap / "000000").exists())
+
+
+class SavedSettings(unittest.TestCase):
+    def test_display_settings(self) -> None:
+        want = ["hdr = 'on'", "ultrawide = true"]
+        cases = [
+            ("hdr = 'on'\nultrawide = true", True),
+            ('hdr = "on"\nultrawide = true', True),
+            ("hdr = 'off'\nultrawide = true", False),
+            ("hdr = 'on'\nultrawide = \"true\"", False),
+            ("hdr = 'on'\nultrawide = 1", False),
+            ("hdr = 'on'", False),
+        ]
+        with tempfile.TemporaryDirectory() as stage, contextlib.redirect_stdout(io.StringIO()):
+            path = Path(stage) / "settings.toml"
+            for text, expected in cases:
+                path.write_text(text, encoding="utf-8")
+                for driver in (windows_drive, macos_drive):
+                    with self.subTest(driver=driver.__name__, text=text):
+                        self.assertEqual(driver.saved(path.parent, want), expected)
 
 
 if __name__ == "__main__":

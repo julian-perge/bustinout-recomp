@@ -213,6 +213,8 @@ const app::GameInfo app::kGame = {
     // picture starts at row (480 - 448) / 2 = 16. See docs/picture-rect.md. Not yet run on screen.
     .picture_top = 16,
     .picture_height = 448,
+    // the same disc image after extract-xiso, which changes one byte of the media check
+    .releases = {{"default.xbe", "6feea04a12fb134253abe2b5662da634d0048232"}},
     .hor_plus = UnsafeHorPlusTestSwitch(),
     .hor_plus_scale = 97,
     .launcher = &kLauncher,
