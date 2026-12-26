@@ -82,7 +82,7 @@ constexpr app::Mode kResolutions[] = {
     {2560, 1080}, {2560, 1440}, {2560, 1600}, {3440, 1440}, {3840, 1080}, {3840, 1600},
     {3840, 2160}, {5120, 1440},
 };
-constexpr uint32_t kFpsCaps[] = {0, 30, 60, 72, 120, 144, 165, 240};
+constexpr uint32_t kFpsCaps[] = {0, app::kFpsCapRefresh, 30, 60, 72, 120, 144, 165, 240};
 constexpr uint32_t kAniso[] = {0, 2, 4, 8, 16};
 const char* const kAnisoNames[] = {"As the game asks", "2x", "4x", "8x", "16x"};
 const char* const kModeNames[] = {"Fullscreen", "Borderless", "Windowed"};
@@ -354,6 +354,13 @@ bool BeginRows(const char* id, float label_width) {
     return true;
 }
 
+// a frame rate cap, in the words of the row "Frame rate limit" of RecompLauncher
+void FpsCapName(uint32_t cap, char (&text)[48]) {
+    if (cap == app::kFpsCapRefresh) std::snprintf(text, sizeof text, "Your display's rate");
+    else if (cap) std::snprintf(text, sizeof text, "%u fps", cap);
+    else std::snprintf(text, sizeof text, "Unlimited");
+}
+
 void DrawDisplay() {
     Row("Display mode");
     int mode = int(g_draft.mode);
@@ -407,12 +414,11 @@ void DrawDisplay() {
     ImGui::Checkbox("##vsync", &g_draft.vsync);
 
     Row("Frame rate cap");
-    if (g_draft.fps_cap) std::snprintf(text, sizeof text, "%u fps", g_draft.fps_cap);
-    else std::snprintf(text, sizeof text, "Unlimited");
+    FpsCapName(g_draft.fps_cap, text);
+    if (g_log_rows) LOGR("overlay: the Frame rate cap row says: %s", text);
     if (ImGui::BeginCombo("##fpscap", text)) {
         for (uint32_t cap : kFpsCaps) {
-            if (cap) std::snprintf(text, sizeof text, "%u fps", cap);
-            else std::snprintf(text, sizeof text, "Unlimited");
+            FpsCapName(cap, text);
             if (ImGui::Selectable(text, g_draft.fps_cap == cap)) g_draft.fps_cap = cap;
         }
         ImGui::EndCombo();

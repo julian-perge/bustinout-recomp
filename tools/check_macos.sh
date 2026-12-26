@@ -25,9 +25,10 @@
 #            Display rows: the aspect ratio, ultrawide and resolution rows of the F1 panel are
 #            changed (SIMSBO_PANEL), and after each change the picture in the window
 #            (XBE_CAPTURE_PRESENT) must have the place and size that the settings give it
-#            (<evidence>/display/). The panel must have no HDR row, an hdr setting must be logged
-#            as without effect, and Save must write the rows to settings.toml and keep the HDR
-#            keys. A FAIL line names the state that did not match or the rule that broke.
+#            (<evidence>/display/). The panel must have no HDR row and must name fps_cap = 1 as
+#            RecompLauncher does, an hdr setting must be logged as without effect, and Save must
+#            write the rows to settings.toml and keep the HDR keys. A FAIL line names the state
+#            that did not match or the rule that broke.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu: the
