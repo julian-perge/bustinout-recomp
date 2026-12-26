@@ -21,16 +21,18 @@ need and what your computer needs.
 Your saves stay in the folder `hdd` beside the program. To take them along, close the game and copy
 `hdd/E` into `recompdata/hdd`.
 
-`recompdata` is in the game's folder in RecompLauncher. The game makes `recompdata/hdd` when you
-choose **Play** for the first time. After that, the **Saves** button on the game's page opens it.
-Copy your saves before you save a new game, because the copy can replace a save in the same slot.
+`recompdata` is in the game's folder in RecompLauncher. The game makes `recompdata/hdd` when it
+starts for the first time after the setup. To open that folder, choose **Game Settings** on the
+game's page, then **Open** in the row **Saves**. Copy your saves before you save a new game, because
+the copy can replace a save in the same slot.
 
 Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new program.
 
 ## Known limits
 
 - With Direct3D 12, the game stops once for about 2.5 seconds when it opens the first household
-  after an install. Shorter stops can follow it. Later starts do not have them, and nothing is lost.
+  after an install. Shorter stops can follow it. They can come back once after an update that
+  changes the shaders. Nothing is lost.
 - A screen wider than 16:9 gets a 16:9 picture with black bars.
 - Texture packs and HDR work on Windows only.
 - There is no macOS package.
@@ -40,9 +42,9 @@ Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new progra
 - A real controller. The tests used a virtual one.
 - The sound. The tests ran without it.
 - An AMD card and the Steam Deck.
-- A native Wayland window on Linux.
 - A long play session.
 
 When something breaks, open an
-[issue](https://github.com/julian-perge/bustinout-recomp/issues) and add the log. The **Logs**
-button on the game's page in RecompLauncher opens its folder.
+[issue](https://github.com/julian-perge/bustinout-recomp/issues) and add the log. To open its
+folder in RecompLauncher, choose **Game Settings** on the game's page, then **Open** in the row
+**Logs**.

@@ -42,9 +42,11 @@ On 2026-12-25, on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650:
   disc image, with controller buttons. A new game was saved, closed and loaded again. After an
   update of the game the save and the settings were the same.
 - `tools/check_linux.sh all` passed: a new game reaches a loaded household.
+- The game reached the household in a native Wayland window, and it also ran in an X11 window
+  (Xwayland).
 
-Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, a
-native Wayland window (the runs used Xwayland), and long play sessions.
+Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
+long play sessions.
 
 On the old SDK base the Linux build was played into a loaded household on a PC with an AMD GPU
 (2026-10-19). [status.md](status.md) and [playtest.md](playtest.md) are that record. No

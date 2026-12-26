@@ -13,28 +13,30 @@ disc and builds the game's code on your computer.
 ## Play with RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
-from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. A controller can do the
-rest.
+from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
+controller, hold its Menu button before step 3. That opens Big Picture mode.
 
 1. Install RecompLauncher and open its **Library**.
 2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/bustinout-recomp` and choose
-   **Next**. Then choose **Add to Library** and **Install**.
+   **Next**. Then choose **Add to Library** and **Install**. The launcher can say that this looks
+   like a game in the Catalog, with a button **See It**. That is another version of the port, so go
+   on with **Add to Library**.
 
    An empty Library does not show **Add a Recomp**. In that case, add any game from the Catalog to
    the Library first. You do not have to install that game.
 3. Choose **Play**, then **Choose File**, and select your [disc image](#the-disc).
 4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
-   build took 11 to 15 seconds on the test computers.
+   build took 11 to 26 seconds on the test computers.
 5. When the launcher says "Ready to Play", choose **Play**.
 
 Keep the disc image where it is, because the game reads it each time you play.
 
-- **Settings** are on the game's page in RecompLauncher. **F1** opens a panel with most
-  of them in the game.
-- **Saves** are in `recompdata/hdd/E` in the game's folder. The **Saves** button on the game's page
-  opens `recompdata/hdd`.
+- **Settings** are under **Game Settings** on the game's page in RecompLauncher. **F1** opens a
+  panel with most of them in the game.
+- **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
+  **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
-  second. Then choose **Quit**. With a keyboard, close the window.
+  second. Then choose **Quit**. With a keyboard, press Alt+F4.
 
 To move from release v0.1.0-jp.2, read
 [how to keep your saves](docs/release-notes.md#keep-your-saves-from-v010-jp2).
@@ -42,8 +44,8 @@ To move from release v0.1.0-jp.2, read
 ### The disc
 
 You need the USA release for the original Xbox (EA-067, title ID `0x45410043`). A full disc image
-(`.iso`), a trimmed one (XISO) and a folder with all files of the disc work. The releases for other
-regions and other consoles do not.
+(`.iso`), a trimmed one (XISO) and a folder with all files of the disc work. Only the USA release is
+supported.
 
 ### What your computer needs
 
@@ -83,7 +85,7 @@ and Linux packages hold the compiler for it. On macOS the first start asks macOS
 Command Line Tools when they are missing. Later starts build nothing. The launcher asks before it
 starts a disc of another release.
 
-Your saves are in `hdd/E` beside the program. To quit, close the window.
+Your saves are in `hdd/E` beside the program. To quit on Windows or Linux, press Alt+F4.
 
 ## Status
 
@@ -171,7 +173,7 @@ writes them to `settings.toml`.
 **F2** shows the frame times.
 
 [docs/settings.md](docs/settings.md) lists each key of `settings.toml`, the presets and the
-folders that the game makes beside itself (saves, logs).
+folders that the game makes (saves, logs).
 
 ## Credits
 
