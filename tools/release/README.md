@@ -109,7 +109,8 @@ RecompLauncher reads it to set the game up, to show the settings and to back up 
 `recomplauncher-windows.json`. The settings that work on Windows only are in the Windows file only.
 
 - `check` runs `sdk/tools/launcher/check_file.py` on both packages. The README of that folder lists
-  its rules.
+  its rules. It also refuses an executable that does not hold an option of `start.args` or
+  `prepare.args`, such as one from before the setup step.
 - Keep the number and the order of the `saves` entries after a release. The launcher restores a
   backup by the position of each entry.
 - The launcher chooses the file of a release by its name. `package` therefore names the files
