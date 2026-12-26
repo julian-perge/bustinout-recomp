@@ -183,6 +183,19 @@ X86_FUNC(sub_00123430) {
     X86_MEM8(frame + 0x5u) = fixed_step;
 }
 
+// The camera zoom, sub_00015510(camera in ecx), called once a frame from the camera update sub_00017010. It applies
+// `distance(cam+0x3A0) -= RY` (subss at 0x155BA) without the frame time, so at 120 fps the same hold zoomed twice as far
+// as at 60 (#160). The turn sub_00014230 and the tilt sub_00014300 multiply by the delta at [0x30AAD4].
+//
+// RY is what the stick reader sub_00124C40 returns to 0x1556A. The rest of the zoom only tests its sign, so the host
+// scales it there to the frame that really passed: a frame of 1/60 s still moves by RY.
+X86_FUNC(__imp__sub_00124C40);
+X86_FUNC(sub_00124C40) {
+    const bool zoom = X86_MEM32(ctx.esp) == 0x1556Au;
+    __imp__sub_00124C40(ctx, base);  // pops its own return and arguments
+    if (zoom) X87_ST(0) *= g_dt.load(std::memory_order_relaxed) * 60.0;
+}
+
 X86_FUNC(__imp__sub_001287C0);
 X86_FUNC(sub_001287C0) {
     const float aspect = app::HostAspect();
