@@ -14,7 +14,8 @@ disc and builds the game's code on your computer.
 
 [RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
 from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
-controller, hold its Menu button before step 3. That opens Big Picture mode.
+controller, hold its Menu button for one second before step 3 and let go. That opens Big Picture
+mode.
 
 1. Install RecompLauncher and open its **Library**.
 2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/bustinout-recomp` and choose
