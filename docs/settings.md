@@ -1,8 +1,8 @@
 # Settings
 
-RecompLauncher, the game's own launcher and the F1 panel write `settings.toml`. The game reads the
-file at each start. Under RecompLauncher the file is in `recompdata` in the game's folder. Without
-RecompLauncher it is beside the executable. "Launcher" below means the game's own launcher.
+RecompLauncher, the game's own launcher and the F1 panel write `settings.toml`. The game reads it
+from the [data folder](#where-the-files-are) at each start. "Launcher" below means the game's
+own launcher.
 
 ## Keys
 
@@ -32,7 +32,7 @@ RecompLauncher it is beside the executable. "Launcher" below means the game's ow
 | --- | --- |
 | Recommended | a borderless window at the desktop's resolution, 60 fps cap, vsync, 16x anisotropic filtering, automatic aspect ratio, texture packs on, keyboard and mouse on |
 | Original Xbox | 4:3, 60 fps cap, vsync, textures filtered as the game asks, no texture packs, HDR off, keyboard and mouse off |
-| Steam Deck | fullscreen at 1280 x 800, 60 fps cap, vsync, 4x anisotropic filtering, HDR off, keyboard and mouse on |
+| Steam Deck (Windows and Linux only) | fullscreen at 1280 x 800, 60 fps cap, vsync, 4x anisotropic filtering, HDR off, keyboard and mouse on |
 
 The first start, with no `settings.toml`, applies Recommended, or Steam Deck on a Steam Deck.
 The home page shows "Custom" when no preset matches.
@@ -55,7 +55,13 @@ has the rows. **Apply** uses them at once. **Save** also writes them to `setting
 
 ## Where the files are
 
-| Without RecompLauncher, beside the executable | Under RecompLauncher, in `recompdata` | Content |
+The data folder holds `settings.toml`, your saves in `hdd/E` and your logs in `logs/`.
+
+- With RecompLauncher on any system, open `recompdata` in the game's folder.
+- Without RecompLauncher on Windows or Linux, open the folder that holds the program.
+- Without RecompLauncher on a Mac, open `~/Library/Application Support/SimsBustinOut`.
+
+| Windows and Linux without RecompLauncher | Mac app or RecompLauncher on any system | Content |
 | --- | --- | --- |
 | `settings.toml` | `settings.toml` | the settings |
 | `hdd/` | `hdd/`, and `cache/hdd/` for the drives X, Y and Z | the Xbox hard disk of the game. The saves are in `hdd/E` |
@@ -64,8 +70,8 @@ has the rows. **Apply** uses them at once. **Save** also writes them to `setting
 | `CrashDumps/` | `CrashDumps/` | Windows: the dump of a crash |
 | `shadercache/` | `cache/shadercache/` | the compiled shaders of the Vulkan renderer, and those of the Direct3D 12 renderer in `dxbc/`, with the list of its pipelines in `d3d12-pipelines.bin` |
 | `compiler/work/` | `cache/work/` | the work files of the build of the game code |
-| `SimsBustinOut.dll` on Windows, `SimsBustinOut.so` on Linux, `SimsBustinOut.dylib` on macOS, each with `SimsBustinOut_built.txt` | the same files in `build/` | the built game code |
+| `SimsBustinOut.dll` on Windows or `SimsBustinOut.so` on Linux | `build/SimsBustinOut.dll` on Windows, `build/SimsBustinOut.so` on Linux or `build/SimsBustinOut.dylib` on macOS | the built game code and its `SimsBustinOut_built.txt` file |
 
-Two folders of the package stay beside the executable: `compiler/`, with the tools that build the
-game code, and `assets/`, where your disc image or the extracted disc files can be. RecompLauncher
-does not use `assets/`.
+On Windows and Linux, `compiler/` and `assets/` stay beside the program. You can put the disc
+image or the extracted disc files in `assets/` when playing without RecompLauncher.
+The Mac app includes its own compiler. Choose your disc in the launcher.

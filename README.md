@@ -114,7 +114,7 @@ Apple cannot verify this app. Continue only if you trust the download.
    ![Open SimsBustinOut? Choose Open Anyway.](https://raw.githubusercontent.com/julian-perge/bustinout-recomp/master/docs/images/mac-confirm.png)
 
 5. Choose **Change**, then **Disc image...**. Select your disc image and press **PLAY**.
-   The app includes the compiler. The first build took about 35 seconds on a clean Mac.
+   The app includes the compiler. Allow about 30 to 80 seconds for the first build on a clean Mac.
 
 Keep the disc image where it is. Next time, open **SimsBustinOut** directly.
 Your saves are in `~/Library/Application Support/SimsBustinOut/hdd/E`.
@@ -189,10 +189,12 @@ display's rate. The [clock and camera tests](https://github.com/julian-perge/bus
 show how the game plays at different limits.
 
 **The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
-Display, Graphics, Audio, Controls and Launcher, and three presets that set many settings at once:
-Recommended, Original Xbox and Steam Deck. When your disc is chosen, the launcher takes its logo,
-its background, a loading picture and its colours from the disc. The repository and the release hold
-none of them, so the launcher has a plain look until a disc is chosen.
+Display, Graphics, Audio, Controls and Launcher. All three systems offer the **Recommended** and
+**Original Xbox** presets. Windows and Linux also offer **Steam Deck**.
+
+When you choose your disc, the launcher takes its logo, background, loading picture and colours
+from the disc. Until then the launcher has a plain look.
+
 PLAY saves `settings.toml` beside the game on Windows and Linux. On a Mac it goes in
 `~/Library/Application Support/SimsBustinOut`. RecompLauncher keeps it in `recompdata`
 on all three systems. In the game's own launcher, turn on **Skip the launcher** to

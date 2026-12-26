@@ -8,6 +8,8 @@
 The Mac package starts with v0.1.0-jp.4. It includes the compiler and MoltenVK, which runs
 Vulkan graphics through Metal. You need no developer tools or Homebrew.
 
+To build the game from source instead, follow the [macOS build instructions](building.md#macos).
+
 ## First start
 
 Follow the [RecompLauncher steps](../README.md#play-with-recomplauncher) to install the game,
@@ -16,7 +18,8 @@ so macOS skips the warning about the game.
 
 If you download the zip in Safari, follow the [five steps with pictures](../README.md#mac-with-safari).
 The app has no Apple Developer ID. On macOS 27.3.1, we had to approve the app
-only the first time we opened it. The first **PLAY** built the code from the disc in about 35 seconds.
+only the first time we opened it. The first **PLAY** builds the code from the disc.
+Allow about 30 to 80 seconds on a clean Mac.
 Keep the disc image in place for later starts.
 
 ## Find your saves
@@ -40,7 +43,7 @@ The app keeps `settings.toml` in `recompdata` with RecompLauncher and in
 ## What was tested
 
 The Mac tests used macOS 15.6.1 and 27.3.1. On a clean 27.3.1 system without developer tools,
-RecompLauncher installed a test app and set up the game in 39 seconds. The game saved and
+RecompLauncher installed a test app and set up the game. The game saved and
 loaded a household. After an update it loaded the same save, and the settings were unchanged.
 
 On 2026-12-05, the household and controller checks passed on an M2 Pro. The game received

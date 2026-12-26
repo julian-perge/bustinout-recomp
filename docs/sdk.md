@@ -41,7 +41,8 @@ branch.
   and `XBE_NO_UVRECT` do not exist. [building.md](building.md#test-switches) lists the switches
   of the current SDK.
 - No package holds the game's translated code. The first start builds it from the player's disc
-  with the `compiler` folder of the package, or with Apple's Command Line Tools on macOS.
+  with the compiler in the package. On Windows and Linux it is in `compiler/` beside the program.
+  On macOS it is inside the app in `Contents/Resources/compiler/`.
 - The launcher opens before the game. A game turns it on with `GameInfo::launcher`. The SDK's
   README (`sdk/README.md`, section Launcher) says how a game adds settings, presets and a skin.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
