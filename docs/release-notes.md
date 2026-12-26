@@ -13,7 +13,7 @@ Windows, Linux and macOS.
   30 and 60 fps. Windows and Linux also offer 144, 240 and **No limit**.
 - The camera zooms at the same speed at different frame rates. At 60 fps it moves as before.
 - On Linux the **Speakers** row offers **Stereo** and **Mono** now. v0.1.0-jp.3 also offered 5.1
-  surround there, but the game played it in stereo. On Windows 5.1 surround works as before.
+  surround there, but the game played it in stereo. Windows keeps 5.1 surround.
 
 ## Where to find your saves
 
