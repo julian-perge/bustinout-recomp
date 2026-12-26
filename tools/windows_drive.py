@@ -1532,11 +1532,15 @@ def loaded_keys(game: Game, renderer: str) -> bool:
     return True
 
 
-def saved(game: Game, want: list[str]) -> bool:
-    lines = (game.stage / "settings.toml").read_text().splitlines()
-    if missing := [line for line in want if line not in lines]:
-        say(f"FAIL: settings.toml after Save has no line {missing}")
-        return False
+def saved(stage: Path, want: list[str]) -> bool:
+    with (stage / "settings.toml").open("rb") as file:
+        written = tomllib.load(file)
+    expected = tomllib.loads("\n".join(want))
+    for key, value in expected.items():
+        actual = written.get(key)
+        if type(actual) is not type(value) or actual != value:
+            say(f"FAIL: settings.toml after Save has {key} = {actual!r}, expected {value!r}")
+            return False
     say(f"PASS: Save wrote {', '.join(want)}")
     return True
 
@@ -1625,7 +1629,7 @@ def display_vulkan(game: Game, evidence: Path) -> bool:
         "hdr_paper_white = 250",
         "hdr_peak = 600",
     ]
-    return saved(game, want)
+    return saved(game.stage, want)
 
 
 class LUID(ctypes.Structure):
@@ -1884,7 +1888,7 @@ def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
         say("FAIL: the game did not save the settings")
         return False
     time.sleep(0.5)
-    return saved(game, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
+    return saved(game.stage, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
 
 
 def household(args: argparse.Namespace) -> int:
