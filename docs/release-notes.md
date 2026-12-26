@@ -34,6 +34,8 @@ Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new progra
   after an install. Shorter stops can follow it. They can come back once after an update that
   changes the shaders. Nothing is lost.
 - A screen wider than 16:9 gets a 16:9 picture with black bars.
+- On a GNOME desktop, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when the game
+  closes. Press Alt+Tab to bring it back.
 - Texture packs and HDR work on Windows only.
 - There is no macOS package.
 

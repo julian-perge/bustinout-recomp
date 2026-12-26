@@ -39,6 +39,8 @@ Keep the disc image where it is, because the game reads it each time you play.
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
   second. Then choose **Quit**. With a keyboard, press Alt+F4.
+- **On a GNOME desktop**, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when
+  the game closes. Press Alt+Tab to bring it back.
 
 To move from release v0.1.0-jp.2, read
 [how to keep your saves](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/release-notes.md#keep-your-saves-from-v010-jp2).
