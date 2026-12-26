@@ -128,8 +128,9 @@ To quit, press Command+Q.
 ### Save and load your first Sim
 
 Choose **Bust Out** and an empty slot. Name your Sim, choose the check mark in Create-a-Sim
-and confirm **Yes** to save. To save later, press the Start button and choose **Save**. Next time, choose **Continue**, select that slot and confirm your
-Sim again. On a keyboard, press Enter for Start, use the arrow keys to move and Space to select.
+and confirm **Yes** to save. To save later, press the Start button, choose **Save** and confirm **Yes**.
+Next time, choose **Continue**, select that slot and confirm your Sim again. On a keyboard, press
+Enter for Start, use the arrow keys to move and Space to select.
 
 ## Status
 
