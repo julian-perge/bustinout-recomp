@@ -157,16 +157,48 @@ the thunk at `0x16E6B0`.
 
 | Variable | Effect when set (and not `"0"`) |
 | --- | --- |
-| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. |
+| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. |
+
+## The camera zoom and the menu repeat (2026-12-26)
+
+This section is about the current port. The addresses were read in Ghidra, and the numbers come from the running game
+([#160](https://github.com/julian-perge/bustinout-recomp/issues/160)).
+
+The camera of player 1 is the object at `[[0x310C54]+0x130]`. Its update `sub_00017010` calls three functions for the
+right stick:
+
+- **The zoom `sub_00015510` had no frame time.** It applies `distance(cam+0x3A0) -= RY` (`subss` at `0x155BA`) and
+  keeps the result between 8 (`[0x308968]`) and 35 (`[0x308964]`). A full stick moved the camera one unit a frame.
+- The turn `sub_00014230` (yaw at `cam+0x3A4`) and the tilt `sub_00014300` (`cam+0x3A8`) multiply by the delta at
+  `[0x30AAD4]`. `sub_000157D0` moves the drawn camera towards these values, also by that delta.
+
+`hooks.cpp` wraps the stick reader `sub_00124C40`. When it returns to `0x1556A`, in the zoom, the host scales the result
+by `g_dt * 60`. The rest of `sub_00015510` only tests the sign of that value.
+
+The menus need no wrapper. `sub_000FD570` repeats a held direction by the engine's clock (vfunc+0x10 of `[0x35D1A0]`),
+after 1.2 s and then each 0.16 s, at the first frame after that time.
+
+`tools/camera_check.py` measures all three in a running household. macOS, without a window, the mean of 5 holds:
+
+| Build | Frames per second | Zoom in 0.12 s | Turn in 0.5 s | Menu moves in 2 s |
+| --- | --- | --- | --- | --- |
+| before the fix | 60 | 7.2 | 32.9 degrees | 6 |
+| before the fix | 120 | 14.4 | 32.6 degrees | 6 |
+| with the fix | 30 | 7.3 | 31.6 degrees | 6 |
+| with the fix | 60 | 6.9 | 32.4 degrees | 6 |
+| with the fix | 120 | 7.2 | 32.7 degrees | 6 |
+| with the fix | 225 | 7.2 | 32.6 degrees | 6 |
+
+A hold can catch one frame more or less than its time, so the numbers differ by a part of a frame's step.
 
 ## Per-call consumers: what was hunted, what was proven
 
 The sibling found five subsystems that step per *call* rather than per delta (camera
 zoom rate, pad button auto-repeat, the menu held-direction repeat gate, the idle camera
 auto-return acceleration, and the shot-mode camera glide), each then scaling with the
-frame rate. They were hunted here by the same route - the pad poll and manager, the pad
-object's timers, a scan of the image for per-call byte countdowns, and the camera
-strings. **No wrapper in this batch comes from this section: none of the five could be
+frame rate. The section above settles the zoom and the menu gate. In October all five were
+hunted here by the same route - the pad poll and manager, the pad object's timers, a scan
+of the image for per-call byte countdowns, and the camera strings. **No wrapper in this batch comes from this section: none of the five could be
 proven per-call in this image, so none was written.** A wrong wrapper is worse than a
 missing one - the sibling records one it had to revert (scaling the script-binding
 executor's stick floats made walking ten times too slow, because that handler already
@@ -192,15 +224,12 @@ Leads, unproven and deliberately not wrapped:
   rather than a byte reload pair like the sibling's delay/rate bytes at pad+0x1D8 /
   pad+0x1D9 - and neither byte nor an equivalent field pair was identified on this
   title's 240-byte pad object (built by `sub_00126920`, vtable `0x2EC698`).
-- **Camera zoom, idle auto-return, shot-mode glide, menu held-repeat gate.** The camera
+- **Idle auto-return and shot-mode glide.** The camera
   in this title is game-side, not in the engine core that holds the clock, pad and
   frame tick (guest `0x11xxxx`-`0x16xxxx`), and the only camera-named strings in the
   image are cheat/config names (`Cam_First_Per` at `0x2E3798`, `Cam_Tilt` at
   `0x2E37A8`, registered as bytes of a flags struct by `sub_00034360`) and a script
-  property (`cameraIntensity` at `0x2E373C`). No camera update function, rotate/zoom
-  handler pair, or held-direction gate was identified with the certainty a wrapper
-  needs: no function was found that applies a per-call rate constant to a camera
-  distance/angle field without also reading `[0x30AAD4]`. These remain the first
+  property (`cameraIntensity` at `0x2E373C`). These remain the first
   things to re-hunt in play, where the camera object can be watched live; the
   `g_dt` published by the quantiser wrapper is already in place for whichever of
   them proves per-call, in the sibling's shape (scale the per-frame constant by
