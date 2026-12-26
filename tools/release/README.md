@@ -42,6 +42,13 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    delete leaves no tag, so the next run can use the same tag. `publish` refuses a tag that has a
    release already, a draft too.
 
+5. Scan the published files with VirusTotal, and send or update
+   [the listing](#the-listing-on-recomplauncher):
+
+   ```
+   uv run sdk/tools/launcher/virustotal.py out/dist/v0.1.0-jp.2/*.zip out/dist/v0.1.0-jp.2/*.tar.zst
+   ```
+
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
 tarball in the same image on a Linux x64 machine
@@ -115,6 +122,27 @@ RecompLauncher reads it to set the game up, to show the settings and to back up 
   backup by the position of each entry.
 - The launcher chooses the file of a release by its name. `package` therefore names the files
   `SimsBustinOut-<tag>-windows-x64.zip` and `SimsBustinOut-<tag>-linux-x64.tar.zst`.
+
+## The listing on RecompLauncher
+
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/main/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form. These are the feature boxes of this game.
+Change a row when a release changes what it shows.
+
+| Box | Tick | What showed it |
+|---|---|---|
+| Widescreen, 4K | yes | v0.1.0-jp.3 on a 3840x2160 display, 2026-12-26 |
+| 60 FPS, 120 FPS and up, Unlocked frame rate | yes | v0.1.0-jp.3: the game clock moved 11 minutes in 14 seconds at 60 fps, at 144 fps on Windows and at 379 fps without a cap on Linux, 2026-12-26. Above 60 the player sets it in the F1 panel |
+| HDR | yes | v0.1.0-jp.3: the log says that the swap chain is HDR10 on an HDR display. Windows with Direct3D 12 only. The game itself is not HDR |
+| Local multiplayer, Co-op, Split-screen | yes | a macOS build of the same commit with two test controllers: the second controller joined and moved its own Sim on a split screen, 2026-12-26. It needs two saved families |
+| Controller support, Keyboard and mouse | yes | [the controls](../../README.md#controls) |
+| Texture packs | yes | v0.1.0-jp.3 on Windows drew a pack of 169 changed textures, 2026-12-26. [Windows only](../../docs/windows.md#texture-packs) |
+| Cheats | yes | the same macOS build: the game took two of its codes from the controller, and its cheat flags changed with each. What each cheat does is not tested, nor the Cheats rows of the F1 panel, 2026-12-26 |
+| Ultrawide | no | a wider screen gets a 16:9 picture with bars |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | no | the port has none of them |
+
+The port has no anti-aliasing setting. A render resolution of 200% smooths the edges, and 16x is the
+texture filtering.
 
 ## The MinGW zip
 
