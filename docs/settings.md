@@ -1,7 +1,8 @@
 # Settings
 
-The launcher and the F1 panel write `settings.toml` beside the executable. The game reads
-the file at each start.
+RecompLauncher, the game's own launcher and the F1 panel write `settings.toml`. The game reads the
+file at each start. Under RecompLauncher the file is in `recompdata` in the game's folder. Without
+RecompLauncher it is beside the executable. "Launcher" below means the game's own launcher.
 
 ## Keys
 
@@ -52,18 +53,19 @@ F1 changes the display mode, the resolution, the aspect ratio, vsync, the frame 
 render scale and anisotropic filtering while the game runs. The [README](../README.md#settings)
 has the rows. **Apply** uses them at once. **Save** also writes them to `settings.toml`.
 
-## Folders beside the executable
+## Where the files are
 
-| Path | Content |
-| --- | --- |
-| `settings.toml` | the settings |
-| `assets/` | your disc image or the extracted disc files |
-| `hdd/` | the Xbox hard disk of the game: the saves |
-| `logs/` | one log for each run |
-| `shadercache/` | the compiled shaders of the Vulkan renderer, and those of the Direct3D 12 renderer in `dxbc/`, with the list of its pipelines in `d3d12-pipelines.bin` |
-| `compiler/` | the tools that build the game code, and the work files of that build |
-| `CrashDumps/` | Windows: the dump of a crash |
+| Without RecompLauncher, beside the executable | Under RecompLauncher, in `recompdata` | Content |
+| --- | --- | --- |
+| `settings.toml` | `settings.toml` | the settings |
+| `hdd/` | `hdd/`, and `cache/hdd/` for the drives X, Y and Z | the Xbox hard disk of the game. The saves are in `hdd/E` |
+| `logs/` | `logs/` | the logs |
+| `textures/` | `textures/` | Windows: texture packs and saved textures |
+| `CrashDumps/` | `CrashDumps/` | Windows: the dump of a crash |
+| `shadercache/` | `cache/shadercache/` | the compiled shaders of the Vulkan renderer, and those of the Direct3D 12 renderer in `dxbc/`, with the list of its pipelines in `d3d12-pipelines.bin` |
+| `compiler/work/` | `cache/work/` | the work files of the build of the game code |
+| `SimsBustinOut.dll` on Windows, `SimsBustinOut.so` on Linux, `SimsBustinOut.dylib` on macOS, each with `SimsBustinOut_built.txt` | the same files in `build/` | the built game code |
 
-The first PLAY writes the built game code beside the executable: `SimsBustinOut.dll` on
-Windows, `SimsBustinOut.so` on Linux and `SimsBustinOut.dylib` on macOS, each with
-`SimsBustinOut_built.txt`.
+Two folders of the package stay beside the executable: `compiler/`, with the tools that build the
+game code, and `assets/`, where your disc image or the extracted disc files can be. RecompLauncher
+does not use `assets/`.

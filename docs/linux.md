@@ -2,25 +2,27 @@
 
 ## What you need
 
-- An x64 system with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12
-  and newer distributions.
+The [README](../README.md#what-your-computer-needs) has the list. You also need:
+
 - A Vulkan driver and the Vulkan loader.
-- `zstd`, to unpack the tarball: `tar --zstd -xf SimsBustinOut-linux-x64.tar.zst`.
+- `zstd`, to unpack the tarball without RecompLauncher:
+  `tar --zstd -xf SimsBustinOut-*-linux-x64.tar.zst`.
 - Your own disc image of the game.
 
 The build is native: Vulkan and SDL3, no Wine.
 
 ## The package
 
-`SimsBustinOut-linux-x64.tar.zst` of release
-[v0.1.0-jp.2](https://github.com/julian-perge/bustinout-recomp/releases/tag/v0.1.0-jp.2) unpacks
-to the folder `SimsBustinOut-linux-x64`:
+`SimsBustinOut-<version>-linux-x64.tar.zst` of the
+[latest release](https://github.com/julian-perge/bustinout-recomp/releases/latest) unpacks to the
+folder `SimsBustinOut-linux-x64`:
 
 - `SimsBustinOut`, the game without its translated code
 - `assets/`, the folder for your disc image or the extracted disc files
-- `compiler/`, with `clang` and `ld.lld` of LLVM's Linux release. The first PLAY translates the
-  game's code from your disc and compiles it with them
+- `compiler/`, with `clang` and `ld.lld` of LLVM's Linux release. The setup in RecompLauncher, or
+  the first PLAY without it, translates the game's code from your disc and compiles it with them
 - `lib/`, with the SPIRV-Tools libraries that the shader compiler of the game loads
+- `recomplauncher.json`, which tells RecompLauncher how to set the game up
 - `README.md` and `THIRD_PARTY.txt`
 
 ## The glibc floor
@@ -34,11 +36,17 @@ versions that each file asks for.
 
 ## What was tested
 
-On 2026-12-03, on the current SDK: the build in a Fedora container built its game code at the
-first start and reached the title screen with a software Vulkan driver (llvmpipe). That ran on
-arm64, and with the x64 release tarball under emulation.
+On 2026-12-25, on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650:
 
-Not tested on the current SDK: play, and a Linux x64 PC with a GPU.
+- RecompLauncher 0.95 Beta 2 installed test packages in Big Picture and set the game up from a full
+  disc image, with controller buttons. A new game was saved, closed and loaded again. After an
+  update of the game the save and the settings were the same.
+- `tools/check_linux.sh all` passed: a new game reaches a loaded household.
+- The game reached the household in a native Wayland window, and it also ran in an X11 window
+  (Xwayland).
+
+Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
+long play sessions.
 
 On the old SDK base the Linux build was played into a loaded household on a PC with an AMD GPU
 (2026-10-19). [status.md](status.md) and [playtest.md](playtest.md) are that record. No
