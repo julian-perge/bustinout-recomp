@@ -858,8 +858,8 @@ def launcher(args: argparse.Namespace) -> int:
                     bridge,
                     (
                         household_walk.TO_TITLE,
-                        household_walk.Press("start", "main_menu", 90, 20),
-                        household_walk.Hold(150),
+                        household_walk.Press("start", "main_menu", 1.5, 30),
+                        household_walk.Delay(2.5),
                     ),
                 )
                 bridge.frame(menu)
@@ -2042,6 +2042,26 @@ def check_renderer(game: Game, renderer: str) -> bool:
     return True
 
 
+def speed(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    env = {"XBE_BRIDGE": "1", "XBE_PERF": "1", "SIMSBO_PANEL": "panel.txt"}
+    game = Game(args.bin, args.stage, "d3d12", env, settings="fps_cap = 60\nvsync = false\n")
+    try:
+        game.pause_captures(True)
+        return household_walk.speed(
+            game.proc.pid,
+            evidence,
+            game.stage,
+            game.lines,
+            Panel(game).send,
+            lambda: why_stopped(game),
+        )
+    finally:
+        game.stop()
+        shutil.copy2(game.log, evidence / "speed.log")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
@@ -2069,6 +2089,10 @@ def main() -> int:
             p.add_argument("--seconds", type=int, default=30)
             p.add_argument("--uncapped", action="store_true")
             p.add_argument("--draws", type=int, default=0)
+    d = sub.add_parser("speed")
+    d.add_argument("--bin", required=True)
+    d.add_argument("--stage", required=True)
+    d.add_argument("--evidence", required=True)
     d = sub.add_parser("launcher")
     d.add_argument("--bin", required=True)
     d.add_argument("--stage", required=True)
@@ -2100,6 +2124,7 @@ def main() -> int:
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
     modes = {
         "household": household,
+        "speed": speed,
         "perf": perf,
         "ab": ab,
         "launcher": launcher,

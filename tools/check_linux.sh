@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof that the native Linux build exists and draws a loaded household of the owner's disc.
 #
-#   tools/check_linux.sh [build|household|all]     (default: all)
+#   tools/check_linux.sh [build|speed|household|all]     (default: all)
 #
 # build      ./build.sh exits 0, and the built SimsBustinOut is an x86-64 ELF executable that was
 #            made from assets/default.xbe. It holds none of the game's translated code.
@@ -79,20 +79,20 @@ check_build() {
     pass "build"
 }
 
-check_household() {
+check_scene() {
     need_xbe
     need_binary
     command -v uv >/dev/null 2>&1 || fail "uv is not installed (tools/linux_drive.py runs through uv)"
     mkdir -p "$EVIDENCE"
-    uv run --quiet --script tools/linux_drive.py household --bin "$BIN" --stage out/check/household --evidence "$EVIDENCE"
+    uv run --quiet --script tools/linux_drive.py "$1" --bin "$BIN" --stage "out/check/$1" --evidence "$EVIDENCE"
     local rc=$?
-    [ "$rc" -eq 0 ] || fail "household (driver exited $rc)"
-    pass "household"
+    [ "$rc" -eq 0 ] || fail "$1 (driver exited $rc)"
+    pass "$1"
 }
 
 case "$MODE" in
     build) check_build ;;
-    household) check_household ;;
+    household|speed) check_scene "$MODE" ;;
     all)
         rc=0
         for m in build household; do
@@ -103,5 +103,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_linux.sh [build|household|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_linux.sh [build|speed|household|all]" >&2; exit 2 ;;
 esac

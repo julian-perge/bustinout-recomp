@@ -642,6 +642,10 @@ void PanelCommand(const char* command) {
             g_draft.width = width;
             g_draft.height = height;
         }
+    } else if (!std::strncmp(command, "fps_cap=", 8)) {
+        g_draft.fps_cap = uint32_t(std::atoi(command + 8));
+    } else if (!std::strncmp(command, "vsync=", 6)) {
+        g_draft.vsync = command[6] == '1';
     } else if (!std::strcmp(command, "apply")) {
         Apply();
     } else if (!std::strcmp(command, "save")) {

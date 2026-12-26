@@ -131,15 +131,23 @@ game with `./out/build/macos-release/SimsBustinOut`. `./release.sh macos` packs
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
+Run `speed` separately on macOS, Windows or Linux. It walks a new game at 60 fps with V-Sync
+off, then changes the limit in the F1 panel. At each limit it reads the HUD minute through the
+bridge for at least 40 seconds of play. It closes messages with A and skips the paused time.
+The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
+index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
+The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in
+the log must show 0.99 to 1.01 game seconds per real second. A missing reading fails the check.
+
 ### tools/check_macos.sh
 
-`tools/check_macos.sh [build|household|pad|firststart|interrupt|tools|update|package|all]`.
+`tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|tools|update|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first starts of `firststart`
 and `tools` set `skip_launcher = true` in `settings.toml` instead, which keeps the ready page of the
 first-start build.
 
-The modes that reach a household (`household`, `package` and `ab`) walk there the same way.
+The modes that reach a household (`household`, `speed`, `package` and `ab`) walk there the same way.
 `tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
 `sdk/tools/xbe-drive.py`) until a named state of `tools/states.toml` holds, so no press lasts a
 set time. START skips the intro movies, and the walk waits for the first message of the
@@ -225,7 +233,7 @@ of focus.
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]`, from MSYS2 or
+`tools/check_windows.sh [build|speed|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]`, from MSYS2 or
 Git Bash after `build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and
 the Direct3D 12 start of `household` load a saved family.
 
@@ -294,8 +302,8 @@ work.
 
 ### tools/check_linux.sh
 
-`tools/check_linux.sh [build|household|all]`, on x86-64 Linux with a desktop session. `household`
-needs `uv`.
+`tools/check_linux.sh [build|speed|household|all]`, on x86-64 Linux with a desktop session.
+Both `household` and `speed` need `uv`.
 
 - `build`: `./build.sh` exits 0 and `out/build/linux-release/SimsBustinOut` is an x86-64 ELF
   executable built from the XBE in `assets/`. It holds no `sub_` symbol, and its link takes no
@@ -308,7 +316,7 @@ needs `uv`.
   rows. The walk goes to `household-walk.log` and the game log to `household.log`.
 - `all`: `build` and `household`.
 
-`tools/linux_drive.py` does the work of `household`. It takes the start of the game, the walk and
+`tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
 the picture test from `tools/macos_drive.py`.
 
 ### tools/check_python.sh
@@ -362,7 +370,8 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the date and the time, such as `20261217-061102`: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
-| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
+| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes |
+| `XBE_VIRTUAL_PAD2=<file>` | Sets the state of a second virtual gamepad. Set `XBE_VIRTUAL_PAD` too so that the first pad takes port 1 |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
 | `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |

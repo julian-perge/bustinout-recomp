@@ -297,6 +297,7 @@ class Game:
                 "XBE_VK_DEBUG",
                 "XBE_VK_DEBUG_DRAW",
                 "XBE_VIRTUAL_PAD",
+                "XBE_VIRTUAL_PAD2",
                 "XBE_NO_STATE_DIRTY",
                 "XBE_NO_DRAW_REUSE",
                 "XBE_STATE_VERIFY",
@@ -1181,7 +1182,7 @@ def pad_run(game: Game, evidence: Path) -> int:
         with (evidence / "pad-walk.log").open("w", encoding="utf-8") as log:
             bridge = household_walk.Bridge(game.proc.pid, log, lambda: why_stopped(game))
             bridge.connect()
-            household_walk.take(bridge, household_walk.Wait("title", 7200))
+            household_walk.take(bridge, household_walk.Wait("title", 120))
             presses = start_to_menu(vpad, bridge)
             bridge.frame(menu)
     except household_walk.WalkError as failure:
@@ -1356,8 +1357,8 @@ def firststart(args: argparse.Namespace) -> int:
                     bridge,
                     (
                         household_walk.TO_TITLE,
-                        household_walk.Press("start", "main_menu", 90, 20),
-                        household_walk.Hold(150),
+                        household_walk.Press("start", "main_menu", 1.5, 30),
+                        household_walk.Delay(2.5),
                     ),
                 )
                 bridge.frame(menu)
@@ -2018,11 +2019,39 @@ def exit_on_signals() -> None:
         signal.signal(sig, leave)
 
 
+def speed(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    env = {"XBE_BRIDGE": "1", "XBE_PERF": "1", "SIMSBO_PANEL": "panel.txt"}
+    game = Game(
+        args.bin,
+        args.stage,
+        env,
+        settings=WINDOW_SETTINGS.format(width=1280, height=960).replace(
+            "vsync = true", "vsync = false"
+        ),
+    )
+    try:
+        game.pause_captures(True)
+        return household_walk.speed(
+            game.proc.pid,
+            evidence,
+            game.stage,
+            game.lines,
+            Panel(game).send,
+            lambda: why_stopped(game),
+        )
+    finally:
+        game.stop()
+        shutil.copy2(game.log, evidence / "speed.log")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
     for mode in (
         "household",
+        "speed",
         "pad",
         "firststart",
         "launcherstart",
@@ -2090,6 +2119,7 @@ def main() -> int:
     exit_on_signals()
     modes = {
         "household": household,
+        "speed": speed,
         "pad": pad,
         "firststart": firststart,
         "launcherstart": launcherstart,

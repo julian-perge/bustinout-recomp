@@ -11,8 +11,8 @@ The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) 
 sdk/tools/xbe-drive.py, and only with press and wait on the named states of tools/states.toml,
 or of the file SIMSBO_STATES names. START skips the intro movies to the title. Each press stops
 at the frame its state holds, so the walk takes as long as the game does and has no timed press
-and no sleep: the few fixed lengths are counted in frames of the game. Without --saved the hard
-disk is empty and the walk makes a family, which the game saves; with --saved it loads the family
+and uses a deadline in seconds for each state. Without --saved the hard disk is empty
+and the walk makes a family, which the game saves; with --saved it loads the family
 such a walk saved. With --to-message it then waits for the first message of the household, the
 dialog box the game stops behind, and for the scene behind it to stand still. Every xbe-drive
 call and its reply go to the log. The drive scripts import this module and stage and start the
@@ -25,9 +25,11 @@ import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -44,7 +46,7 @@ BRIDGE_SECONDS = 120
 # How often a running xbe-drive call looks whether the game stopped.
 STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8
-GAP_FRAMES = 15
+GAP_SECONDS = 0.25
 
 
 class WalkError(Exception):
@@ -53,31 +55,27 @@ class WalkError(Exception):
 
 @dataclass(frozen=True)
 class Press:
-    """Press button until state holds, and give the game frames more to get there, tries times."""
-
     button: str
     state: str
-    frames: int
-    tries: int
+    retry_seconds: float
+    timeout_seconds: float
 
 
 @dataclass(frozen=True)
 class Wait:
-    """Hold no button until state holds, for at most frames."""
-
     state: str
-    frames: int
+    seconds: float
 
 
 @dataclass(frozen=True)
 class Tap:
-    """Press button for PRESS_FRAMES and release it for GAP_FRAMES, times times.
-
-    No state tells these presses apart, so they are counted.
-    """
-
     button: str
     times: int
+
+
+@dataclass(frozen=True)
+class Delay:
+    seconds: float
 
 
 @dataclass(frozen=True)
@@ -87,31 +85,30 @@ class Hold:
     frames: int
 
 
-type Step = Press | Wait | Tap | Hold
+type Step = Press | Wait | Tap | Delay | Hold
 
 # START skips each intro movie: the title shows after about 12 s instead of 54 s (measured on
-# macOS; B, X and Y do not skip). 240 tries of 8 + 22 frames are the 7200 frames the walk waited
-# for the title before.
-TO_TITLE = Press("start", "title", 22, 240)
+# macOS; B, X and Y do not skip).
+TO_TITLE = Press("start", "title", 22 / 60, 120)
 # A on the last question (YES, or Select Save for a saved family) starts the load of the household.
-TO_HOUSEHOLD = Press("a", "household_loaded", 150, 40)
+TO_HOUSEHOLD = Press("a", "household_loaded", 2.5, 100)
 # A press can be lost in a screen fade (the first A on the name keyboard always is, and so is the
 # first START on the title after a skipped intro), so each step presses again until its state
 # holds. A RIGHT before cas_ready is lost too. Three RIGHTs select the last icon of Create-a-Sim,
 # and A on it confirms the Sim.
 NEW_GAME: tuple[Step, ...] = (
     TO_TITLE,
-    Press("start", "main_menu", 90, 20),
-    Press("a", "save_select", 90, 20),
-    Press("a", "name_keyboard", 150, 20),
-    Press("a", "cas", 90, 20),
-    Wait("cas_ready", 600),
+    Press("start", "main_menu", 1.5, 30),
+    Press("a", "save_select", 1.5, 30),
+    Press("a", "name_keyboard", 2.5, 50),
+    Press("a", "cas", 1.5, 30),
+    Wait("cas_ready", 10),
     Tap("right", 3),
-    Press("a", "question", 90, 20),
+    Press("a", "question", 1.5, 30),
     TO_HOUSEHOLD,
     # The HUD exists under the loading screen. The loading screen leaves the Flash handler stack
     # about 0.7 s later.
-    Wait("no_overlay", 600),
+    Wait("no_overlay", 10),
 )
 # A hard disk with the family that NEW_GAME saved. From the main menu A is the button of each
 # screen up to the household: Select Save, the loading of the save, Create-a-Sim with its confirm
@@ -120,16 +117,12 @@ NEW_GAME: tuple[Step, ...] = (
 # Save (measured only).
 SAVED_GAME: tuple[Step, ...] = (
     TO_TITLE,
-    Press("start", "main_menu", 90, 20),
+    Press("start", "main_menu", 1.5, 30),
     TO_HOUSEHOLD,
     # As in NEW_GAME, the loading screen leaves the Flash handler stack after household_loaded.
-    Wait("no_overlay", 600),
+    Wait("no_overlay", 10),
 )
-# The first message of the household ("Hey Pat!"). The game waits behind it, so each frame from
-# then on draws the same scene. The scene still changes for up to 26 frames after the message
-# opens and differs in 0.02 percent of its pixels from then on (measured on macOS), so the walk
-# holds no button for 60 frames more.
-FIRST_MESSAGE: tuple[Step, ...] = (Wait("live_dialogue", 7200), Hold(60))
+FIRST_MESSAGE: tuple[Step, ...] = (Wait("live_dialogue", 120), Delay(1))
 FRAMES_PER_S = 60  # the frame cap
 # 20 s at the frame cap.
 SETTLED_FRAMES = 1200
@@ -573,27 +566,40 @@ class Bridge:
         return self.call("frame", str(out))
 
 
+def wait_for_state(bridge: Bridge, state: str, end: float) -> bool:
+    while (remaining := end - time.monotonic()) > 0:
+        frames = math.ceil(min(remaining, 1) * FRAMES_PER_S)
+        if bridge.matched("wait", "--until", state, "--frames", str(frames)):
+            return True
+    return False
+
+
 def take(bridge: Bridge, step: Step) -> str:
     """Do one step. The text says how it went, a failure raises WalkError."""
     match step:
-        case Wait(state, frames):
-            reply = bridge.call("wait", "--until", state, "--frames", str(frames))
-            if reply.get("matched") is not True:
-                raise WalkError(f"state {state} did not match in {frames} frames")
-            return f"{state} after {reply.get('frames')} frames"
-        case Press(button, state, frames, tries):
-            for n in range(1, tries + 1):
+        case Wait(state, seconds):
+            if not wait_for_state(bridge, state, time.monotonic() + seconds):
+                raise WalkError(f"state {state} did not match in {seconds} s")
+            return state
+        case Press(button, state, retry_seconds, timeout_seconds):
+            end = time.monotonic() + timeout_seconds
+            presses = 0
+            while time.monotonic() < end:
+                presses += 1
                 held = ("press", button, "--frames", str(PRESS_FRAMES), "--until", state)
-                if bridge.matched(*held) or bridge.matched(
-                    "wait", "--until", state, "--frames", str(frames)
+                if bridge.matched(*held) or wait_for_state(
+                    bridge, state, min(end, time.monotonic() + retry_seconds)
                 ):
-                    return f"{state} after {n} presses of {button}"
-            raise WalkError(f"state {state} did not match after {tries} presses of {button}")
+                    return f"{state} after {presses} presses of {button}"
+            raise WalkError(f"state {state} did not match in {timeout_seconds} s")
         case Tap(button, times):
             for _ in range(times):
                 bridge.call("press", button, "--frames", str(PRESS_FRAMES))
-                bridge.call("press", "none", "--frames", str(GAP_FRAMES))
+                time.sleep(GAP_SECONDS)
             return f"{times} presses of {button}"
+        case Delay(seconds):
+            time.sleep(seconds)
+            return f"{seconds} s with no button"
         case Hold(frames):
             bridge.call("press", "none", "--frames", str(frames))
             return f"{frames} frames with no button"
@@ -613,6 +619,106 @@ def walk(
             before(step)
         done = take(bridge, step)
         print(f"  [{time.monotonic() - bridge.started:6.1f} s] {done}", flush=True)
+
+
+HUD_MINUTE = "u16@[0x3dce94]+0x42a"
+SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
+
+
+def hud_rate(bridge: Bridge) -> float:
+    elapsed = 0.0
+    minutes = 0
+    previous: int | None = None
+    last_tick: float | None = None
+    changed = time.monotonic()
+    deadline = changed + 90
+    while elapsed < 40:
+        if time.monotonic() >= deadline:
+            raise WalkError("the HUD clock did not run for 40 s in 90 s")
+        if bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
+            take(bridge, Tap("a", 1))
+            previous = last_tick = None
+            continue
+        if previous is None:
+            previous = bridge.call("wait", "--until", f"{HUD_MINUTE}<60", "--frames", "1")["value"]
+            if previous is None or not 0 <= previous < 60:
+                raise WalkError(f"invalid HUD minute {previous}")
+            changed = time.monotonic()
+        reply = bridge.call("wait", "--until", f"{HUD_MINUTE}!={previous}", "--frames", "60")
+        now = time.monotonic()
+        if not reply["matched"]:
+            if now - changed > 3 and not bridge.matched(
+                "wait", "--until", "live_dialogue", "--frames", "1"
+            ):
+                raise WalkError(f"HUD clock stopped at minute {previous}")
+            continue
+        current = reply["value"]
+        if last_tick is not None:
+            minutes += (current - previous) % 60
+            elapsed += now - last_tick
+        last_tick = changed = now
+        previous = current
+    print(f"  HUD advanced {minutes} minutes in {elapsed:.2f} s", flush=True)
+    return minutes / elapsed
+
+
+def check_rates(
+    bridge: Bridge,
+    stage: Path,
+    lines: Callable[[], list[str]],
+    send: Callable[..., bool],
+    evidence: Path,
+) -> bool:
+    baseline = None
+    passed = True
+    for cap in (60, 30, 120, 144, 240, 1, 0):
+        label = {1: "display", 0: "unlimited"}.get(cap, str(cap))
+        print(f"Testing {label}", flush=True)
+        if not send("open", f"fps_cap={cap}", "vsync=0", "save", "close"):
+            raise WalkError(f"panel did not answer for {label}")
+        with (stage / "settings.toml").open("rb") as file:
+            saved = tomllib.load(file)
+        if saved.get("fps_cap") != cap or saved.get("vsync") is not False:
+            raise WalkError(f"panel did not set {label} with V-Sync off")
+        mark = len(lines())
+        rate = hud_rate(bridge)
+        if baseline is None:
+            baseline = rate
+            bridge.frame(evidence / "speed-60.png")
+        samples = [m for line in lines()[mark:] if (m := SPEED_RE.search(line))][1:]
+        if not samples:
+            raise WalkError(f"no complete speed interval for {label}")
+        speeds = [float(m[1]) for m in samples]
+        fps = statistics.median(float(m[2]) for m in samples)
+        ok = 0.95 * baseline <= rate <= 1.05 * baseline and all(0.99 <= s <= 1.01 for s in speeds)
+        print(
+            f"{'PASS' if ok else 'FAIL'}: limit {label}, {fps:.1f} fps, "
+            f"HUD {rate:.4f} min/s, game {min(speeds):.3f} to {max(speeds):.3f} s/s",
+            flush=True,
+        )
+        passed &= ok
+    return passed
+
+
+def speed(
+    pid: int,
+    evidence: Path,
+    stage: Path,
+    lines: Callable[[], list[str]],
+    send: Callable[..., bool],
+    stopped: Callable[[], str | None],
+) -> int:
+    log = evidence / "speed-walk.log"
+    note_walk(str(log))
+    try:
+        with log.open("w", encoding="utf-8") as out:
+            bridge = Bridge(pid, out, stopped)
+            walk(bridge, (*NEW_GAME, *FIRST_MESSAGE))
+            bridge.frame(evidence / "speed-start.png")
+            return 0 if check_rates(bridge, stage, lines, send, evidence) else 1
+    except WalkError as failure:
+        print(f"FAIL: speed: {failure}", flush=True)
+        return 1
 
 
 def main() -> int:
