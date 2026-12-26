@@ -133,8 +133,10 @@ Each check prints PASS or FAIL lines and exits 0 only when every criterion passe
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
 Run `speed` separately on macOS, Windows or Linux. It walks a new game at 60 fps with V-Sync
-off, then changes the limit in the F1 panel. At each limit it reads the HUD minute through the
-bridge for at least 40 seconds of play. It closes messages with A and skips the paused time.
+off. The clock jumps when the dream ends ([#164](https://github.com/julian-perge/bustinout-recomp/issues/164)),
+so the check waits for the first morning message before changing limits in the F1 panel.
+At each limit it reads the HUD minute through the bridge for at least 40 seconds of play.
+It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
 The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in

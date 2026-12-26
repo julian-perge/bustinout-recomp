@@ -1414,7 +1414,7 @@ LAUNCHER_PRESETS = {
     for name, settings in windows_drive.LAUNCHER_PRESETS.items()
     if name != "Steam Deck"
 }
-LAUNCHER_BUILD_SHOT = "wait 1500\nshot launcher-build\n"
+LAUNCHER_BUILD = "wait 1500\nexpect page build\nshot launcher-build\n"
 LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
 HIDDEN_TOOLS = (
     "/Library/Developer",
@@ -1445,7 +1445,7 @@ def wait_play(game: Game, timeout: float = 3600) -> bool:
 def launcherstart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     disc = Path(args.stage).resolve() / "assets"
-    script = windows_drive.launcher_commands(disc, LAUNCHER_PRESETS) + LAUNCHER_BUILD_SHOT
+    script = windows_drive.launcher_commands(disc, LAUNCHER_PRESETS) + LAUNCHER_BUILD
     shots = [f"{name}.png" for name in re.findall(r"^shot (.+)$", script, re.MULTILINE)]
     for name in (*shots, "launcher-household.png"):
         (evidence / name).unlink(missing_ok=True)

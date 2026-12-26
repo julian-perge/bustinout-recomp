@@ -129,7 +129,7 @@
       "id": "fps",
       "label": "Frame rate limit",
       "group": "Display",
-      "help": "V-Sync can limit the frame rate to your display's refresh rate.",
+      "help": "On a Mac the game never runs faster than your display.",
       "choices": [
         {"label": "30", "set": {"fps_cap": "30"}},
         {"label": "60", "set": {"fps_cap": "60"}},
