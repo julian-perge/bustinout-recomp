@@ -1,38 +1,92 @@
 # The Sims: Bustin' Out - Static Recompilation
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial native port of the original Xbox game *The Sims: Bustin' Out* (USA) to Windows,
 Linux and macOS. The game's x86 code is translated to C++ ahead of time with the
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
 
-You need your own copy of the disc. The downloads hold **no game files**: the first PLAY reads
-your disc and builds the game's code on your computer.
+You need your own copy of the disc. The downloads hold **no game files**: the setup reads your
+disc and builds the game's code on your computer.
 
-## Play
+## Play with RecompLauncher
 
-1. Download the package for your system from release [v0.1.0-jp.2](https://github.com/julian-perge/bustinout-recomp/releases/tag/v0.1.0-jp.2) and unpack it.
+[RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
+from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
+controller, hold its Menu button for one second before step 3 and let go. That opens Big Picture
+mode.
 
-   | System | Package | Details |
-   | --- | --- | --- |
-   | Windows 10 or newer, 64 bit | `SimsBustinOut-win64.zip` | [docs/windows.md](docs/windows.md) |
-   | Linux x64: Ubuntu 22.04, Debian 12 or newer | `SimsBustinOut-linux-x64.tar.zst` | [docs/linux.md](docs/linux.md) |
-   | macOS 12 or newer, Apple Silicon | not in this release: build it from source | [docs/macos.md](docs/macos.md) |
+1. Install RecompLauncher and open its **Library**.
+2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/bustinout-recomp` and choose
+   **Next**. Then choose **Add to Library** and **Install**. The launcher can say that this looks
+   like a game in the Catalog, with a button **See It**. That is another version of the port, so go
+   on with **Add to Library**.
 
-2. Put the disc image (`.iso`) of your game in the `assets` folder of the package. The files
-   extracted from the disc work too.
-3. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux. On macOS, build the game
-   first and start it as [docs/macos.md](docs/macos.md) says. The launcher opens.
+   An empty Library does not show **Add a Recomp**. In that case, add any game from the Catalog to
+   the Library first. You do not have to install that game.
+3. Choose **Play**, then **Choose File**, and select your [disc image](#the-disc).
+4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
+   build took 11 to 26 seconds on the test computers.
+5. When the launcher says "Ready to Play", choose **Play**.
+
+Keep the disc image where it is, because the game reads it each time you play.
+
+- **Settings** are under **Game Settings** on the game's page in RecompLauncher. **F1** opens a
+  panel with most of them in the game.
+- **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
+  **Game Settings**, then **Open** in the row **Saves**.
+- **To quit with a controller**, save in the game, press both sticks in and hold them for one
+  second. Then choose **Quit**. With a keyboard, press Alt+F4.
+
+To move from release v0.1.0-jp.2, read
+[how to keep your saves](docs/release-notes.md#keep-your-saves-from-v010-jp2).
+
+### The disc
+
+You need the USA release for the original Xbox (EA-067, title ID `0x45410043`). A full disc image
+(`.iso`), a trimmed one (XISO) and a folder with all files of the disc work. Only the USA release is
+supported.
+
+### What your computer needs
+
+| | Windows | Linux |
+| --- | --- | --- |
+| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12 and newer distributions |
+| Processor | 64-bit Intel or AMD processor with SSE4.2 and POPCNT | 64-bit Intel or AMD processor with SSE4.2 and POPCNT |
+| Graphics card | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 |
+| Memory | Tested with 8 GB | Tested with 16 GB |
+| Free space | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB |
+
+Nobody has looked for the slowest computer that runs the game.
+[docs/windows.md](docs/windows.md) and [docs/linux.md](docs/linux.md) have the details of each
+package.
+
+## Play without RecompLauncher
+
+1. Download the package for your system from the
+   [latest release](https://github.com/julian-perge/bustinout-recomp/releases/latest) and unpack it.
+
+   | System | Package |
+   | --- | --- |
+   | Windows | `SimsBustinOut-<version>-windows-x64.zip` |
+   | Linux | `SimsBustinOut-<version>-linux-x64.tar.zst` |
+   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](docs/macos.md) |
+
+2. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux. The game's own launcher
+   opens.
+3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc. You can also
+   drop the disc image on the window, or put it in the `assets` folder of the package before you
+   start.
 4. Choose a preset (Recommended, Original Xbox or Steam Deck), or change single settings, then
    press **PLAY**.
 
-The first PLAY builds the game code from your disc, and the launcher shows the progress. On
-Windows and Linux the package holds the compiler for it. On macOS the first start asks macOS to
-install the Command Line Tools when they are missing. Later starts build nothing.
+The first PLAY builds the game code from your disc, and the launcher shows the progress. Windows
+and Linux packages hold the compiler for it. On macOS the first start asks macOS to install the
+Command Line Tools when they are missing. Later starts build nothing. The launcher asks before it
+starts a disc of another release.
 
-A disc in another folder works too: choose **Change** on the launcher's home page, then
-**Disc image...** or **Folder...**. You can also drop the disc image on the window. The port is
-made for the USA release (title ID `0x45410043`). The launcher asks before it starts a disc of
-another release.
+Your saves are in `hdd/E` beside the program. To quit on Windows or Linux, press Alt+F4.
 
 ## Status
 
@@ -41,18 +95,20 @@ that can be played.
 
 | System | What the checks prove |
 | --- | --- |
-| Windows | 2026-12-04: a new game reaches a loaded household in the Vulkan renderer and in the Direct3D 12 renderer. The release zip built its game code at the first start and reached the title screen in Windows Sandbox. |
-| Linux | 2026-12-03: the release tarball built its game code at the first start and reached the title screen in a container with a software Vulkan driver. Play on a Linux PC with a GPU is not tested on the current SDK. |
+| Windows | 2026-12-25, Windows 11 with an RTX 3090 Ti: RecompLauncher installed test packages in Windows Sandbox, set the game up from the disc and updated it. A new game was saved, closed and loaded again. The check on the PC itself loads a household in the Vulkan renderer and in the Direct3D 12 renderer. |
+| Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650: the same path through RecompLauncher, with its controller buttons, and `tools/check_linux.sh` loads a household. |
 | macOS | 2026-12-05, on an M2 Pro: a new game reaches a loaded household, and each button, stick and trigger of a gamepad arrives in the game. |
 
-Not tested on any system: long play sessions and play after the first household. Known gaps:
+Those runs used a virtual controller or the keyboard, and the sound was off. Nobody has tested a
+real controller, the sound, a long play session, an AMD card or a Steam Deck on this build. Known
+gaps:
 
 - A screen wider than 16:9 gets a 16:9 picture with black bars. The game draws no wider view yet.
 - Texture packs, texture dumps and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
-- macOS draws no point sprites, and nobody has confirmed that the sound can be heard there.
+- macOS draws no point sprites.
 
-[docs/performance.md](docs/performance.md) has the measured frame rates. [docs/status.md](docs/status.md)
-is the record of the first bring-up.
+[docs/performance.md](docs/performance.md) has the measured frame rates.
+[docs/status.md](docs/status.md) is the record of the first bring-up.
 
 ## Controls
 
@@ -79,18 +135,22 @@ keyboard and the mouse act as the first controller:
 The game reads keys only while its window has focus. While the F1 panel is open, the panel has
 the keyboard and the mouse, and the game sees neither.
 
-The Controls page of the launcher has two settings for them. When **Keyboard and mouse**
-is off, a connected controller alone plays. With no controller the keyboard always plays. **Mouse
-camera speed** sets how fast the camera follows the mouse, from 25% to 300%.
+The game's page in RecompLauncher and the Controls page of the game's own launcher have two settings
+for them. When **Keyboard and mouse** is off, a connected controller alone plays. With no controller
+the keyboard always plays. **Mouse camera speed** sets how fast the camera follows the mouse, from
+25% to 300%.
 
 ## Settings
 
-**The launcher** opens before the game. It has the pages Display, Graphics, Audio, Controls and
-Launcher, and three presets that set many settings at once: Recommended, Original Xbox and Steam
-Deck. When your disc is chosen, the launcher takes its logo, its background, a loading picture
-and its colours from the disc. The repository and the release hold none of them, so the launcher
-has a plain look until a disc is chosen.
-PLAY saves the settings to `settings.toml` beside the game. To start straight into the game,
+RecompLauncher shows the settings on the game's page. The game's own launcher does not open then.
+
+**The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
+Display, Graphics, Audio, Controls and Launcher, and three presets that set many settings at once:
+Recommended, Original Xbox and Steam Deck. When your disc is chosen, the launcher takes its logo,
+its background, a loading picture and its colours from the disc. The repository and the release hold
+none of them, so the launcher has a plain look until a disc is chosen.
+PLAY saves the settings to `settings.toml` beside the game. Under RecompLauncher that file is in
+`recompdata`. To start straight into the game,
 turn on **Skip the launcher** on the Launcher page. Hold Shift, or Back on a controller, while
 the game starts to see the launcher again.
 
@@ -114,7 +174,7 @@ writes them to `settings.toml`.
 **F2** shows the frame times.
 
 [docs/settings.md](docs/settings.md) lists each key of `settings.toml`, the presets and the
-folders that the game makes beside itself (saves, logs).
+folders that the game makes (saves, logs).
 
 ## Credits
 
