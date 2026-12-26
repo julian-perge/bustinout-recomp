@@ -621,8 +621,20 @@ def walk(
         print(f"  [{time.monotonic() - bridge.started:6.1f} s] {done}", flush=True)
 
 
+HUD_HOUR = "u16@[0x3dce94]+0x420"
 HUD_MINUTE = "u16@[0x3dce94]+0x42a"
 SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
+
+
+def wait_for_morning(bridge: Bridge) -> None:
+    print("Waiting for the first message at 6 AM after the dream", flush=True)
+    end = time.monotonic() + 300
+    while time.monotonic() < end:
+        if bridge.matched("wait", "--until", "live_dialogue", "--frames", "60"):
+            if bridge.matched("wait", "--until", f"{HUD_HOUR}==6", "--frames", "1"):
+                return
+            take(bridge, Tap("a", 1))
+    raise WalkError("the dream did not reach the first morning message in 300 s")
 
 
 def hud_rate(bridge: Bridge) -> float:
@@ -714,6 +726,7 @@ def speed(
         with log.open("w", encoding="utf-8") as out:
             bridge = Bridge(pid, out, stopped)
             walk(bridge, (*NEW_GAME, *FIRST_MESSAGE))
+            wait_for_morning(bridge)
             bridge.frame(evidence / "speed-start.png")
             return 0 if check_rates(bridge, stage, lines, send, evidence) else 1
     except WalkError as failure:
