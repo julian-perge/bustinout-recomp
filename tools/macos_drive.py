@@ -32,8 +32,8 @@ to there to the limits of household_walk.py and looks for draws that waited for 
 (XBE_PERF), looks for a change of draw state with no mark (XBE_STATE_VERIFY), and then changes the
 aspect ratio, ultrawide and resolution rows of the F1 panel (SIMSBO_PANEL). After each change the
 picture in the window (XBE_CAPTURE_PRESENT) must have its place and size; the panel must have no HDR
-row, an hdr setting must be logged as without effect, and Save must write the rows to settings.toml
-and keep the HDR keys.
+row and must name fps_cap = 1 as RecompLauncher does, an hdr setting must be logged as without
+effect, and Save must write the rows to settings.toml and keep the HDR keys.
 
 Every mode that reaches a household walks there with household_walk.py, through the bridge of the
 game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
@@ -1859,6 +1859,14 @@ def saved(stage: Path, want: list[str]) -> bool:
     return True
 
 
+def launcher_name(key: str, value: str) -> str:
+    """The words of RecompLauncher for a value of settings.toml."""
+    manifest = Path(__file__).parent / "release" / "recomplauncher-macos.json"
+    rows = json.loads(manifest.read_text("utf-8"))["settings"]
+    choices = (choice for row in rows for choice in row.get("choices", []))
+    return next(choice["label"] for choice in choices if choice["set"] == {key: value})
+
+
 def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
     width, height, setting, ultrawide = 1280, 720, "21:9", "false"
     for line in OLD_KEYS.splitlines():
@@ -1874,7 +1882,7 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
     if not measure(game, setting, width, height, evidence / "01-start.png"):
         return False
 
-    if not panel.send("open"):
+    if not panel.send("open", "fps_cap=1", "apply", "close", "open"):
         say("FAIL: the game did not open the settings panel")
         return False
     rows = None
@@ -1895,6 +1903,11 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         "PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row:"
         f" {', '.join(labels)}"
     )
+    named = re.findall(r"overlay: the Frame rate cap row says: (.*)", game.text())
+    if not named or named[-1] != launcher_name("fps_cap", "1"):
+        say(f"FAIL: RecompLauncher has another name for fps_cap = 1 than the panel: {named}")
+        return False
+    say(f"PASS: the settings panel names fps_cap = 1 as RecompLauncher does: {named[-1]}")
     if (shot := fresh_present(game)) is None:
         say("FAIL: no capture of the window with the settings panel")
         return False
@@ -1926,6 +1939,7 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         f"ultrawide = {ultrawide}",
         f"width = {width}",
         f"height = {height}",
+        "fps_cap = 1",
         "hdr = 'on'",
         "hdr_paper_white = 250",
         "hdr_peak = 600",

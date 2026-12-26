@@ -192,8 +192,8 @@ state that did not match.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
     rows of the F1 panel are changed. After each change the picture in the window has the place
-    and size that the settings give it (`display/`). The panel has no HDR row, and Save writes the
-    rows to `settings.toml`.
+    and size that the settings give it (`display/`). The panel has no HDR row and names
+    `fps_cap = 1` as RecompLauncher does, and Save writes the rows to `settings.toml`.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
   the XINPUT state that the game reads, and START from that gamepad opens the main menu.
 - `firststart`: the executable with the `compiler` folder and no library builds the library
