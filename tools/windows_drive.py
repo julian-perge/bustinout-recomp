@@ -615,7 +615,6 @@ LAUNCHER_PRESETS: dict[str, dict[str, str]] = {
         "keyboard_mouse": "true",
     },
 }
-LAUNCHER_PRESET_CLICKS = ((1, "Original Xbox"), (2, "Steam Deck"), (0, "Recommended"))
 LAUNCHER_SHOTS = (
     "launcher-home.png",
     "launcher-nodisc.png",
@@ -641,18 +640,23 @@ MIN_DISC_LOOK_SHARE = 0.25
 LAUNCHER_LINE_RE = re.compile(r"launcher-script: (PASS|FAIL) (.*)")
 
 
-def preset_expects(name: str) -> list[str]:
-    return [f"expect setting:{key} {value}" for key, value in LAUNCHER_PRESETS[name].items()]
+def preset_expects(settings: dict[str, str]) -> list[str]:
+    return [f"expect setting:{key} {value}" for key, value in settings.items()]
 
 
-def launcher_commands(disc: Path) -> str:
+def launcher_commands(disc: Path, presets: dict[str, dict[str, str]]) -> str:
+    """The script of the launcher check, for macos_drive.py too.
+
+    presets are in the order of the home page, with Recommended first.
+    """
+    recommended, *others = enumerate(presets)
     lines = [
         "wait 1000",
         "expect page home",
         "expect disc-state ready",
         "expect play on",
         "expect preset Recommended",
-        *preset_expects("Recommended"),
+        *preset_expects(presets["Recommended"]),
         "expect setting:mouse_camera 100",
         "expect picture:logo 256x256",
         "expect picture:backdrop 256x256",
@@ -671,11 +675,11 @@ def launcher_commands(disc: Path) -> str:
         "expect play on",
         "expect style disc",
     ]
-    for index, name in LAUNCHER_PRESET_CLICKS:
+    for index, name in (*others, recommended):
         lines += [
             f"click #preset:{index}",
             f"expect preset {name}",
-            *preset_expects(name),
+            *preset_expects(presets[name]),
             "wait 300",
             f"shot launcher-preset-{name.lower().replace(' ', '-')}",
         ]
@@ -788,7 +792,7 @@ def launcher(args: argparse.Namespace) -> int:
         (evidence / name).unlink(missing_ok=True)
     ok = skin_in_repo(Path(__file__).resolve().parent.parent)
     stage = Path(args.stage).resolve()
-    script = launcher_commands(stage / "assets")
+    script = launcher_commands(stage / "assets", LAUNCHER_PRESETS)
     try:
         game = Game(
             args.bin,
