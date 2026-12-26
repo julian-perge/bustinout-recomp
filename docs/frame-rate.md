@@ -1,19 +1,39 @@
 # Frame rate and game speed
 
-> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
-> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
-> switches and numbers below are from the old base and can be wrong for the current one.
-> [sdk.md](sdk.md) has the differences.
+## Does a higher frame rate speed up the game?
 
-Recorded 2026-10-19, from static analysis of `out/game.exe` only. **None of this has been
-verified in play yet, because the port has not been run.** Every address below is a guest
-address in that flat PE (guest addresses map 1:1), and every claim names the instruction
-that proves it. The fix lives in `src/game/hooks.cpp`.
+The clock in the game kept the same pace within the precision of the readings on 2026-12-26.
+From v0.1.0-jp.4, the camera also zooms at the same speed as it does at 60 fps.
+
+| Run | Frame rates | What the clock showed |
+| --- | --- | --- |
+| v0.1.0-jp.3 on Linux, GTX 1650 | 60 and 379 fps (no limit, V-Sync off) | 6:22 to 6:33 in 14 seconds at each rate |
+| v0.1.0-jp.3 on Windows, RTX 3090 Ti, Direct3D 12 | 144 fps | 6:22 to 6:33 in 14 seconds |
+| Mac test build without a window | Limits of 30, 60, 120 and 240 fps, then no limit (295 fps) | 0.78 to 0.83 minutes of game time per real second |
+
+The clock shows whole minutes. The Mac readings agree to within one minute.
+Without a window, **Your display's rate** acts like **No limit**, so this run cannot check that setting.
+The Mac test used limits beyond the choices in RecompLauncher.
+
+The [Windows and Linux readings](https://github.com/julian-perge/bustinout-recomp/issues/159)
+and the Mac readings use the clock on screen. The Mac log also showed 1.000 game seconds
+per real second. That measures the time passed to the engine. The clock checks what the game
+did with it. A [later Windows sample](https://github.com/julian-perge/bustinout-recomp/issues/164)
+crossed the jump to morning, so it cannot measure the clock's normal pace.
+
+See the [camera and menu measurements](#the-camera-zoom-and-the-menu-repeat-2026-12-26)
+for the effect of holding the stick or a menu direction.
+
+## Original analysis (2026-10-19)
+
+The following analysis through **Environment switches** describes the old
+abilliontokens/XboxXBERecomp SDK (`bustinout-port`). It used a static copy of `out/game.exe`
+before the first run. Addresses refer to that image. The port moved to
+julian-perge/XboxXBERecomp on 2026-12-02. See [sdk.md](sdk.md) for the differences.
 
 ## The defect
 
-Above 60 fps the whole game runs fast - at 144 fps it would run 2.4x fast, and uncapped
-without bound. This is the same defect the sibling port (The Urbz, same EOR engine, one
+Without the fix, the game would run 2.4 times as fast at 144 fps. This is the same defect the sibling port (The Urbz, same EOR engine, one
 year later) measured in play. The host pacer is not at fault: the engine measures real
 time correctly and then quantises it to whole 1/60 s ticks with a floor of one tick, so
 every frame shorter than 16.7 ms still advances the world by a whole 1/60 s.
@@ -162,7 +182,8 @@ the thunk at `0x16E6B0`.
 ## The camera zoom and the menu repeat (2026-12-26)
 
 This section is about the current port. The addresses were read in Ghidra, and the numbers come from the running game
-([#160](https://github.com/julian-perge/bustinout-recomp/issues/160)).
+([#160](https://github.com/julian-perge/bustinout-recomp/issues/160),
+[#163](https://github.com/julian-perge/bustinout-recomp/pull/163)).
 
 The camera of player 1 is the object at `[[0x310C54]+0x130]`. Its update `sub_00017010` calls three functions for the
 right stick:
@@ -189,20 +210,17 @@ after 1.2 s and then each 0.16 s, at the first frame after that time.
 | with the fix | 120 | 7.2 | 32.7 degrees | 6 |
 | with the fix | 225 | 7.2 | 32.6 degrees | 6 |
 
-A hold can catch one frame more or less than its time, so the numbers differ by a part of a frame's step.
+At 144 fps, [#163](https://github.com/julian-perge/bustinout-recomp/pull/163) recorded
+7.2 units of zoom with the fix. The turn and menu checks also passed. A hold can catch
+one frame more or less, so the numbers differ slightly.
 
 ## Per-call consumers: what was hunted, what was proven
 
-The sibling found five subsystems that step per *call* rather than per delta (camera
+The Urbz had five subsystems that step per *call* rather than per delta (camera
 zoom rate, pad button auto-repeat, the menu held-direction repeat gate, the idle camera
 auto-return acceleration, and the shot-mode camera glide), each then scaling with the
-frame rate. The section above settles the zoom and the menu gate. In October all five were
-hunted here by the same route - the pad poll and manager, the pad object's timers, a scan
-of the image for per-call byte countdowns, and the camera strings. **No wrapper in this batch comes from this section: none of the five could be
-proven per-call in this image, so none was written.** A wrong wrapper is worse than a
-missing one - the sibling records one it had to revert (scaling the script-binding
-executor's stick floats made walking ten times too slow, because that handler already
-applied frame time).
+frame rate. The section above settles the zoom and the menu gate. The October search of the pad
+poll, timers, byte countdowns and camera strings did not settle any of the five.
 
 What the hunt did prove, as negative evidence:
 
@@ -235,12 +253,3 @@ Leads, unproven and deliberately not wrapped:
   them proves per-call, in the sibling's shape (scale the per-frame constant by
   `dt * 60` around the `__imp__` call, restore it afterwards, one `SIMSBO_NO_*`
   opt-out each).
-
-## Status
-
-Static analysis and a syntax-checked translation unit only. The port has not been run,
-so the quantiser, the frame-tick byte, and the callback replacement are all **unverified
-in play**: the first real run should check that game seconds track wall seconds at a
-60 fps cap, at a raised cap, and uncapped (the sibling verified the equivalent fix by
-summing the engine's own dt against the wall clock at 1.000 in all three), and that
-menus, camera and walking move at console speed at each.

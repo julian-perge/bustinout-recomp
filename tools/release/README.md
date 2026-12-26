@@ -42,6 +42,13 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    delete leaves no tag, so the next run can use the same tag. `publish` refuses a tag that has a
    release already, a draft too.
 
+5. Scan the published files with VirusTotal, and send or update
+   [the listing](#the-listing-on-recomplauncher):
+
+   ```
+   uv run sdk/tools/launcher/virustotal.py out/dist/v0.1.0-jp.2/*.zip out/dist/v0.1.0-jp.2/*.tar.zst
+   ```
+
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
 tarball in the same image on a Linux x64 machine
@@ -71,7 +78,7 @@ uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --draft \
     --windows-zip SimsBustinOut-v0.1.0-jp.2-windows-x64.zip
 ```
 
-`--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
+`--macos-zip` takes a zip that `./release.sh macos <tag>` made on a Mac after `tools/check_macos.sh all`
 passed there, so a release made on Linux can carry the macOS zip too.
 
 `publish --only linux` or `--only windows` makes a release of that one system. It holds the package
@@ -103,18 +110,78 @@ that the SDK downloads, so the next run does not download 1.2 GB again.
 
 ## RecompLauncher
 
-The Linux and the Windows package each hold a `recomplauncher.json` beside the program.
+The Linux, the Windows and the macOS package each hold a `recomplauncher.json` beside the program.
 RecompLauncher reads it to set the game up, to show the settings and to back up the saves.
-`release.sh` and `release.bat` copy it from `recomplauncher-linux.json` and
-`recomplauncher-windows.json`. The settings that work on Windows only are in the Windows file only.
+`release.sh` and `release.bat` copy it from `recomplauncher-linux.json`,
+`recomplauncher-windows.json` and `recomplauncher-macos.json`. The settings that work on Windows
+only are in the Windows file only.
 
-- `check` runs `sdk/tools/launcher/check_file.py` on both packages. The README of that folder lists
+- `check` runs `sdk/tools/launcher/check_file.py` on these packages. The README of that folder lists
   its rules. It also refuses an executable that does not hold an option of `start.args` or
   `prepare.args`, such as one from before the setup step.
 - Keep the number and the order of the `saves` entries after a release. The launcher restores a
   backup by the position of each entry.
 - The launcher chooses the file of a release by its name. `package` therefore names the files
-  `SimsBustinOut-<tag>-windows-x64.zip` and `SimsBustinOut-<tag>-linux-x64.tar.zst`.
+  `SimsBustinOut-<tag>-windows-x64.zip`, `SimsBustinOut-<tag>-linux-x64.tar.zst` and
+  `SimsBustinOut-<tag>-macos-arm64.zip`.
+
+## The macOS zip
+
+The zip holds `SimsBustinOut.app`, `recomplauncher.json` and `README.md`. The app needs no Homebrew
+and no developer tools on the player's Mac. It carries its own compiler and MoltenVK, and
+`sdk/tools/macos/package_app.py` packs it. The compiler is built from LLVM's source on the first run
+of `./release.sh macos`, which takes about 10 minutes, and is kept in `~/.cache/xbe-recomp`.
+
+The app has an ad hoc signature, because this project has no Apple Developer ID. RecompLauncher
+starts such an app without a question. After a download with a browser, macOS asks the player to
+allow it in System Settings. `check` refuses a zip whose app was changed after the signing. Only a
+Mac can check that, so run `check` there before a release.
+
+## The listing on RecompLauncher
+
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form. The scan in step 5 needs an SDK
+that includes [XboxXBERecomp #166](https://github.com/julian-perge/XboxXBERecomp/pull/166).
+
+For v0.1.0-jp.4, leave a box open until a run on that system's release file shows the feature.
+Replace **open** with the date and result of that run before ticking the box.
+**No** means the feature is unavailable on that system.
+
+| Box for v0.1.0-jp.4 | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Widescreen, 4K | open | open | open |
+| 60 FPS | open | open | open |
+| 120 FPS and up | open | open | open |
+| Unlocked frame rate | open | open | open |
+| HDR | open | No | No |
+| Local multiplayer, Co-op, Split-screen | open | open | open |
+| Controller support | open | open | open |
+| Keyboard and mouse | open | open | open |
+| Texture packs | open | No | No |
+| Cheats | open | open | open |
+| Ultrawide | No | No | No |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
+
+### Earlier runs on 2026-12-26
+
+These runs from [#158](https://github.com/julian-perge/bustinout-recomp/pull/158) were on
+the **v0.1.0-jp.3 release files**. Above 60 fps, the tester used the F1 panel.
+
+| Box | What the run showed |
+| --- | --- |
+| Widescreen, 4K | The game ran on a 3840 x 2160 display. |
+| 60 FPS, 120 FPS and up, Unlocked frame rate | The clock advanced 11 minutes in 14 seconds at 60 and 379 fps on Linux and 144 fps on Windows. The 379 fps run had no limit. |
+| HDR | On Windows with Direct3D 12, the log showed an HDR10 swap chain on an HDR display. The game itself draws in SDR. |
+| Texture packs | On Windows, the game drew a [pack of 169 changed textures](../../docs/windows.md#texture-packs). |
+
+A **modified Mac build** of the v0.1.0-jp.3 commit added a second test controller.
+With two saved families, the second player joined and moved a separate Sim on a split screen.
+The game also accepted two cheat codes from a controller and changed the cheat flags.
+That run did not check the effects of the cheats or the F1 rows.
+Check the [controls](../../README.md#controls) on each release file before ticking either input box.
+
+The port has no anti-aliasing setting. A render resolution of 200% smooths the edges, and 16x is the
+texture filtering.
 
 ## The MinGW zip
 
@@ -185,5 +252,5 @@ To move the floor, change these together: the base image of `Containerfile.linux
 | `macos-files.txt`, `linux-files.txt`, `windows-files.txt`, `mingw-files.txt` | the names in each package |
 | `linux-needed.txt` | the libraries that the Linux executable loads |
 | `windows-imports.txt`, `mingw-imports.txt` | the DLLs that the exe of each Windows package imports |
-| `recomplauncher-linux.json`, `recomplauncher-windows.json` | what RecompLauncher reads in each package |
+| `recomplauncher-linux.json`, `recomplauncher-windows.json`, `recomplauncher-macos.json` | what RecompLauncher reads in each package |
 | `Containerfile.linux` | the image of the Linux x64 build, at the floor of the Linux package |

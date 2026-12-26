@@ -127,17 +127,17 @@ word that happens to decode as it, but unlike the rest of the list it cannot be 
 family; it needs its address checked against the function map before it is declared noise. The
 same caution applies in miniature to `prefetch` (1) and `femms` (3, 3DNow!/EMMS-family).
 
-## 4. Per-call frame-rate consumers - unproven leads
+## 4. Frame rate and controls
 
-`docs/frame-rate.md` proves the quantiser defect and its fix statically, and records the hunt
-for the sibling's five per-call subsystems (camera zoom rate, pad button auto-repeat, menu
-held-direction repeat gate, idle camera auto-return acceleration, shot-mode camera glide).
-**None of the five could be proven per-call in this image, so none was wrapped** - a wrong
-wrapper is worse than a missing one. What is proven as negative evidence: the pad object's own
-timers are already delta-driven (`sub_0012A270` counts down by `[0x30AAD4]` at `0x12A284` and
-`0x12A2B1`), so scaling them would correct them twice.
+The [camera and menu checks](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26)
+settled two of the five leads on 2026-12-26. The zoom applied one stick movement per frame.
+From v0.1.0-jp.4, the port scales that movement by elapsed time. The menu already repeats
+a held direction by the engine clock.
 
-The unproven leads, as listed there:
+The pad object's timers also use elapsed time. `sub_0012A270` counts down by `[0x30AAD4]`
+at `0x12A284` and `0x12A2B1`, so scaling them would correct them twice.
+
+Three leads remain open:
 
 - **Pad button auto-repeat.** No per-call byte/word countdown exists in game `.text` (an image
   scan turns up only XAPILIB/DSOUND library functions). This title's input layer is action-based
@@ -145,18 +145,13 @@ The unproven leads, as listed there:
   repeat is likely expressed with the delta or tick counts - and no equivalent of the sibling's
   delay/rate byte pair was identified on this title's 240-byte pad object (`sub_00126920`,
   vtable `0x2EC698`).
-- **Camera zoom, idle auto-return, shot-mode glide, menu held-repeat gate.** The camera here is
-  game-side, not in the engine core holding the clock/pad/tick; the only camera-named strings
-  are cheat/config names (`Cam_First_Per` `0x2E3798`, `Cam_Tilt` `0x2E37A8`) and a script
-  property (`cameraIntensity` `0x2E373C`). No camera update function was found that applies a
-  per-call rate constant without also reading `[0x30AAD4]`. These are the first things to
-  re-hunt in play, where the camera object can be watched live; the `g_dt` published by the
-  quantiser wrapper is already in place for whichever proves per-call.
+- **Idle auto-return and shot-mode glide.** The original search found only cheat and config
+  names (`Cam_First_Per` at `0x2E3798`, `Cam_Tilt` at `0x2E37A8`) and the script property
+  `cameraIntensity` at `0x2E373C`. Neither motion has a measurement in play.
 
 The frame-step fix itself is now measured in play: 1.000 game-seconds per real second at
 `fps_cap` 60, 144 and uncapped, against `SIMSBO_NO_STEP=1` controls of 1.112, 2.400 and
-~23.3 (`docs/status.md`, "Frame-step measurement"). The five consumers above remain
-**not proven** - the measurement proves the quantiser, not any per-call consumer.
+~23.3 (`docs/status.md`, "Frame-step measurement"). That measurement checks only the quantiser.
 
 ## 5. Indirect-call entry points the analysis missed
 

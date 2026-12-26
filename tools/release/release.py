@@ -19,7 +19,7 @@ Run it with uv. One release is one command:
 <tag> is v<major>.<minor>.<patch>-jp.<n>.
 
 check    Checks packages that exist, on macOS, on Linux or in the MSYS2 UCRT64 shell. The
-         name of a package says which system it is for: SimsBustinOut-macos-arm64.zip,
+         name of a package says which system it is for: SimsBustinOut-<tag>-macos-arm64.zip,
          SimsBustinOut-win64-mingw.zip, any .tar.zst is the Linux package, and any other .zip is
          the Windows package. RecompLauncher picks a file of a release by its name, so keep no
          other packages in the folder of the one that you check.
@@ -38,7 +38,7 @@ package  Builds and checks the packages, and publishes nothing. It builds each p
                         "./release.sh windows" makes on Linux after a build of the
                         windows-cross preset
          --linux-tar    a tarball that "./release.sh" made on a Linux x64 machine
-         --macos-zip    a zip that "./release.sh macos" made on a Mac after
+         --macos-zip    a zip that "./release.sh macos <tag>" made on a Mac after
                         tools/check_macos.sh all passed there
          --no-macos     leaves the macOS package out of the release
          --only         the Linux or the Windows package only, with a SHA256SUMS.txt for it
@@ -60,12 +60,14 @@ instead of comparing against them. Review the diff of those lists before committ
 Refused in a package: a file that is not in the list of its system, a listed file that is
 missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/, the game
 code library), an executable of the wrong kind, an executable made for another XBE than
-assets/default.xbe, a library or DLL import that is not in its list. For Linux and Windows: a
-recomplauncher.json that sdk/tools/launcher/check_file.py refuses, or that passes the executable an
-option it does not hold. For macOS and Linux: an executable with a sub_ symbol, or of 16 MB and
-more. For macOS: a library from Homebrew, or a build for another macOS than 12.0. For Linux: an ELF
-file (the executable, lib/ or compiler/) that asks for a newer glibc or libstdc++ than Ubuntu 22.04
-has, which is GLIBC_2.35, GLIBCXX_3.4.30 and CXXABI_1.3.13.
+assets/default.xbe, a library or DLL import that is not in its list. For each package but the MinGW
+one: a recomplauncher.json that sdk/tools/launcher/check_file.py refuses, or that passes the
+executable an option it does not hold. For macOS and Linux: an executable with a sub_ symbol, or of
+16 MB and more. For macOS: a program or library in the app that loads a library from Homebrew or
+asks for a newer macOS than 12.0, an app with another version than the name of the zip, or, on a Mac
+only, a signature that is not valid. For Linux: an ELF file (the executable, lib/ or compiler/) that
+asks for a newer glibc or libstdc++ than Ubuntu 22.04 has, which is GLIBC_2.35, GLIBCXX_3.4.30 and
+CXXABI_1.3.13.
 
 Nothing here runs on GitHub's machines: the build needs the owner's default.xbe, which stays on
 the owner's own machines. A release workflow runs package --only on the owner's self-hosted
@@ -79,6 +81,7 @@ import hashlib
 import io
 import json
 import platform
+import plistlib
 import re
 import shlex
 import shutil
@@ -99,7 +102,6 @@ LISTS = ROOT / "tools" / "release"
 DIST = ROOT / "out" / "dist"
 
 EXE = "SimsBustinOut"
-MACOS_PKG = f"{EXE}-macos-arm64.zip"
 # What release.sh writes. package_names has the names in a release.
 LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
 SUMS = "SHA256SUMS.txt"
@@ -112,7 +114,7 @@ TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+-jp\.[0-9]+")
 
 # For each system: where the executable is in the package, and the kind its header must name.
 EXECUTABLE = {
-    "macos": (rf"{EXE}-macos-arm64/{EXE}", "a Mach-O arm64 executable"),
+    "macos": (rf"{EXE}\.app/Contents/MacOS/{EXE}", "a Mach-O arm64 executable"),
     "linux": (rf"{EXE}-linux-x64/{EXE}", "an ELF x86-64 executable"),
     "windows": (rf"(.*/)?{EXE}\.exe", "a PE32+ x86-64 executable"),
     "mingw": (rf"(.*/)?{EXE}\.exe", "a PE32+ x86-64 executable"),
@@ -133,7 +135,7 @@ GAME_FUNCTION = re.compile(r" _?(?:__imp__)?sub_[0-9A-Fa-f]{8}$", re.MULTILINE)
 # An executable without the game's translated code is 8 to 11 MB. The code adds about 12 MB.
 MAX_EXE_BYTES = 16_000_000
 # CMakeLists.txt sets this version as CMAKE_OSX_DEPLOYMENT_TARGET.
-MACOS_MINOS = "12.0"
+MACOS_FLOOR = "12.0"
 # The oldest system that the Linux package starts on, and the newest version of glibc (GLIBC) and of
 # libstdc++ (GLIBCXX and CXXABI) that it has. tools/release/README.md says why this is the floor.
 LINUX_FLOOR = "Ubuntu 22.04"
@@ -355,21 +357,58 @@ def above_floor(name: str, headers: str) -> list[str]:
     return refusals
 
 
-def homebrew_libraries(headers: str) -> list[str]:
+def mach_o_files(package_path: Path) -> list[tuple[str, bytes]]:
+    """Returns the name and the content of each arm64 program and library in a macOS package."""
+    with zipfile.ZipFile(package_path) as zipped:
+        files = [(name, zipped.read(name)) for name in zipped.namelist()]
+    return [(name, content) for name, content in files if content[:4] == b"\xcf\xfa\xed\xfe"]
+
+
+def homebrew_libraries(name: str, headers: str) -> list[str]:
     libraries = re.findall(r"^ +name (.+) \(offset", headers, re.MULTILINE)
     return [
-        f"the executable loads {library} from Homebrew"
+        f"{name} loads {library} from Homebrew"
         for library in libraries
         if "/opt/homebrew" in library or "/usr/local" in library
     ]
 
 
-def macos_version(headers: str) -> list[str]:
+def newer_macos(name: str, headers: str) -> list[str]:
     found = re.search(r"^ +minos (\S+)", headers, re.MULTILINE)
-    minos = found.group(1) if found else "an unknown version"
-    if minos == MACOS_MINOS:
+    if not found:
+        return [f"{name} does not say which macOS it asks for"]
+    asked, floor = ([int(n) for n in v.split(".")] for v in (found.group(1), MACOS_FLOOR))
+    return [f"{name} asks for macOS {found.group(1)}, above {MACOS_FLOOR}"] if asked > floor else []
+
+
+def app_version(package_path: Path) -> list[str]:
+    """Refuses an app whose version is not the tag in the name of the zip."""
+    with zipfile.ZipFile(package_path) as zipped:
+        info = plistlib.loads(zipped.read(f"{EXE}.app/Contents/Info.plist"))
+    version = info.get("CFBundleShortVersionString")
+    if package_path.name == package_names(f"v{version}")["macos"]:
         return []
-    return [f"the executable is built for macOS {minos}, expected {MACOS_MINOS}"]
+    return [f"the app is version {version}, which is not the tag in the name of the zip"]
+
+
+def broken_signature(package_path: Path) -> list[str]:
+    with tempfile.TemporaryDirectory() as folder:
+        for command in (
+            ["ditto", "-x", "-k", package_path, folder],
+            [
+                "codesign",
+                "--verify",
+                "--verbose",
+                "--deep",
+                "--strict",
+                Path(folder) / f"{EXE}.app",
+            ],
+        ):
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            if result.returncode != 0:
+                why = result.stderr.strip().replace(f"{folder}/", "").replace("\n", ", ")
+                return [f"{command[0]} refuses the app: {why}"]
+    return []
 
 
 def verdict(passed: str, refusals: list[str]) -> list[str]:
@@ -397,12 +436,14 @@ def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
     print(f"== {package_path.name} ({system})")
     failed = verdict("no game files and no game code", game_files(names))
     failed += compare(names, f"{system}-files.txt", record)
-    if system in ("linux", "windows"):
+    if system != "mingw":
         refusals = launcher_file(package_path)
         failed += verdict("recomplauncher.json passes check_file.py", refusals)
         if exe and launcher and not refusals:
             passed = "the executable holds the options of recomplauncher.json"
             failed += verdict(passed, missing_options(exe, launcher))
+            if system == "macos":
+                failed += verdict("the app has the version of the zip", app_version(package_path))
     if system == "linux":
         elf_files = linux_elf_files(package_path)
         refusals = [
@@ -435,10 +476,18 @@ def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
         passed = f"the executable holds no sub_ symbols and is {len(exe)} bytes"
         failed += verdict(passed, game_code(exe))
     if system == "macos":
-        passed = "the executable loads only libraries of macOS"
-        failed += verdict(passed, homebrew_libraries(headers))
-        passed = f"the executable is built for macOS {MACOS_MINOS} and later"
-        failed += verdict(passed, macos_version(headers))
+        programs = [
+            (name, objdump(content, "--private-headers"))
+            for name, content in mach_o_files(package_path)
+        ]
+        passed = f"the {len(programs)} programs and libraries load nothing from Homebrew"
+        failed += verdict(passed, [f for p in programs for f in homebrew_libraries(*p)])
+        passed = f"the {len(programs)} programs and libraries run on macOS {MACOS_FLOOR}"
+        failed += verdict(passed, [f for p in programs for f in newer_macos(*p)])
+        if sys.platform == "darwin":
+            failed += verdict("the signature of the app is valid", broken_signature(package_path))
+        else:
+            print("NOT CHECKED: the signature of the app, which only a Mac can check")
     if system == "linux":
         needed = set(re.findall(r"^ +NEEDED +(\S+)", headers, re.MULTILINE))
         failed += compare(sorted(needed), "linux-needed.txt", record)
@@ -487,12 +536,12 @@ def run_logged(command: list[str | Path], log_name: str, what: str) -> None:
     print(f"{what} took {minutes} min {seconds} s")
 
 
-def build_macos() -> Path:
+def build_macos(tag: str) -> Path:
     print("== macOS build, play check and first-start check")
     run("tools/check_macos.sh", "all")
     print("== macOS package")
-    run("./release.sh", "macos")
-    return ROOT / MACOS_PKG
+    run("./release.sh", "macos", tag)
+    return ROOT / package_names(tag)["macos"]
 
 
 def build_linux() -> Path:
@@ -540,10 +589,10 @@ def sha256sums(packages: list[Path]) -> str:
     return "".join(lines)
 
 
-def package_names(tag: str, no_macos: bool, only: str | None) -> dict[str, str]:
+def package_names(tag: str, no_macos: bool = False, only: str | None = None) -> dict[str, str]:
     """Returns the package of each system in a release, in the order of SHA256SUMS.txt."""
     names = {
-        "macos": MACOS_PKG,
+        "macos": f"{EXE}-{tag}-macos-arm64.zip",
         "linux": f"{EXE}-{tag}-linux-x64.tar.zst",
         "windows": f"{EXE}-{tag}-windows-x64.zip",
     }
@@ -588,7 +637,7 @@ def package(
     if git("status", "--porcelain", "--untracked-files=no"):
         commit += " with changes"
 
-    build = {"macos": build_macos, "linux": build_linux, "windows": build_windows}
+    build = {"macos": lambda: build_macos(tag), "linux": build_linux, "windows": build_windows}
     sources = {name: files[system] or build[system]() for system, name in names.items()}
     if only:
         # The folder can hold the other package of the tag, which stays.

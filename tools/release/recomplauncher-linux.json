@@ -201,11 +201,9 @@
       "id": "speakers",
       "label": "Speakers",
       "group": "Audio",
-      "help": "Automatic follows your output device, and 5.1 plays the game's surround mix where it has one.",
+      "help": "Mono plays the same sound on both speakers, and 5.1 surround works on Windows only.",
       "choices": [
-        {"label": "Automatic", "set": {"audio_output": "0"}},
-        {"label": "Stereo", "set": {"audio_output": "1"}},
-        {"label": "5.1 surround", "set": {"audio_output": "2"}},
+        {"label": "Stereo", "set": {"audio_output": "0"}},
         {"label": "Mono", "set": {"audio_output": "3"}}
       ],
       "defaults": {"audio_output": "0"}

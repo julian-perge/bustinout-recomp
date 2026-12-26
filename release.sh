@@ -10,11 +10,14 @@
 #                          on macOS: the same as "./release.sh macos"
 #   ./release.sh windows   SimsBustinOut.zip alone, on a machine that built only the
 #                          windows-cross preset
-#   ./release.sh macos     SimsBustinOut-macos-arm64.zip from out/build/macos-release
+#   ./release.sh macos [<tag>]   SimsBustinOut-<tag>-macos-arm64.zip from
+#                          out/build/macos-release. The app shows the tag as its version, and
+#                          without a tag it is v0.0.0-jp.0, a package for tests.
 #   ./release.sh mingw     SimsBustinOut-win64-mingw.zip from out/build/mingw-release, in the
 #                          MSYS2 UCRT64 shell; the same as "./release.sh" there
 #
-#   tools: 7z for the Windows zips; nothing else beyond the build itself; run from the repo root
+#   tools: 7z for the Windows zips, uv for the macOS zip; nothing else beyond the build itself; run
+#   from the repo root
 #
 # The binary needs a shader compiler at run time: the Vulkan backend translates the
 # title's shaders to SPIR-V through glslang (sdk/runtime/gpu/spirv.cpp), so glslang,
@@ -71,48 +74,29 @@ package_mingw() {
     echo "wrote $zip ($(du -h "$zip" | cut -f1))"
 }
 
-# The macOS zip from the macos-release preset. Its compiler folder holds no compiler: the
-# first start uses Apple's Command Line Tools.
+# The macOS zip from the macos-release preset: the app, recomplauncher.json and README.md. The app
+# carries its own compiler and MoltenVK, so a player needs neither Homebrew nor Apple's tools. The
+# SDK makes it, and the first run there builds that compiler, which takes about 10 minutes.
 package_macos() {
-    local build="out/build/macos-release" name="$EXE-macos-arm64"
-    local stage="out/package/macos/$name"
+    local tag="$1" build="out/build/macos-release" stage="out/package/macos" sdk compiler
+    local zip="$EXE-$tag-macos-arm64.zip"
     [ -x "$build/$EXE" ] || { echo "no $build/$EXE - build first: ./build.sh"; exit 1; }
-    rm -rf out/package/macos
-    mkdir -p "$stage/assets"
-    cp "$build/$EXE" README.md "$stage/"
-    cp "$(cat "$build/sdk_dir.txt")/THIRD_PARTY.txt" "$stage/"
-    # the compiler folder without its work folder: no game code goes in the zip
-    cp -R "$build/compiler" "$stage/"
-    rm -rf "$stage/compiler/work"
-    cat > "$stage/assets/PUT_YOUR_GAME_HERE.txt" <<'EOF'
-Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)
-in this folder: either the extracted disc files (including default.xbe) or the
-disc image itself as a .iso. The game ships no data of its own.
-EOF
-    cat > "$stage/READ_ME_FIRST.txt" <<'EOF'
-Needs an Apple Silicon Mac. The game is built for macOS 12 and later, and was tested on
-macOS 27. It needs these Homebrew packages:
-
-    brew install vulkan-loader molten-vk
-
-The build is not signed. After unpacking, clear the download flag once:
-
-    xattr -dr com.apple.quarantine <this folder>
-
-Put your own copy of the game in assets/ - see assets/PUT_YOUR_GAME_HERE.txt.
-
-The game opens its launcher. Choose a preset or change a setting, then press PLAY.
-The first PLAY prepares the game for this Mac. It translates the game's code from your
-copy and compiles it, and the launcher shows the progress. This needs Apple's Command Line Tools.
-When they are missing, macOS offers to install them, and the game waits for the install.
-EOF
-    rm -f "$name.zip"
-    ditto -c -k --norsrc --noextattr --keepParent "$stage" "$name.zip"
-    echo "wrote $name.zip ($(du -h "$name.zip" | cut -f1))"
+    sdk="$(cat "$build/sdk_dir.txt")"
+    # on a line of its own: inside the next command a failure would not stop the script
+    compiler="$(uv run "$sdk/tools/macos/build_compiler.py")"
+    rm -rf "$stage"
+    uv run "$sdk/tools/macos/package_app.py" "$build" --program "$EXE" \
+        --name "The Sims Bustin' Out" --identifier io.github.julian-perge.bustinout-recomp \
+        --version "${tag#v}" --configs config --compiler "$compiler" --out "$stage"
+    cp README.md "$stage/"
+    cp tools/release/recomplauncher-macos.json "$stage/recomplauncher.json"
+    rm -f "$zip"
+    ditto -c -k --norsrc --noextattr "$stage" "$zip"
+    echo "wrote $zip ($(du -h "$zip" | cut -f1))"
 }
 
 if [ "${1:-}" = "macos" ] || { [ $# -eq 0 ] && [ "$(uname -s)" = "Darwin" ]; }; then
-    package_macos
+    package_macos "${2:-v0.0.0-jp.0}"
     exit 0
 fi
 if [ "${1:-}" = "mingw" ] || { [ $# -eq 0 ] && [ "${MSYSTEM:-}" = "UCRT64" ]; }; then
@@ -125,7 +109,7 @@ if [ "${1:-}" = "windows" ]; then
     exit 0
 fi
 if [ $# -gt 0 ] && [ ! -d "$1" ]; then
-    echo "usage: ./release.sh [windows | mingw | macos | <folder of a linux-release build>]"
+    echo "usage: ./release.sh [windows | mingw | macos [<tag>] | <folder of a linux-release build>]"
     exit 1
 fi
 
