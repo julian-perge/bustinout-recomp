@@ -42,7 +42,7 @@ The app keeps `settings.toml` in `recompdata` with RecompLauncher and in
 
 ## What was tested
 
-The Mac tests used macOS 15.6.1 and 27.3.1. On a clean 27.3.1 system without developer tools,
+The clean Mac tests used macOS 15.6.1 and 27.3.1. On a clean 27.3.1 system without developer tools,
 RecompLauncher installed a test app and set up the game. The game saved and
 loaded a household. After an update it loaded the same save, and the settings were unchanged.
 
