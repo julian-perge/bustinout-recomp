@@ -139,21 +139,46 @@ Mac can check that, so run `check` there before a release.
 
 ## The listing on RecompLauncher
 
-[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/main/tools/launcher/README.md#fill-in-the-submit-form)
-has the fields and the picture sizes of the submit form. These are the feature boxes of this game.
-Change a row when a release changes what it shows.
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form. The scan in step 5 needs an SDK
+that includes [XboxXBERecomp #166](https://github.com/julian-perge/XboxXBERecomp/pull/166).
 
-| Box | Tick | What showed it |
-|---|---|---|
-| Widescreen, 4K | yes | v0.1.0-jp.3 on a 3840x2160 display, 2026-12-26 |
-| 60 FPS, 120 FPS and up, Unlocked frame rate | yes | v0.1.0-jp.3: the game clock moved 11 minutes in 14 seconds at 60 fps, at 144 fps on Windows and at 379 fps without a cap on Linux, 2026-12-26. Above 60 the player sets it in the F1 panel |
-| HDR | yes | v0.1.0-jp.3: the log says that the swap chain is HDR10 on an HDR display. Windows with Direct3D 12 only. The game itself is not HDR |
-| Local multiplayer, Co-op, Split-screen | yes | a macOS build of the same commit with two test controllers: the second controller joined and moved its own Sim on a split screen, 2026-12-26. It needs two saved families |
-| Controller support, Keyboard and mouse | yes | [the controls](../../README.md#controls) |
-| Texture packs | yes | v0.1.0-jp.3 on Windows drew a pack of 169 changed textures, 2026-12-26. [Windows only](../../docs/windows.md#texture-packs) |
-| Cheats | yes | the same macOS build: the game took two of its codes from the controller, and its cheat flags changed with each. What each cheat does is not tested, nor the Cheats rows of the F1 panel, 2026-12-26 |
-| Ultrawide | no | a wider screen gets a 16:9 picture with bars |
-| Online play, DLSS or FSR, Mod support, Gyro aiming | no | the port has none of them |
+For v0.1.0-jp.4, leave a box open until a run on that system's release file shows the feature.
+Replace **open** with the date and result of that run before ticking the box.
+**No** means the feature is unavailable on that system.
+
+| Box for v0.1.0-jp.4 | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Widescreen, 4K | open | open | open |
+| 60 FPS | open | open | open |
+| 120 FPS and up | open | open | open |
+| Unlocked frame rate | open | open | open |
+| HDR | open | No | No |
+| Local multiplayer, Co-op, Split-screen | open | open | open |
+| Controller support | open | open | open |
+| Keyboard and mouse | open | open | open |
+| Texture packs | open | No | No |
+| Cheats | open | open | open |
+| Ultrawide | No | No | No |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
+
+### Earlier runs on 2026-12-26
+
+These runs from [#158](https://github.com/julian-perge/bustinout-recomp/pull/158) were on
+the **v0.1.0-jp.3 release files**. Above 60 fps, the tester used the F1 panel.
+
+| Box | What the run showed |
+| --- | --- |
+| Widescreen, 4K | The game ran on a 3840 x 2160 display. |
+| 60 FPS, 120 FPS and up, Unlocked frame rate | The clock advanced 11 minutes in 14 seconds at 60 and 379 fps on Linux and 144 fps on Windows. The 379 fps run had no limit. |
+| HDR | On Windows with Direct3D 12, the log showed an HDR10 swap chain on an HDR display. The game itself draws in SDR. |
+| Texture packs | On Windows, the game drew a [pack of 169 changed textures](../../docs/windows.md#texture-packs). |
+
+A **modified Mac build** of the v0.1.0-jp.3 commit added a second test controller.
+With two saved families, the second player joined and moved a separate Sim on a split screen.
+The game also accepted two cheat codes from a controller and changed the cheat flags.
+That run did not check the effects of the cheats or the F1 rows.
+Check the [controls](../../README.md#controls) on each release file before ticking either input box.
 
 The port has no anti-aliasing setting. A render resolution of 200% smooths the edges, and 16x is the
 texture filtering.
