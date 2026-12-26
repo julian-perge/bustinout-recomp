@@ -19,7 +19,7 @@ own launcher.
 | `anisotropic_filtering` | Graphics | `0` is as the game asks (default), else `2`, `4`, `8`, `16` |
 | `renderer` | Graphics | Windows only: `d3d12`, `d3d11`, `vulkan` ([windows.md](windows.md#renderer)) |
 | `custom_textures`, `dump_textures`, `texture_dump_format` | Graphics | Windows only: [windows.md](windows.md#texture-packs) |
-| `audio_output` | Audio (Speakers) | `0` automatic (default), `1` stereo, `2` 5.1 surround, `3` mono |
+| `audio_output` | Audio (Speakers) | `0` automatic (default), `1` stereo, `2` 5.1 surround, `3` mono. 5.1 surround works on Windows only. Linux and macOS have `0` stereo (default) and `3` mono |
 | `keyboard_mouse` | Controls | `true` (default): the keyboard and the mouse play as the first controller. `false` turns both off while a controller is connected. With no controller the keyboard always plays |
 | `mouse_camera` | Controls | the speed of the mouse camera in percent: 25 to 300, default `100`. No preset sets it |
 | `skip_launcher` | Launcher | `true` starts straight into the game. Hold Shift, or Back on a controller, while the game starts to see the launcher again |
