@@ -71,7 +71,7 @@ uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --draft \
     --windows-zip SimsBustinOut-v0.1.0-jp.2-windows-x64.zip
 ```
 
-`--macos-zip` takes a zip that `./release.sh macos` made on a Mac after `tools/check_macos.sh all`
+`--macos-zip` takes a zip that `./release.sh macos <tag>` made on a Mac after `tools/check_macos.sh all`
 passed there, so a release made on Linux can carry the macOS zip too.
 
 `publish --only linux` or `--only windows` makes a release of that one system. It holds the package
@@ -103,18 +103,32 @@ that the SDK downloads, so the next run does not download 1.2 GB again.
 
 ## RecompLauncher
 
-The Linux and the Windows package each hold a `recomplauncher.json` beside the program.
+The Linux, the Windows and the macOS package each hold a `recomplauncher.json` beside the program.
 RecompLauncher reads it to set the game up, to show the settings and to back up the saves.
-`release.sh` and `release.bat` copy it from `recomplauncher-linux.json` and
-`recomplauncher-windows.json`. The settings that work on Windows only are in the Windows file only.
+`release.sh` and `release.bat` copy it from `recomplauncher-linux.json`,
+`recomplauncher-windows.json` and `recomplauncher-macos.json`. The settings that work on Windows
+only are in the Windows file only.
 
-- `check` runs `sdk/tools/launcher/check_file.py` on both packages. The README of that folder lists
+- `check` runs `sdk/tools/launcher/check_file.py` on these packages. The README of that folder lists
   its rules. It also refuses an executable that does not hold an option of `start.args` or
   `prepare.args`, such as one from before the setup step.
 - Keep the number and the order of the `saves` entries after a release. The launcher restores a
   backup by the position of each entry.
 - The launcher chooses the file of a release by its name. `package` therefore names the files
-  `SimsBustinOut-<tag>-windows-x64.zip` and `SimsBustinOut-<tag>-linux-x64.tar.zst`.
+  `SimsBustinOut-<tag>-windows-x64.zip`, `SimsBustinOut-<tag>-linux-x64.tar.zst` and
+  `SimsBustinOut-<tag>-macos-arm64.zip`.
+
+## The macOS zip
+
+The zip holds `SimsBustinOut.app`, `recomplauncher.json` and `README.md`. The app needs no Homebrew
+and no developer tools on the player's Mac. It carries its own compiler and MoltenVK, and
+`sdk/tools/macos/package_app.py` packs it. The compiler is built from LLVM's source on the first run
+of `./release.sh macos`, which takes about 10 minutes, and is kept in `~/.cache/xbe-recomp`.
+
+The app has an ad hoc signature, because this project has no Apple Developer ID. RecompLauncher
+starts such an app without a question. After a download with a browser, macOS asks the player to
+allow it in System Settings. `check` refuses a zip whose app was changed after the signing. Only a
+Mac can check that, so run `check` there before a release.
 
 ## The MinGW zip
 
@@ -185,5 +199,5 @@ To move the floor, change these together: the base image of `Containerfile.linux
 | `macos-files.txt`, `linux-files.txt`, `windows-files.txt`, `mingw-files.txt` | the names in each package |
 | `linux-needed.txt` | the libraries that the Linux executable loads |
 | `windows-imports.txt`, `mingw-imports.txt` | the DLLs that the exe of each Windows package imports |
-| `recomplauncher-linux.json`, `recomplauncher-windows.json` | what RecompLauncher reads in each package |
+| `recomplauncher-linux.json`, `recomplauncher-windows.json`, `recomplauncher-macos.json` | what RecompLauncher reads in each package |
 | `Containerfile.linux` | the image of the Linux x64 build, at the floor of the Linux package |
