@@ -32,5 +32,5 @@
     "Name the 7 crt_* math functions that config/game.toml still has at 0"
   ],
   "tags": ["xbox", "static-recomp", "xbe", "xdk-5558", "d3d12", "vulkan", "sdl3"],
-  "notes": "The SHA-1 is that of the retail default.xbe. The title ID is 0x45410043, and only the USA release is supported. The checks load a household on Windows, Linux and macOS. Saving and reloading worked on Windows and Linux. The tests ran with a virtual controller and without sound. macOS has no package yet and is built from source. A picture wider than 16:9 is not supported yet, and nobody has played the game to its end on this build."
+  "notes": "The SHA-1 is that of the retail default.xbe. The title ID is 0x45410043, and only the USA release is supported. The checks load a household on Windows, Linux and macOS. Saving and reloading worked on all three systems with test packages. The tests ran with a virtual controller and without sound. The macOS package starts with v0.1.0-jp.4 and needs Apple Silicon and macOS 12 or newer. A picture wider than 16:9 is not supported yet, and nobody has played the game to its end on this build."
 }

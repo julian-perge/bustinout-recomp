@@ -7,15 +7,24 @@ Linux and macOS. The game's x86 code is translated to C++ ahead of time with the
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
 
-You need your own copy of the disc. The downloads hold **no game files**: the setup reads your
-disc and builds the game's code on your computer.
+You need your own USA disc for the original Xbox. The downloads hold **no game files**.
+Setup reads your disc and builds the game's code on your computer.
+
+**Which version do I need?** The Mac file and the frame rates above 60 in RecompLauncher start
+with **v0.1.0-jp.4**. Check the version on the
+[releases page](https://github.com/julian-perge/bustinout-recomp/releases).
+If the newest version is v0.1.0-jp.3, wait for v0.1.0-jp.4 to play on a Mac.
+For v0.1.0-jp.3 on Windows or Linux, follow the
+[README for that version](https://github.com/julian-perge/bustinout-recomp/blob/v0.1.0-jp.3/README.md).
 
 ## Play with RecompLauncher
 
-[RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
-from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
-controller, hold its Menu button for one second before step 3 and let go. That opens Big Picture
-mode.
+Use [RecompLauncher](https://recomplauncher.com) on Windows, Linux or an Apple Silicon Mac
+(v0.1.0-jp.4 or newer). It sets up the game from your disc and handles updates.
+On a Mac, installing this way skips the **Open Anyway** steps below.
+
+Use a mouse and keyboard for steps 1 and 2. To finish with a controller, hold its Menu button
+for one second before step 3 and let go. That opens Big Picture mode.
 
 1. Install RecompLauncher and open its **Library**.
 2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/bustinout-recomp` and choose
@@ -27,8 +36,7 @@ mode.
    the Library first. You do not have to install that game.
 3. Choose **Play**, then **Choose File**, and select your
    [disc image](https://github.com/julian-perge/bustinout-recomp/blob/master/README.md#the-disc).
-4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
-   build took 11 to 26 seconds on the test computers.
+4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it.
 5. When the launcher says "Ready to Play", choose **Play**.
 
 Keep the disc image where it is, because the game reads it each time you play.
@@ -38,7 +46,7 @@ Keep the disc image where it is, because the game reads it each time you play.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
-  second. Then choose **Quit**. With a keyboard, press Alt+F4.
+  second. Then choose **Quit**. On Windows and Linux you can also press Alt+F4.
 - **On a GNOME desktop**, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when
   the game closes. Press Alt+Tab to bring it back.
 
@@ -53,44 +61,70 @@ supported.
 
 ### What your computer needs
 
-| | Windows | Linux |
-| --- | --- | --- |
-| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12 and newer distributions |
-| Processor | 64-bit Intel or AMD processor with SSE4.2 and POPCNT | 64-bit Intel or AMD processor with SSE4.2 and POPCNT |
-| Graphics card | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 |
-| Memory | Tested with 8 GB | Tested with 16 GB |
-| Free space | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB |
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12 or newer, such as Ubuntu 22.04 or Debian 12 | macOS 12 or newer |
+| Processor | Intel or AMD with SSE4.2 and POPCNT | Intel or AMD with SSE4.2 and POPCNT | Apple Silicon |
+| Graphics | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 | Metal. Tested on an M2 Pro |
+| Memory | Tested with 8 GB | Tested with 16 GB | Tested with 8 GB in a virtual machine |
 
-Nobody has looked for the slowest computer that runs the game.
-[docs/windows.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md) and
-[docs/linux.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md)
-have the details of each package.
+On Windows and Linux, leave 1 GB free after installation for setup. A full disc image takes
+another 7.8 GB on any system. Nobody has looked for the slowest computer that runs the game.
+
+See the package details for
+[Windows](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md),
+[Linux](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md) and
+[macOS](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md).
 
 ## Play without RecompLauncher
 
-1. Download the package for your system from the
-   [latest release](https://github.com/julian-perge/bustinout-recomp/releases/latest) and unpack it.
+### Windows and Linux
 
-   | System | Package |
-   | --- | --- |
-   | Windows | `SimsBustinOut-<version>-windows-x64.zip` |
-   | Linux | `SimsBustinOut-<version>-linux-x64.tar.zst` |
-   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md) |
+1. Open the [releases page](https://github.com/julian-perge/bustinout-recomp/releases).
+   Download and unpack `SimsBustinOut-<version>-windows-x64.zip` on Windows or
+   `SimsBustinOut-<version>-linux-x64.tar.zst` on Linux.
+2. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux.
+3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc.
+   You can also drop the disc image on the window or put it in `assets` before you start.
+4. Choose a preset or change individual settings, then press **PLAY**. The first PLAY builds
+   the game code from your disc. The package includes the compiler.
 
-2. Start `SimsBustinOut.exe` on Windows or `./SimsBustinOut` on Linux. The game's own launcher
-   opens.
-3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc. You can also
-   drop the disc image on the window, or put it in the `assets` folder of the package before you
-   start.
-4. Choose a preset (Recommended, Original Xbox or Steam Deck), or change single settings, then
-   press **PLAY**.
+Your saves are in `hdd/E` beside the program. To quit, press Alt+F4.
 
-The first PLAY builds the game code from your disc, and the launcher shows the progress. Windows
-and Linux packages hold the compiler for it. On macOS the first start asks macOS to install the
-Command Line Tools when they are missing. Later starts build nothing. The launcher asks before it
-starts a disc of another release.
+### Mac with Safari
 
-Your saves are in `hdd/E` beside the program. To quit on Windows or Linux, press Alt+F4.
+The Mac file comes with v0.1.0-jp.4 and every later release. These pictures show macOS 27.3.1.
+Apple cannot verify this app. Continue only if you trust the download.
+
+1. On the [releases page](https://github.com/julian-perge/bustinout-recomp/releases),
+   choose `SimsBustinOut-<version>-macos-arm64.zip`. Allow the download in Safari.
+   Safari unpacks the zip into **SimsBustinOut-v0** in **Downloads**.
+2. Open that folder and double-click **SimsBustinOut**. When you see **"SimsBustinOut" Not
+   Opened**, choose **Done**.
+
+   ![SimsBustinOut Not Opened. Choose Done.](https://raw.githubusercontent.com/julian-perge/bustinout-recomp/master/docs/images/mac-not-opened.png)
+
+3. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security**.
+   Choose **Open Anyway** beside the message that "SimsBustinOut" was blocked.
+
+   ![Open Anyway beside the blocked app in Privacy & Security](https://raw.githubusercontent.com/julian-perge/bustinout-recomp/master/docs/images/mac-open-anyway.png)
+
+4. Choose **Open Anyway** again and enter your Mac password. The game's own launcher opens.
+
+   ![Open SimsBustinOut? Choose Open Anyway.](https://raw.githubusercontent.com/julian-perge/bustinout-recomp/master/docs/images/mac-confirm.png)
+
+5. Choose **Change**, then **Disc image...**. Select your disc image and press **PLAY**.
+   The app includes the compiler. The first build took about 35 seconds on a clean Mac.
+
+Keep the disc image where it is. Next time, open **SimsBustinOut** directly.
+Your saves are in `~/Library/Application Support/SimsBustinOut/hdd/E`.
+To open that folder in Finder, choose **Go**, then **Go to Folder...** and paste the path.
+
+### Save and load your first Sim
+
+Choose **Bust Out** and an empty slot. Name your Sim, choose the check mark in Create-a-Sim
+and confirm **Yes** to save. Next time, choose **Continue**, select that slot and confirm your
+Sim again. On a keyboard, press Enter for Start, use the arrow keys to move and Space to select.
 
 ## Status
 
@@ -101,7 +135,7 @@ that can be played.
 | --- | --- |
 | Windows | 2026-12-25, Windows 11 with an RTX 3090 Ti: RecompLauncher installed test packages in Windows Sandbox, set the game up from the disc and updated it. A new game was saved, closed and loaded again. The check on the PC itself loads a household in the Vulkan renderer and in the Direct3D 12 renderer. |
 | Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650: the same path through RecompLauncher, with its controller buttons, and `tools/check_linux.sh` loads a household. |
-| macOS | 2026-12-05, on an M2 Pro: a new game reaches a loaded household, and each button, stick and trigger of a gamepad arrives in the game. |
+| macOS | Tested on macOS 15.6.1 and 27.3.1. On a clean 27.3.1 Mac, RecompLauncher installed a test app, built the game, loaded a save and kept it through an update. |
 
 Those runs used a virtual controller or the keyboard, and the sound was off. Nobody has tested a
 real controller, the sound, a long play session, an AMD card or a Steam Deck on this build. Known
@@ -148,17 +182,22 @@ the keyboard always plays. **Mouse camera speed** sets how fast the camera follo
 
 ## Settings
 
-RecompLauncher shows the settings on the game's page. The game's own launcher does not open then.
+In RecompLauncher, open **Game Settings** on the game's page. From v0.1.0-jp.4,
+**Frame rate limit** under **Display** offers 30, 60, 120 and **Your display's rate**.
+Windows and Linux also offer 144, 240 and **No limit**. V-Sync can keep the game at your
+display's rate. The [clock and camera tests](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/frame-rate.md)
+show how the game plays at different limits.
 
 **The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
 Display, Graphics, Audio, Controls and Launcher, and three presets that set many settings at once:
 Recommended, Original Xbox and Steam Deck. When your disc is chosen, the launcher takes its logo,
 its background, a loading picture and its colours from the disc. The repository and the release hold
 none of them, so the launcher has a plain look until a disc is chosen.
-PLAY saves the settings to `settings.toml` beside the game. Under RecompLauncher that file is in
-`recompdata`. To start straight into the game,
-turn on **Skip the launcher** on the Launcher page. Hold Shift, or Back on a controller, while
-the game starts to see the launcher again.
+PLAY saves `settings.toml` beside the game on Windows and Linux. On a Mac it goes in
+`~/Library/Application Support/SimsBustinOut`. RecompLauncher keeps it in `recompdata`
+on all three systems. In the game's own launcher, turn on **Skip the launcher** to
+start straight into the game. Hold Shift, or Back on a controller, while the game starts
+to see the launcher again.
 
 **F1** opens the settings panel in the game. **Apply** uses the rows at once, and **Save** also
 writes them to `settings.toml`.

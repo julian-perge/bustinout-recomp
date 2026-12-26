@@ -2,45 +2,32 @@
 
 ## What you need
 
-- A Mac with Apple Silicon and macOS 12 or newer. The port was tested on macOS 27.
-- The Vulkan loader and MoltenVK from Homebrew: `brew install vulkan-loader molten-vk`.
-- Apple's Command Line Tools, for the first PLAY. When they are missing, macOS offers to install
-  them, and the game waits for the install.
-- Your own disc image of the game.
+- A Mac with Apple Silicon. The app declares macOS 12 as its minimum.
+- Your own disc image of the USA release for the original Xbox (EA-067).
 
-The build is native arm64: Vulkan on Metal through MoltenVK, and SDL3. It uses no Wine, no
-virtual machine and no Rosetta.
+The Mac package starts with v0.1.0-jp.4. It includes the compiler and MoltenVK, which runs
+Vulkan graphics through Metal. You need no developer tools or Homebrew.
 
-## Get the game
+## First start
 
-Release [v0.1.0-jp.2](https://github.com/julian-perge/bustinout-recomp/releases/tag/v0.1.0-jp.2)
-has no macOS package. Build the game from source:
+Follow the [RecompLauncher steps](../README.md#play-with-recomplauncher) to install the game,
+choose your disc and set up the game. RecompLauncher leaves the game without a download mark,
+so macOS skips the warning about the game.
 
-```
-brew install cmake ninja vulkan-loader vulkan-headers molten-vk
-./build.sh
-./out/build/macos-release/SimsBustinOut
-```
+If you download the zip in Safari, follow the [five steps with pictures](../README.md#mac-with-safari).
+The app has no Apple Developer ID. On macOS 27.3.1, we had to approve the app
+only the first time we opened it. The first **PLAY** built the code from the disc in about 35 seconds.
+Keep the disc image in place for later starts.
 
-[building.md](building.md) has the steps before that (the clone and the disc).
-`./release.sh macos` packs `SimsBustinOut-macos-arm64.zip` from that build, the package that a
-player gets: the executable, the `compiler` folder, `assets/` and `READ_ME_FIRST.txt`.
+## Find your saves
 
-## The download mark
+| How you installed the game | Where to look |
+| --- | --- |
+| RecompLauncher | In the game's folder, open `recompdata/hdd/E`. **Game Settings**, then **Open** beside **Saves**, takes you to the parent folder. |
+| Safari | In Finder, choose **Go**, then **Go to Folder...** and paste `~/Library/Application Support/SimsBustinOut/hdd/E`. |
 
-The package is not signed, and macOS marks an unpacked download. Clear the mark once:
-
-```
-xattr -dr com.apple.quarantine <the unpacked folder>
-```
-
-While the mark is there, the game names this command.
-
-## The first PLAY
-
-The package holds no game code. The first PLAY translates the game's code from your disc and
-compiles it with the clang of Apple's Command Line Tools. The launcher shows the progress. A
-quit or a kill in the middle keeps the compiled files, and the next start carries on.
+The app keeps `settings.toml` in `recompdata` with RecompLauncher and in
+`~/Library/Application Support/SimsBustinOut` when you open the app yourself.
 
 ## Limits
 
@@ -49,19 +36,16 @@ quit or a kill in the middle keeps the compiled files, and the next start carrie
 - The game code was written for x86, which keeps the order of memory writes between threads.
   arm64 does not. A rare threading fault that the Windows and Linux builds cannot have is
   possible.
-- The build is for Apple Silicon. Intel Macs are not tested.
 
 ## What was tested
 
-`tools/check_macos.sh` proves the port on the Mac it runs on.
-[building.md](building.md#toolscheck_macossh) lists what each mode proves. On 2026-12-05, on an
-M2 Pro, `household` and `pad` passed: a new game reached a loaded household at 1831 to 2030
-draws per frame, and 35 of 35 states of an SDL gamepad arrived in the game.
+The Mac tests used macOS 15.6.1 and 27.3.1. On a clean 27.3.1 system without developer tools,
+RecompLauncher installed a test app and set up the game in 39 seconds. The game saved and
+loaded a household. After an update it loaded the same save, and the settings were unchanged.
 
-A real controller, on the old SDK base: an Xbox Elite Series 2 controller, paired over
-Bluetooth, needed no mapping file. The game opened it as controller 1, and the 24 controls of
-the Xbox pad that the game reads arrived from it.
+On 2026-12-05, the household and controller checks passed on an M2 Pro. The game received
+all 35 states of a virtual controller. [building.md](building.md#toolscheck_macossh) describes
+the checks. An Xbox Elite Series 2 worked over Bluetooth on the old SDK.
 
-Not tested: saving and reloading, long play sessions, the cheats. Nobody has confirmed that the
-sound can be heard: the check runs are muted. [performance.md](performance.md) has the frame
-rates and the sound capture.
+Nobody has checked a physical controller, audible sound or a long play session with the new
+package. See [performance.md](performance.md) for frame rates and the sound capture.

@@ -1,20 +1,23 @@
-# Release notes
+# The Sims: Bustin' Out v0.1.0-jp.4
 
-This release works with [RecompLauncher](https://recomplauncher.com) on Windows and Linux. The
-[README](https://github.com/julian-perge/bustinout-recomp#readme) has the steps, the disc that you
-need and what your computer needs.
+You need your own USA disc for the original Xbox. The
+[README](https://github.com/julian-perge/bustinout-recomp#readme) has the setup steps for
+Windows, Linux and macOS.
 
-## What is new since v0.1.0-jp.2
+## What is new since v0.1.0-jp.3
 
-- RecompLauncher installs the game, sets it up from your disc and updates it. The game's settings
-  are on its page there.
-- When RecompLauncher started the game, a controller can quit it. Press both sticks in and hold
-  them for one second, then choose **Quit**. Save in the game first.
-- Without RecompLauncher, the game opens a launcher of its own. You choose your disc and the
-  settings there.
-- A disc image that `extract-xiso` made works too.
-- The aspect ratio is a setting. On Windows, HDR is one too.
-- With Direct3D 12, the game keeps its compiled shaders for the next start.
+- This is the first version with a Mac package. It needs Apple Silicon and macOS 12 or newer.
+  The compiler comes with the app. Install through [RecompLauncher](https://recomplauncher.com)
+  or follow the [Safari steps with pictures](https://github.com/julian-perge/bustinout-recomp/blob/master/README.md#mac-with-safari).
+- In v0.1.0-jp.4, RecompLauncher offers 120 fps and **Your display's rate** alongside
+  30 and 60 fps. Windows and Linux also offer 144, 240 and **No limit**.
+- The camera zooms at the same speed at different frame rates. At 60 fps it moves as before.
+
+## Where to find your saves
+
+With RecompLauncher, open `recompdata/hdd/E` in the game's folder on any system.
+Without it, open `hdd/E` beside the program on Windows or Linux. On a Mac, use
+`~/Library/Application Support/SimsBustinOut/hdd/E`.
 
 ## Keep your saves from v0.1.0-jp.2
 
@@ -26,7 +29,7 @@ starts for the first time after the setup. To open that folder, choose **Game Se
 game's page, then **Open** in the row **Saves**. Copy your saves before you save a new game, because
 the copy can replace a save in the same slot.
 
-Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new program.
+Without RecompLauncher, copy the old `E` folder into the new `hdd` folder listed above.
 
 ## Known limits
 
@@ -37,9 +40,9 @@ Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new progra
 - On a GNOME desktop, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when the game
   closes. Press Alt+Tab to bring it back.
 - Texture packs and HDR work on Windows only.
-- There is no macOS package.
+- macOS draws no point sprites.
 
-## What nobody has tested
+## What nobody has tested with v0.1.0-jp.4
 
 - A real controller. The tests used a virtual one.
 - The sound. The tests ran without it.
