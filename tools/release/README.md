@@ -42,12 +42,7 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
    delete leaves no tag, so the next run can use the same tag. `publish` refuses a tag that has a
    release already, a draft too.
 
-5. Scan the published files with VirusTotal, and send or update
-   [the listing](#the-listing-on-recomplauncher):
-
-   ```
-   uv run sdk/tools/launcher/virustotal.py out/dist/v0.1.0-jp.2/*.zip out/dist/v0.1.0-jp.2/*.tar.zst
-   ```
+5. Send or update [the listing](#the-listing-on-recomplauncher).
 
 Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
 tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
@@ -139,9 +134,8 @@ Mac can check that, so run `check` there before a release.
 
 ## The listing on RecompLauncher
 
-[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
-has the fields and the picture sizes of the submit form. The scan in step 5 needs an SDK
-that includes [XboxXBERecomp #166](https://github.com/julian-perge/XboxXBERecomp/pull/166).
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/7afe7b416eeeab48217c975235d3a88637b4eaa9/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form.
 
 Leave a box **open** until a run on that system's release file shows the feature.
 Replace **open** with the result of that run before ticking the box.
