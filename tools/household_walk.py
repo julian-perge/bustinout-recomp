@@ -713,13 +713,12 @@ def sound_rate(bridge: Bridge) -> float:
 def shot_rate(bridge: Bridge) -> float:
     rates: list[float] = []
     for _ in range(5):
-        shot = bridge.call("wait", "--until", f"{SHOT_HOLD}>=66", "--frames", "7200")
-        at = time.monotonic()
-        if shot["matched"] is not True:
+        if not bridge.matched("wait", "--until", f"{SHOT_HOLD}>=66", "--frames", "7200"):
             raise WalkError("the camera of the vehicle trip started no new shot in 7200 frames")
+        first, first_at = counter(bridge, SHOT_HOLD)
         time.sleep(0.5)
         left, left_at = counter(bridge, SHOT_HOLD)
-        rates.append((shot["value"] - left) / (left_at - at))
+        rates.append((first - left) / (left_at - first_at))
     return statistics.median(rates)
 
 
