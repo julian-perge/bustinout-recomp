@@ -336,7 +336,8 @@ script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 ### tools/check_docs.py
 
 `uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
-exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
+exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
+that [deviations.md](deviations.md) names each function that `src/game/hooks.cpp` replaces. With
 `--external` it fetches each http link too.
 
 ### Merge gate

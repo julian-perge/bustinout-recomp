@@ -1,5 +1,8 @@
 # Frame rate and game speed
 
+[deviations.md](deviations.md) has the rule for frame rates above 60 fps, and the list of what the
+port changes and of what still runs faster.
+
 ## Does a higher frame rate speed up the game?
 
 The clock in the game kept the same pace within the precision of the readings on 2026-12-26.

@@ -311,7 +311,8 @@ Research write-ups. The ones marked "history" at their top were made on the old 
   [widescreen-flag](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/widescreen-flag.md),
   [ultrawide](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/ultrawide.md)
 - The game: [frame-rate](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/frame-rate.md),
-  [cheats](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/cheats.md)
+  [cheats](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/cheats.md),
+  [deviations](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/deviations.md)
 
 ## Legal
 

@@ -1,0 +1,96 @@
+# Where the port changes the original game
+
+The port runs the game's own code, recompiled from the disc. This file lists each place where
+the port changes what that code does, the rules that decide such a change, and the known
+differences that nobody has changed yet. The addresses are those of `default.xbe`.
+
+The runtime that stands in for the console's hardware and system software is not listed here.
+See [sdk.md](sdk.md) for it.
+
+## The rules
+
+Julian set these rules on 2026-12-28, after the report
+[#176](https://github.com/julian-perge/bustinout-recomp/issues/176).
+
+1. **A higher frame rate makes the picture smoother. It changes no speed.** Everything takes
+   the time that it takes on the console at 60 Hz. A PAL disc has 50 Hz as its reference. The
+   port was tested with the NTSC disc only.
+2. **The kind of code decides how it keeps its speed.**
+   - Code that multiplies by the frame time at `[0x30AAD4]` stays as it is. It is smooth at
+     every frame rate.
+   - Code that moves something by a fixed step in each frame gets its step scaled by the frame
+     time. The motion stays smooth. The arithmetic then differs slightly from the console's.
+   - Code that counts frames for something that is on or off runs on a tick of 60 Hz. Examples
+     are a blink, a timer, a chance in each frame and the clock of a script.
+3. **What the original game does at 60 Hz stays**, also when a player reports it as a fault.
+   It changes only when evidence shows that the original game does something else. Evidence for
+   the Xbox game is its code in Ghidra. A run of the GameCube version in an emulator supports a
+   claim and does not prove it.
+4. **Each change gets a row in this file**, in the pull request that makes the change.
+   `tools/check_docs.py` fails when `src/game/hooks.cpp` replaces a function that this file
+   does not name.
+
+One alternative was not chosen: to run the game's logic at a fixed 60 Hz and let the renderer
+draw the frames in between. It needs no fix for each function and keeps the console's
+arithmetic. It is a large renderer project, and it adds up to 17 ms of delay to each input.
+
+## Changes to the game's own code
+
+| Function | The original game | The port | Switch |
+| --- | --- | --- | --- |
+| `sub_001232F0`, `sub_00123430`: the frame step | Counts the time of a frame in whole ticks of 1/60 s, with at least one tick, and averages three frames. A frame shorter than 16.7 ms still moves the world by 1/60 s, so the game runs faster above 60 fps | Counts ticks of 1 ms, so the world moves by the time that passed. The ceiling of 0.25 s for one frame stays. The average of three frames is gone | `SIMSBO_NO_STEP=1` runs the original |
+| `sub_00124C40`, when the camera zoom `sub_00015510` calls it | The zoom moves the camera by the stick's value once in each frame | The stick's value is scaled by the frame time, so a hold zooms as far as at 60 fps. Below 60 fps the zoom is faster than on the console at that frame rate | `SIMSBO_NO_STEP=1` also turns the scale off |
+| `sub_001287C0`: the aspect of the picture | Returns 4:3 or 16:9 | Returns the chosen aspect, or the shape of the output, to the 10 call sites that build a projection. This is active only with the test switch `SIMSBO_HORPLUS` and the setting `ultrawide`. Otherwise the original runs | `SIMSBO_NO_WIDE=1` runs the original |
+
+[frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
+[camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the
+measurements of the zoom. [ultrawide.md](ultrawide.md) explains the aspect.
+
+## Changes to library code inside the XBE
+
+The game's executable contains code of the Xbox development kit. The port replaces three of
+its functions, because a PC has no such hardware or does not need the work.
+
+| Function | The original | The port | Switch |
+| --- | --- | --- | --- |
+| `D3DDevice_InsertCallback` at `0x24D030` | Writes a callback into the list of commands for the graphics chip. The chip's interrupt runs the callback later | Runs the callback at once | None |
+| `sub_001017BD`: the media check | Asks the DVD drive for signed data of the disc, and returns to the dashboard when the answer is wrong | Reports success. A disc image has no such data ([xbe-redump.md](xbe-redump.md)) | None |
+| `sub_00271F52`: `XGSpliceVertexShaders` | The game asks it to optimize each joined vertex shader | The optimizer is skipped. It stalled the first frame of each new place by 30 to 200 ms ([performance.md](performance.md)) | `SIMSBO_SPLICE_OPTIMIZE=1` runs the original |
+
+## Known differences that nobody has changed yet
+
+These functions count frames, so they run faster above 60 fps. Each one breaks rule 1 until its
+fix is merged. Then its row moves to the first table. "Run" means that a run of the port
+measured the rate at both frame rates. "Read" means that the rate comes from the code only.
+
+| What a player sees | Function | At 60 fps | At 220 fps | Fix by rule 2 | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| The cursor of the name keyboard blinks | `0x0CAE80` adds 1 in each draw and shows the cursor for 10 of 20 | 3 blinks a second | 11 | Tick | Run |
+| The icons of goals and rewards turn | `0x0D2970` adds 6 degrees in each draw | 1 turn a second | 3.7 | Scaled step | Read |
+| The camera cuts between shots on a vehicle trip | `0x0C30B0` holds a shot for 72 frames, then has a chance of 1 in 120 in each frame | About 3.2 s for a shot | About 0.9 s | Tick | Read |
+| The camera follows the vehicle | `0x0C30B0` closes 2.75% to 4% of the distance in each frame | As designed | 3.7 times as fast | Scaled step | Read |
+| The daylight changes on a trip | `0x0C5200` adds 1/900 in each frame | 15 s | 4 s | Scaled step | Read |
+| The clock of the sound scripts | `0x2041D0` adds 1 in each frame | 60 a second | 212 at 212 fps | Tick | Run |
+
+The report also names pulses of the cross pad buttons on the HUD. No run has shown them, and no
+cause is known. The HUD is a Flash movie that runs on real milliseconds (`0x10A9A0`).
+
+Other functions read the frame counter at `[0x35D22C]`. Nobody has read them for this list.
+
+## Original behaviour that stays
+
+| What a player sees | Why it happens | Status |
+| --- | --- | --- |
+| A jukebox or a stereo starts another song after the camera moved so far away that the music fell silent | `0x1F72D0` stops the music stream when its volume reaches 0. A sound script that waits for the music then goes on, and it can choose a song again | Read in the engine's code. Nobody decoded the script of the jukebox. It does not depend on the frame rate. A capture of the original game is planned |
+| A jukebox or a stereo starts another song each time the pause menu closes | `0x1F28C0` stops the music stream when the game returns to live mode | The same |
+
+## Larger ideas
+
+These are requests of players that would add to the original game. Each one has an issue.
+
+- An anti-aliasing setting:
+  [XboxXBERecomp#193](https://github.com/julian-perge/XboxXBERecomp/issues/193).
+- Key bindings and a mouse that moves the camera directly, then a mouse pointer:
+  [XboxXBERecomp#194](https://github.com/julian-perge/XboxXBERecomp/issues/194).
+- DLSS, as research with a prototype:
+  [#177](https://github.com/julian-perge/bustinout-recomp/issues/177).
