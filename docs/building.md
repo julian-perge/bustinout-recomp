@@ -150,7 +150,7 @@ same process. Free Play begins with a vehicle trip, and the bus drives while the
 open. At the limits 60 and 240 the check waits for a new shot of the camera. It then reads the number at
 `[0x321810]` two times, about 0.7 seconds apart. That number starts at 72 and must fall by 60 a second
 within 5% ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the
-median of 5 shots. A trip that does not start fails the check. No run has measured this part yet.
+median of 5 shots. A trip that does not start fails the check.
 
 ### tools/check_macos.sh
 

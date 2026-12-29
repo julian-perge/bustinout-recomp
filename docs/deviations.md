@@ -62,7 +62,17 @@ without a window. The second run had `SIMSBO_NO_CONSOLE_RATE=1`:
 
 The cursor numbers come from its counter, which went up 60.0, 220.0 and 60.2 times a second.
 
-No run has measured the camera and the daylight of a vehicle trip with the change yet.
+Two more runs of one Mac build on 2026-12-29 measured the camera and the daylight of a vehicle trip
+in Free Play, without a window. The second run had `SIMSBO_NO_CONSOLE_RATE=1`:
+
+| What a player sees on a vehicle trip | With the change at 60 fps | With the change at 220 fps | Without the change at 220 fps |
+| --- | --- | --- | --- |
+| The frames left of a camera shot fall | 60.0 a second | 60.0 a second | 220 a second, so a shot ends after 0.33 s |
+| A new camera shot starts | 7 times in 30 s | 16 times in 40 s | 46 times in 40 s |
+| The camera settles after a new shot, as a time constant | 1.23 s | 1.28 s | 0.37 s |
+| The daylight at the end of a trip moves | Not measured | 0.400 a second | 1.457 a second |
+
+A new shot starts by chance, so its count varies from run to run.
 
 [frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the

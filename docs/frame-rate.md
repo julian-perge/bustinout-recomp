@@ -248,8 +248,9 @@ with `SIMSBO_NO_CONSOLE_RATE=1`. [deviations.md](deviations.md#changes-to-the-ga
 numbers. The `speed` check reads the clock of the sound scripts at each limit
 ([building.md](building.md#checks)).
 
-No run has measured the last four wrappers yet. The `speed` check reads the frames left of a camera
-shot at 60 and at 240 fps.
+Two more runs of that build measured the last four wrappers in a vehicle trip of Free Play, at 60 and
+at 220 fps, the second with the switch. The numbers are in the same section of `deviations.md`. The
+`speed` check reads the frames left of a camera shot at 60 and at 240 fps.
 
 ## Per-call consumers: what was hunted, what was proven
 
