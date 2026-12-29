@@ -13,9 +13,12 @@
 // the frame step the engine is working with, seconds, published by sub_001232F0 below
 namespace {
 std::atomic<double> g_dt{1.0 / 60.0};
+std::atomic<double> g_console_frames{1.0};
+std::atomic<bool> g_console_frame_due{true};
 
 // Each frame-time wrapper below can be switched off for the run, so a defect can be bisected
-// against the stock behaviour without a rebuild: SIMSBO_NO_STEP (the frame step itself) and
+// against the stock behaviour without a rebuild: SIMSBO_NO_STEP (the frame step itself),
+// SIMSBO_NO_CONSOLE_RATE (the wrappers that keep frame-counted code at the console's rate) and
 // SIMSBO_SPLICE_OPTIMIZE (the wrapper that passes optimize 0 to XGSpliceVertexShaders).
 // Off means the recompiled function runs exactly as the image wrote it.
 bool HookOff(const char* name) {
@@ -146,6 +149,14 @@ X86_FUNC(sub_001232F0) {
     // not (elapsed > 0): a NaN or a negative reading takes the smallest step, as the clamp did
     const double dt = elapsed > 0.0f ? std::min(double(elapsed), kMaxTicks * kTick) : kTick;
     const int ticks = std::clamp(int(dt / kTick + 0.5), 1, kMaxTicks);
+    constexpr double kEarly = 0.0015;
+    static const double console_frame = X86_MEMF32(0x35D218u);
+    static double owed = 0.0;
+    owed += dt;
+    const bool due = owed > console_frame - kEarly;
+    if (due) owed = std::min(owed - console_frame, console_frame);
+    g_console_frames.store(dt / console_frame, std::memory_order_relaxed);
+    g_console_frame_due.store(due, std::memory_order_relaxed);
     X86_MEMF32(0x35D218u) = float(dt / ticks);  // ticks * this == the time that really passed
     X86_MEM32(0x30AAD0u) = uint32_t(ticks);
     X86_MEM32(0x35D230u) = X86_MEM32(0x35D230u) + uint32_t(ticks);
@@ -196,6 +207,133 @@ X86_FUNC(sub_00124C40) {
     const bool zoom = X86_MEM32(ctx.esp) == 0x1556Au;
     __imp__sub_00124C40(ctx, base);  // pops its own return and arguments
     if (zoom) X87_ST(0) *= g_dt.load(std::memory_order_relaxed) * 60.0;
+}
+
+X86_FUNC(__imp__sub_000CAE80);
+X86_FUNC(sub_000CAE80) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000CAE80(ctx, base); return; }
+    // Each draw of the name keyboard adds 1 to the blink counter of its cursor at this+0xB0 (#176).
+    const uint32_t counter = ctx.ecx + 0xB0u;
+    const uint32_t before = X86_MEM32(counter);
+    __imp__sub_000CAE80(ctx, base);
+    if (!g_console_frame_due.load(std::memory_order_relaxed) && X86_MEM32(counter) == before + 1)
+        X86_MEM32(counter) = before;
+}
+
+X86_FUNC(__imp__sub_000D2970);
+X86_FUNC(sub_000D2970) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000D2970(ctx, base); return; }
+    // Each update of a goal icon adds the three rates at this+0x50 to its three angles at this+0x44 (#176).
+    const uint32_t rates = ctx.ecx + 0x50u;
+    const double frames = g_console_frames.load(std::memory_order_relaxed);
+    uint32_t saved[3], scaled[3];
+    for (uint32_t i = 0; i < 3; ++i) {
+        const uint32_t rate = rates + 4 * i;
+        saved[i] = X86_MEM32(rate);
+        X86_MEMF32(rate) = float(X86_MEMF32(rate) * frames);
+        scaled[i] = X86_MEM32(rate);
+    }
+    __imp__sub_000D2970(ctx, base);
+    for (uint32_t i = 0; i < 3; ++i) {
+        const uint32_t rate = rates + 4 * i;
+        if (X86_MEM32(rate) == scaled[i]) X86_MEM32(rate) = saved[i];
+    }
+}
+
+X86_FUNC(__imp__sub_002041D0);
+X86_FUNC(sub_002041D0) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE") || g_console_frame_due.load(std::memory_order_relaxed)) {
+        __imp__sub_002041D0(ctx, base);
+        return;
+    }
+    // The update of the sound scripts takes no stack arguments, and its caller at 0x1F421E reads no result (#176).
+    ctx.esp += 4;
+}
+
+X86_FUNC(__imp__sub_000C30B0);
+X86_FUNC(sub_000C30B0) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C30B0(ctx, base); return; }
+    // Each update of the camera of a vehicle trip takes 1 from the frames left of its shot at 0x321810 (#176).
+    constexpr uint32_t kShotHold = 0x321810u;
+    const uint32_t before = X86_MEM32(kShotHold);
+    __imp__sub_000C30B0(ctx, base);
+    if (!g_console_frame_due.load(std::memory_order_relaxed) && X86_MEM32(kShotHold) + 1 == before)
+        X86_MEM32(kShotHold) = before;
+}
+
+X86_FUNC(__imp__sub_0021ECDE);
+X86_FUNC(sub_0021ECDE) {
+    if (X86_MEM32(ctx.esp) != 0xC33A7u || g_console_frame_due.load(std::memory_order_relaxed) ||
+        HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        __imp__sub_0021ECDE(ctx, base);
+        return;
+    }
+    // The camera of a vehicle trip starts a new shot when 120 divides this number shifted right by 4 (#176).
+    ctx.eax = 0x10;
+    ctx.esp += 4;
+}
+
+X86_FUNC(__imp__sub_00014930);
+X86_FUNC(sub_00014930) {
+    if (X86_MEM32(ctx.esp) == 0xC34BEu && !HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        // The camera of a vehicle trip keeps its two follow factors at +0x38 and +0x5C of its stack frame, which
+        // starts above the return address and the three arguments of this call (#176).
+        const uint32_t frame = ctx.esp + 16;
+        const double frames = g_console_frames.load(std::memory_order_relaxed);
+        for (const uint32_t factor : {frame + 0x38u, frame + 0x5Cu})
+            X86_MEMF32(factor) = float(X86_MEMF32(factor) * frames);
+    }
+    __imp__sub_00014930(ctx, base);
+}
+
+X86_FUNC(__imp__sub_000C5200);
+X86_FUNC(sub_000C5200) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C5200(ctx, base); return; }
+    // Each update of a vehicle trip adds 1/900 to its daylight, and 1/180 more near its end (#176).
+    static constexpr uint32_t kSteps[] = {0x2E878Cu, 0x2E8788u};
+    const double frames = g_console_frames.load(std::memory_order_relaxed);
+    uint32_t saved[2], scaled[2];
+    for (uint32_t i = 0; i < 2; ++i) {
+        saved[i] = X86_MEM32(kSteps[i]);
+        X86_MEMF32(kSteps[i]) = float(X86_MEMF32(kSteps[i]) * frames);
+        scaled[i] = X86_MEM32(kSteps[i]);
+    }
+    __imp__sub_000C5200(ctx, base);
+    for (uint32_t i = 0; i < 2; ++i)
+        if (X86_MEM32(kSteps[i]) == scaled[i]) X86_MEM32(kSteps[i]) = saved[i];
+}
+
+X86_FUNC(__imp__sub_000C26F0);
+X86_FUNC(sub_000C26F0) {
+    if (X86_MEM32(ctx.esp) == 0xC4AB0u && !HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        // The last part of a vehicle trip keeps its longest step at +0x14 of its stack frame, which starts above the
+        // return address and the two arguments of this call, and it compares its step with a fixed 0.025 (#176).
+        const uint32_t longest = ctx.esp + 12 + 0x14u;
+        const double frames = std::min(g_console_frames.load(std::memory_order_relaxed), 1.0);
+        X86_MEMF32(longest) = float(X86_MEMF32(longest) / frames);
+    }
+    __imp__sub_000C26F0(ctx, base);
+}
+
+X86_FUNC(__imp__sub_000C4490);
+X86_FUNC(sub_000C4490) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C4490(ctx, base); return; }
+    const double frames = std::min(g_console_frames.load(std::memory_order_relaxed), 1.0);
+    const uint32_t phase = ctx.ecx + 0x8Cu;
+    const uint32_t step = ctx.ecx + 0x94u;
+    const uint32_t sideways = ctx.ecx + 0xBCu;
+    const uint32_t position = ctx.ecx + 0xC0u;
+    const bool last_part = X86_MEM32(phase) == 4;
+    const double sideways_before = X86_MEMF32(sideways);
+    const double position_before = X86_MEMF32(position);
+    __imp__sub_000C4490(ctx, base);
+    // Each update of a vehicle trip moves the vehicle sideways by a fixed step until +0xBC is 0 or 1 (#176).
+    if (const double after = X86_MEMF32(sideways); after != 0.0 && after != 1.0)
+        X86_MEMF32(sideways) = float(sideways_before + (after - sideways_before) * frames);
+    if (last_part && X86_MEM32(phase) == 4) {
+        X86_MEMF32(step) = float(X86_MEMF32(step) * frames);
+        X86_MEMF32(position) = float(position_before + (X86_MEMF32(position) - position_before) * frames);
+    }
 }
 
 X86_FUNC(__imp__sub_001287C0);

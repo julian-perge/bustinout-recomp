@@ -140,7 +140,24 @@ It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
 The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in
-the log must show 0.99 to 1.01 game seconds per real second. A missing reading fails the check.
+the log must show 0.99 to 1.01 game seconds per real second. The clock of the sound scripts at
+`[0x3DFDC0]+0x14` must run within 5% of the measured frame rate, or of 60 a second above 60 fps
+([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
+5 windows of about 1 second. A missing reading fails the check.
+
+After the last limit the check quits from the pause menu to the main menu and starts Free Play, in the
+same process. Free Play begins with a vehicle trip, and the bus drives while the menu "Places to Go" is
+open. At the limits 60 and 240 the check waits for a new shot of the camera. It then reads the number at
+`[0x321810]` two times, about 0.7 seconds apart. That number starts at 72 and must fall by 60 a second
+within 5% ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the
+median of 5 shots. A trip that does not start fails the check.
+
+At the limit 240 the check then chooses the first place, enters its house and waits until the vehicle
+arrives. The game keeps the distance at which the braking began at `[0x309A04]`, and the part of it that
+is left at `[0x321824]`. Their product is the distance that the vehicle jumps at the end. It must be at
+most 0.025 units, the limit of the game's own code at 60 fps
+([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). Julian accepted that limit, and the 5% of the
+two rates above, on 2026-12-29. Without the fix the distance was 0.298 at 220 fps in one run on the Mac.
 
 ### tools/check_macos.sh
 
@@ -348,7 +365,8 @@ script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 ### tools/check_docs.py
 
 `uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
-exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
+exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
+that [deviations.md](deviations.md) names each function that `src/game/hooks.cpp` replaces. With
 `--external` it fetches each http link too.
 
 ### Merge gate
@@ -399,6 +417,7 @@ Environment variables for test runs. Unset is the normal path.
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. The `household` mode of each check script uses it, and `quit` ends the game |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
+| `SIMSBO_NO_CONSOLE_RATE=1` | the cursor of the name keyboard, the goal icons, the sound scripts, and the camera, the daylight and the vehicle of a vehicle trip run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
 | `SIMSBO_SPLICE_OPTIMIZE=1` | the game optimizes each vertex shader it splices, as on the Xbox. `src/game/hooks.cpp` turns the optimizer off, because it stalled the first frame of each new place ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)) |
 
 The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.
