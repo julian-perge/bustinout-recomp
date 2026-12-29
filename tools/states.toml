@@ -112,6 +112,21 @@ offsets = [0x54, 0x8C]
 op = "=="
 value = 3
 
+# Destination of the vehicle trip: the trip writes 0xFFFFFFFF before "Places to Go" opens (0x000C5B38), and the menu writes the place when the player enters the house (0x0007D629). It read 0xE after "Enter House", in one run on 2026-12-29.
+[trip_destination]
+type = "u32"
+address = 0x00310D3C
+op = "!="
+value = 0xFFFFFFFF
+
+# Phase at +0x8C of the vehicle trip, as in vehicle_trip: 5 when the vehicle arrives (0x000C4F18), and 6 after it (0x000C5000). Read in the code only.
+[vehicle_arrived]
+type = "u32"
+address = 0x00321CF4
+offsets = [0x54, 0x8C]
+op = ">="
+value = 5
+
 # Same Flash handler stack slot 1, read in live mode after no_overlay: a dialog box (ShowDialog) or context prompt sits above the HUD. Before no_overlay it holds the HUD itself, under the loading screen. A on the first message makes it read 0 at once and for the next 1200 frames; without A it holds (measured only).
 [live_dialogue]
 type = "u32"

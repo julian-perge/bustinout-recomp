@@ -445,9 +445,13 @@ class FinishedCaptures(unittest.TestCase):
 
 
 class TripBridge(household_walk.Bridge):
-    def __init__(self, ticks_per_s: float) -> None:
+    def __init__(self, ticks_per_s: float, gap: float) -> None:
         super().__init__(0, io.StringIO(), lambda: None)
         self.ticks_per_s = ticks_per_s
+        self.braking = {
+            household_walk.BRAKING_DISTANCE: 2,
+            household_walk.BRAKING_PART_LEFT: gap / 2,
+        }
         self.now = 0.0
         self.shot_at = 0.0
 
@@ -455,6 +459,8 @@ class TripBridge(household_walk.Bridge):
         self.now += seconds
 
     def call(self, *words: str) -> dict[str, Any]:
+        if (address := words[2].removesuffix(">=0")) in self.braking:
+            return {"matched": True, "value": self.braking[address]}
         if words[2].endswith(">=66"):
             self.now += 2
             self.shot_at = self.now
@@ -465,10 +471,17 @@ class TripBridge(household_walk.Bridge):
 
 
 class VehicleTrip(unittest.TestCase):
-    def test_the_shot_falls_at_the_rate_of_the_console(self) -> None:
-        for ticks_per_s, expected in ((60, True), (50, False), (70, False), (240, False)):
-            with self.subTest(ticks_per_s=ticks_per_s):
-                bridge = TripBridge(ticks_per_s)
+    def test_the_camera_and_the_arrival_keep_the_rate_of_the_console(self) -> None:
+        for ticks_per_s, gap, expected in (
+            (60, 0.0223, True),
+            (50, 0.0223, False),
+            (70, 0.0223, False),
+            (240, 0.0223, False),
+            (60, 0.0757, False),
+            (60, 0.2929, False),
+        ):
+            with self.subTest(ticks_per_s=ticks_per_s, gap=gap):
+                bridge = TripBridge(ticks_per_s, gap)
                 printed = io.StringIO()
                 with (
                     mock.patch.object(household_walk.time, "sleep", bridge.sleep),
@@ -490,9 +503,11 @@ class VehicleTrip(unittest.TestCase):
             *household_walk.SAVED_GAME,
             *FIRST_MESSAGE,
             *household_walk.TO_TRIP,
+            *household_walk.TO_DESTINATION,
         ):
             if isinstance(step, household_walk.Press | household_walk.Wait):
                 self.assertIn(step.state, states)
+        self.assertIn("vehicle_arrived", states)
 
 
 class SavedSettings(unittest.TestCase):

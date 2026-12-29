@@ -47,8 +47,10 @@ arithmetic. It is a large renderer project, and it adds up to 17 ms of delay to 
 | `sub_000C30B0`: the camera of a vehicle trip | Holds a shot for 72 updates, one in each frame | The hold goes down at most 60 times a second, or 50 on a PAL disc. Below that frame rate it goes down once in each update, as in the original | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
 | `sub_00014930`, when the camera of a vehicle trip calls it | Returns the position of the camera. The caller then closes 1% to 3% of the distance to its target in each frame | The two follow factors of the caller are scaled by the frame time, so the camera takes the same time at every frame rate. Below 60 fps it follows faster than on the console at that frame rate | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
 | `sub_000C5200`: the update of a vehicle trip | Moves the daylight by 1/900 in each frame, and by 1/180 more near the end of the trip | Both steps are scaled by the frame time, so the daylight takes the same time at every frame rate. Below 60 fps it changes faster than on the console at that frame rate | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
+| `sub_000C4490`: the movement of a vehicle trip | Moves the vehicle sideways by 0.005 units in each frame, or by 0.001 while the trip starts. At its destination the vehicle closes a fixed part of the distance left in each frame, 8.3% by default, but at least 1.575 units a second | Above 60 fps the sideways step and each step of the last part are scaled by the frame time, so the vehicle takes the same time as at 60 fps. At 60 fps and below, the steps are those of the original | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
+| `sub_000C26F0`, when the last part of a vehicle trip calls it | Returns the position of the vehicle. The caller then chooses the step of the frame, and ends the trip when the step is below 0.025 units. Above 63 fps the smallest step is below that, so the vehicle stops short of its destination and jumps the rest | Above 60 fps the caller gets the longest step of a console frame. It then chooses a step of the console, and the vehicle drives up to its destination. `sub_000C4490` scales that step | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
 
-`SIMSBO_NO_STEP=1` also gives the last six functions their original rate, because nothing then
+`SIMSBO_NO_STEP=1` also gives the last eight functions their original rate, because nothing then
 measures the frame time for them.
 
 Two runs of one Mac build on 2026-12-29 measured `sub_000CAE80`, `sub_000D2970` and `sub_002041D0`,
@@ -74,10 +76,18 @@ in Free Play, without a window. The second run had `SIMSBO_NO_CONSOLE_RATE=1`:
 
 A new shot starts by chance, so its count varies from run to run.
 
+No run has measured `sub_000C4490` and `sub_000C26F0` with the change yet. These numbers are computed
+from the code, for the default 3 at `[0x32183C]`:
+
+| The vehicle at its destination | At 60 fps | At 220 fps without the change | At 220 fps with the change |
+| --- | --- | --- | --- |
+| The last 5 units take | 0.85 s | 0.46 s | 0.84 s |
+| It jumps the last | 0.01 units | 0.28 units | 0.02 units |
+
 [frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the
 measurements of the zoom. The section on the
-[console's rate](frame-rate.md#code-that-counts-frames-2026-12-29) explains the last six rows.
+[console's rate](frame-rate.md#code-that-counts-frames-2026-12-29) explains the last eight rows.
 [ultrawide.md](ultrawide.md) explains the aspect.
 
 ## Changes to library code inside the XBE
@@ -101,9 +111,6 @@ measured the rate at both frame rates. "Read" means that the rate comes from the
 
 | What a player sees | Function | At 60 fps | At 220 fps | Fix by rule 2 | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| A value of the vehicle trip moves between 0 and 1. The vehicle and the scenery read it, and nobody has decoded what it shows | `0x0C4490` moves `+0xBC` of the trip by 0.005 in each frame, or by 0.001 in the phase before (`0xC48DB` to `0xC4CD5`) | 3.3 s at 0.005 | 0.9 s | Scaled step | Read, times computed |
-| The vehicle brakes at its destination | `0x0C4490` moves it by the distance left, times 0.25, divided by the number at `[0x32183C]`, in each frame (`0xC4AFF` to `0xC4B11`). With 3, the default, that is 8.3% of the distance | As designed | It starts to brake later, and brakes 3.7 times as fast | Scaled step | Read, effect computed |
-| The vehicle arrives | `0x0C4490` ends the trip when the step of a frame is below 0.025 (`0xC4D02`). The smallest step is 1.575 times the frame time, which is below 0.025 above 63 fps | It drives up to its destination | It stops about 0.3 units before its destination and jumps the rest | Scaled threshold | Read, effect computed |
 | The menus and the HUD animate | `0x10A9A0` adds the milliseconds of each frame, and starts again from 0 when a Flash frame of 33 ms is due | The selected icon of the pause menu pulses each 0.667 s | Each 0.717 s, which is slower | Keep the rest of the milliseconds | Run |
 
 The report also names pulses of the cross pad buttons on the HUD that run faster. No run has

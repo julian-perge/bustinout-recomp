@@ -139,6 +139,8 @@ TO_TRIP: tuple[Step, ...] = (
     Delay(3),
     Press("a", "vehicle_trip", 10, 100),
 )
+# The game loads the chosen place and then opens a second menu, where A enters the house (#176).
+TO_DESTINATION: tuple[Step, ...] = (Press("a", "trip_destination", 10, 100),)
 FRAMES_PER_S = 60  # the frame cap
 # 20 s at the frame cap.
 SETTLED_FRAMES = 1200
@@ -641,6 +643,8 @@ HUD_HOUR = "u16@[0x3dce94]+0x420"
 HUD_MINUTE = "u16@[0x3dce94]+0x42a"
 SOUND_CLOCK = "u32@[0x3dfdc0]+0x14"
 SHOT_HOLD = "u32@0x321810"
+BRAKING_DISTANCE = "f32@0x309a04"
+BRAKING_PART_LEFT = "f32@0x321824"
 SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
 
 
@@ -692,7 +696,7 @@ def hud_rate(bridge: Bridge) -> float:
     return minutes / elapsed
 
 
-def counter(bridge: Bridge, address: str) -> tuple[int, float]:
+def counter(bridge: Bridge, address: str) -> tuple[float, float]:
     value = bridge.call("wait", "--until", f"{address}>=0", "--frames", "1")["value"]
     if value is None:
         raise WalkError(f"the counter {address} has no value")
@@ -720,6 +724,15 @@ def shot_rate(bridge: Bridge) -> float:
         left, left_at = counter(bridge, SHOT_HOLD)
         rates.append((first - left) / (left_at - first_at))
     return statistics.median(rates)
+
+
+def arrival_gap(bridge: Bridge) -> float:
+    walk(bridge, TO_DESTINATION)
+    if not bridge.matched("wait", "--until", "vehicle_arrived", "--frames", "14400"):
+        raise WalkError("the vehicle of the trip did not arrive in 14400 frames")
+    distance, _ = counter(bridge, BRAKING_DISTANCE)
+    part, _ = counter(bridge, BRAKING_PART_LEFT)
+    return distance * part
 
 
 def set_limit(stage: Path, send: Callable[..., bool], cap: int) -> str:
@@ -796,7 +809,14 @@ def check_trip(bridge: Bridge, stage: Path, send: Callable[..., bool], evidence:
             flush=True,
         )
         passed &= ok
-    return passed
+    gap = arrival_gap(bridge)
+    # https://github.com/julian-perge/bustinout-recomp/issues/176
+    ok = 0 <= gap <= 0.025
+    print(
+        f"{'PASS' if ok else 'FAIL'}: limit {label}, the vehicle arrived {gap:.4f} units short",
+        flush=True,
+    )
+    return passed and ok
 
 
 def speed(

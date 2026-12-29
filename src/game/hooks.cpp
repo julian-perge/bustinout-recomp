@@ -303,6 +303,39 @@ X86_FUNC(sub_000C5200) {
         if (X86_MEM32(kSteps[i]) == scaled[i]) X86_MEM32(kSteps[i]) = saved[i];
 }
 
+X86_FUNC(__imp__sub_000C26F0);
+X86_FUNC(sub_000C26F0) {
+    if (X86_MEM32(ctx.esp) == 0xC4AB0u && !HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        // The last part of a vehicle trip keeps its longest step at +0x14 of its stack frame, which starts above the
+        // return address and the two arguments of this call, and it compares its step with a fixed 0.025 (#176).
+        const uint32_t longest = ctx.esp + 12 + 0x14u;
+        const double frames = std::min(g_console_frames.load(std::memory_order_relaxed), 1.0);
+        X86_MEMF32(longest) = float(X86_MEMF32(longest) / frames);
+    }
+    __imp__sub_000C26F0(ctx, base);
+}
+
+X86_FUNC(__imp__sub_000C4490);
+X86_FUNC(sub_000C4490) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C4490(ctx, base); return; }
+    const double frames = std::min(g_console_frames.load(std::memory_order_relaxed), 1.0);
+    const uint32_t phase = ctx.ecx + 0x8Cu;
+    const uint32_t step = ctx.ecx + 0x94u;
+    const uint32_t sideways = ctx.ecx + 0xBCu;
+    const uint32_t position = ctx.ecx + 0xC0u;
+    const bool last_part = X86_MEM32(phase) == 4;
+    const double sideways_before = X86_MEMF32(sideways);
+    const double position_before = X86_MEMF32(position);
+    __imp__sub_000C4490(ctx, base);
+    // Each update of a vehicle trip moves the vehicle sideways by a fixed step until +0xBC is 0 or 1 (#176).
+    if (const double after = X86_MEMF32(sideways); after != 0.0 && after != 1.0)
+        X86_MEMF32(sideways) = float(sideways_before + (after - sideways_before) * frames);
+    if (last_part && X86_MEM32(phase) == 4) {
+        X86_MEMF32(step) = float(X86_MEMF32(step) * frames);
+        X86_MEMF32(position) = float(position_before + (X86_MEMF32(position) - position_before) * frames);
+    }
+}
+
 X86_FUNC(__imp__sub_001287C0);
 X86_FUNC(sub_001287C0) {
     const float aspect = app::HostAspect();
