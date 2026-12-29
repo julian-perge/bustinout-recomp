@@ -359,7 +359,11 @@ that [deviations.md](deviations.md) names each function that `src/game/hooks.cpp
 
 ### Merge gate
 
-A pull request merges into `master` only when the commit status `recomp-build/windows` is `success` on its head commit and its branch is up to date with `master`. The ruleset "protect default branch" of this repo enforces both. A session on a Windows computer posts the status with `recomp_build.py bustinout-recomp <commit> --status` from the `recomp-task` skill. A Mac posts `recomp-build/macos` the same way, and that status does not block the merge.
+A pull request merges into `master` only when `recomp-build/windows` and `recomp-build/linux` are green on its head. [build.yml](../.github/workflows/build.yml) builds both on GitHub, and it builds `master` again after each merge. A pull request that changes only documents skips the builds.
+
+GitHub has no file of the game. The build steps come from the `sdk` submodule, and `sdk/tools/stand_in_xbe.py` writes a stand-in for `default.xbe` from `config` and `src`. So a green build does not show that a hook sits at the start of a function, or that `xbe_recomp` translates the real game. When you change `src/game`, `config` or the `sdk` submodule, also run the check script of your system on a computer that has the game.
+
+`gh pr merge --auto --merge <number>` merges the pull request when both are green. Wait for it with `gh pr checks <number> --watch --fail-fast`.
 
 ## Release
 

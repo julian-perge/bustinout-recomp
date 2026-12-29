@@ -3,7 +3,7 @@
 # requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""Checks what release.py refuses in a macOS zip, with a stand-in for the app. Needs a Mac."""
+"""Checks what release.py refuses. The tests of the macOS zip need a Mac."""
 
 import hashlib
 import plistlib
@@ -36,6 +36,24 @@ def compile_program(path: Path, *flags: str, macos: str = "12.0") -> None:
 
 def sign(path: Path) -> None:
     subprocess.run(["codesign", "-f", "-s", "-", path], check=True, capture_output=True)
+
+
+class ReleasedGame(unittest.TestCase):
+    def test_refuses_to_check_against_a_stand_in(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(RELEASE, root / "tools" / "release")
+            shutil.copy(ROOT / ".recomp.json", root)
+            (root / "assets").mkdir()
+            (root / "assets" / "default.xbe").write_bytes(b"XBEH, a stand-in")
+            package = root / "game.zip"
+            package.write_bytes(b"")
+            check = [root / "tools" / "release" / "release.py", "check", package]
+            result = subprocess.run(
+                ["uv", "run", "--quiet", *check], capture_output=True, text=True, check=False
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("assets/default.xbe is not the game", result.stdout + result.stderr)
 
 
 @unittest.skipUnless(sys.platform == "darwin", "needs codesign and the clang of a Mac")
