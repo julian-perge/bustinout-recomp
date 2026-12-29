@@ -239,8 +239,10 @@ The console's frame time is the tick size that the game's constructor left at `[
 | `sub_000D2970`, the update of a goal icon | Multiplies the three rates at `this+0x50` by `g_console_frames` for the call. The game adds them to the angles at `this+0x44` (`0xD2A31` to `0xD2A59`). A rate that the call itself changed stays |
 | `sub_002041D0`, the update of the sound scripts | When no console frame is due, skips the call. The clocks at `this+0x14` and `this+0x38` and the scripts then wait for the next one |
 
-No run has measured these wrappers yet. The `speed` check reads the clock of the sound scripts at each
-limit ([building.md](building.md#checks)).
+Two runs of one Mac build on 2026-12-29 measured the three wrappers at 60 and at 220 fps, the second
+with `SIMSBO_NO_CONSOLE_RATE=1`. [deviations.md](deviations.md#changes-to-the-games-own-code) has the
+numbers. The `speed` check reads the clock of the sound scripts at each limit
+([building.md](building.md#checks)).
 
 ## Per-call consumers: what was hunted, what was proven
 

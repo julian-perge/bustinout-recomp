@@ -48,13 +48,16 @@ arithmetic. It is a large renderer project, and it adds up to 17 ms of delay to 
 `SIMSBO_NO_STEP=1` also gives the last three functions their original rate, because nothing then
 measures the frame time for them.
 
-No run has measured the last three rows with the change yet. These are the rates without it:
+Two runs of one Mac build on 2026-12-29 measured the last three rows, without a window. The second
+run had `SIMSBO_NO_CONSOLE_RATE=1`:
 
-| What a player sees | At 60 fps | At a higher frame rate | Evidence |
+| What a player sees | At 60 fps | At 220 fps without the change | At 220 fps with the change |
 | --- | --- | --- | --- |
-| The cursor of the name keyboard blinks | 3 blinks a second | 11 at 220 fps | A run of the port |
-| The icons of goals and rewards turn | 1 turn a second | 3.7 at 220 fps | Read in the code |
-| The clock of the sound scripts | 60 a second | 212 at 212 fps | A run of the port |
+| The cursor of the name keyboard blinks | 3.0 blinks a second | 11.0 | 3.0 |
+| The icon of a locked reward on the goals page turns | Its picture repeats each 0.500 s | Each 0.133 s | Each 0.500 s, at 212 fps |
+| The clock of the sound scripts | 60.0 a second | 220.0 | 60.1 |
+
+The cursor numbers come from its counter, which went up 60.0, 220.0 and 60.2 times a second.
 
 [frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the
@@ -96,7 +99,9 @@ Dolphin, and saw the same pulse of the cross pad buttons in both. A
 [comment on #176](https://github.com/julian-perge/bustinout-recomp/issues/176#issuecomment-8195164003)
 asks the reporter for a video.
 
-Other functions read the frame counter at `[0x35D22C]`. Nobody has read them for this list.
+Other functions read the frame counter at `[0x35D22C]`. Nobody has read them for this list. `sub_001F4200`,
+the caller of the sound script update, adds 1 to one more counter in each call (`0x1F4214`). Nobody
+has read what uses it.
 
 ## Original behaviour that stays
 
