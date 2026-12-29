@@ -554,7 +554,18 @@ void DrawSettings() {
     }
 
     const float label_width = ImGui::CalcTextSize("Anisotropic filtering").x + ImGui::GetStyle().ItemSpacing.x;
+    const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
     ImGui::SeparatorText("Display");
+    ImGui::SameLine(right - ImGui::CalcTextSize("Quit game").x - ImGui::GetStyle().FramePadding.x * 2.0f);
+    if (ImGui::Button("Quit game")) ImGui::OpenPopup("Quit the game?");
+    if (ImGui::BeginPopupModal("Quit the game?", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::TextUnformatted("What you did not save is lost.");
+        if (ImGui::Button("Keep playing")) ImGui::CloseCurrentPopup();
+        ImGui::SameLine();
+        if (ImGui::Button("Quit")) app::CloseGame();
+        ImGui::EndPopup();
+    }
     if (BeginRows("##display_rows", label_width)) {
         DrawDisplay();
         if (kHdrRows) DrawHdr();
@@ -657,6 +668,8 @@ void PanelCommand(const char* command) {
     } else if (!std::strcmp(command, "save")) {
         Apply();
         app::Save();
+    } else if (!std::strcmp(command, "quit")) {
+        app::CloseGame();
     } else {
         LOGE("overlay: unknown panel command %s", command);
     }
@@ -710,10 +723,14 @@ void Draw(double fps) {
     // the keyboard-to-pad layer stands down while the panel has the keyboard (input_kbm.cpp)
     g_settings_up.store(g_settings_open, std::memory_order_relaxed);
 
-    // the mouse is only ImGui's while the settings panel is up; closed, the overlay neither
-    // captures a click nor touches the cursor, and io.WantCaptureMouse stays false
-    if (g_settings_open) io.ConfigFlags &= ~(ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange);
-    else io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+    // the mouse is only ImGui's while the settings panel is up; closed, the overlay captures no
+    // click and hides the cursor, and io.WantCaptureMouse stays false
+    if (g_settings_open) {
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+    } else {
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+        ImGui::SetMouseCursor(ImGuiMouseCursor_None);
+    }
 
     // the wheel reaches the keyboard-and-mouse pad as a camera zoom pulse (input_kbm.cpp); while
     // the settings panel is up it is the panel's, not the game's

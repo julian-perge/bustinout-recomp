@@ -179,7 +179,8 @@ keyboard and the mouse act as the first controller:
 | shift / ctrl, middle mouse | left / right stick click | |
 
 The game reads keys only while its window has focus. While the F1 panel is open, the panel has
-the keyboard and the mouse, and the game sees neither.
+the keyboard and the mouse, and the game sees neither. The mouse cursor shows only while the
+panel is open.
 
 The game's page in RecompLauncher and the Controls page of the game's own launcher have two settings
 for them. When **Keyboard and mouse** is off, a connected controller alone plays. With no controller
@@ -208,7 +209,8 @@ start straight into the game. Hold Shift, or Back on a controller, while the gam
 to see the launcher again.
 
 **F1** opens the settings panel in the game. **Apply** uses the rows at once, and **Save** also
-writes them to `settings.toml`.
+writes them to `settings.toml`. **Quit game** at the top right of the panel ends the game after a
+question. Save in the game first.
 
 | Section | Row | Values |
 | --- | --- | --- |
