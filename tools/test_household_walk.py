@@ -6,12 +6,15 @@
 import contextlib
 import io
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
+from unittest.mock import patch
 
 import household_walk
 import macos_drive
@@ -460,6 +463,74 @@ class SavedSettings(unittest.TestCase):
                 for driver in (windows_drive, macos_drive):
                     with self.subTest(driver=driver.__name__, text=text):
                         self.assertEqual(driver.saved(path.parent, want), expected)
+
+
+class CursorIconAndExit(unittest.TestCase):
+    def setUp(self) -> None:
+        self.printed = io.StringIO()
+        self.enterContext(contextlib.redirect_stdout(self.printed))
+        self.enterContext(patch.object(household_walk, "CURSOR_SECONDS", 0.2))
+        self.enterContext(patch.object(household_walk, "QUIT_SECONDS", 2))
+
+    def follows(self, by_command: dict[str, bool | None]) -> bool:
+        sent: list[str] = []
+
+        def send(command: str) -> bool:
+            sent.append(command)
+            return True
+
+        return household_walk.cursor_follows_panel(lambda: by_command[sent[-1]], send)
+
+    def test_the_cursor_shows_only_with_the_panel(self) -> None:
+        self.assertTrue(self.follows({"open": True, "close": False}))
+
+    def test_a_cursor_that_never_changes_fails(self) -> None:
+        for shown in (True, False):
+            with self.subTest(shown=shown):
+                self.assertFalse(self.follows({"open": shown, "close": shown}))
+
+    def test_a_status_without_the_cursor_fails(self) -> None:
+        self.assertFalse(self.follows({"open": None, "close": None}))
+        self.assertIn("the SDK is too old", self.printed.getvalue())
+
+    def test_the_icon_line(self) -> None:
+        cases = (
+            ("[ 0.2] icon: title image 128x128\n", True),
+            ("[ 0.2] icon: title image 1x1\n", False),
+            ("[ 0.2] icon: none, the xbe has no title image that can be read\n", False),
+            ("[ 0.2] Vulkan device: a GPU\n", False),
+        )
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(household_walk.icon_logged(text), expected)
+
+    def quits(self, program: str, log: str, *, taken: bool = True) -> bool:
+        with subprocess.Popen(
+            [sys.executable, "-c", f"import sys, time; sys.stdin.read(); {program}"],
+            stdin=subprocess.PIPE,
+        ) as process:
+
+            def send(command: str) -> bool:
+                self.assertEqual(command, "quit")
+                if taken and process.stdin:
+                    process.stdin.close()
+                return taken
+
+            try:
+                return household_walk.quits(process, send, lambda: log)
+            finally:
+                process.kill()
+
+    def test_a_clean_exit(self) -> None:
+        self.assertTrue(self.quits("sys.exit(0)", "Exit (0)"))
+
+    def test_an_exit_that_is_not_clean_fails(self) -> None:
+        self.assertFalse(self.quits("sys.exit(1)", "Exit (0)"))
+        self.assertFalse(self.quits("sys.exit(0)", "Exit (23)"))
+
+    def test_a_game_that_goes_on_fails(self) -> None:
+        self.assertFalse(self.quits("time.sleep(60)", "Exit (0)"))
+        self.assertFalse(self.quits("sys.exit(0)", "Exit (0)", taken=False))
 
 
 if __name__ == "__main__":

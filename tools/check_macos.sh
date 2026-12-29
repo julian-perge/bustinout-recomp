@@ -29,6 +29,9 @@
 #            RecompLauncher does, an hdr setting must be logged as without effect, and Save must
 #            write the rows to settings.toml and keep the HDR keys. A FAIL line names the state
 #            that did not match or the rule that broke.
+#            Cursor, icon and exit (#176): the bridge status must give the mouse cursor as hidden,
+#            shown and hidden with the panel closed, open and closed, the log must name the icon of
+#            the disc, and the panel command quit must end the game cleanly within 8 s.
 # pad        A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game. Each button,
 #            stick and trigger must arrive in the XINPUT state the game reads (XBE_PAD_TRACE),
 #            and START from that pad alone must take the game from the title to the main menu: the

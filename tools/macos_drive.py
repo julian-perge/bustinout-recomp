@@ -597,7 +597,7 @@ def household(args: argparse.Namespace) -> int:
     # Each frame capture makes a late frame of its own, about 0.2 s.
     game.pause_captures(True)
     marks: list[tuple[household_walk.Step, int]] = []
-    drawn = shown = stopped = False
+    drawn = shown = left = stopped = False
     try:
         walked = walk_household(
             game,
@@ -610,8 +610,11 @@ def household(args: argparse.Namespace) -> int:
         if walked:
             drawn = scene_drawn(game, evidence / "household-scene.png")
             game.pause_captures(False)
-            shown = display_rows(game, Panel(game), pictures)
+            panel = Panel(game)
+            shown = display_rows(game, panel, pictures)
         stopped = why_stopped(game) is not None
+        if walked and not stopped:
+            left = cursor_and_quit(game, panel, evidence / "household-cursor.log")
     finally:
         game.stop()
         shutil.copy2(game.log, evidence / "household.log")
@@ -622,7 +625,7 @@ def household(args: argparse.Namespace) -> int:
         lines, marks, end, evidence / "household-walk.log", evidence / "household-frames.txt"
     )
     marked = draw_state_marks(lines, stopped)
-    return 0 if drawn and shown and on_time and marked else 1
+    return 0 if drawn and shown and left and on_time and marked else 1
 
 
 PERF_FRAME_RE = re.compile(
@@ -1950,6 +1953,20 @@ def display_rows(game: Game, panel: Panel, evidence: Path) -> bool:
         say("FAIL: the game stopped or its log reports a crash")
         return False
     return True
+
+
+def cursor_and_quit(game: Game, panel: Panel, log: Path) -> bool:
+    with log.open("w", encoding="utf-8") as out:
+        bridge = household_walk.Bridge(game.proc.pid, out, lambda: why_stopped(game))
+        try:
+            followed = household_walk.cursor_follows_panel(
+                lambda: bridge.call("status").get("cursor"), panel.send
+            )
+        except household_walk.WalkError as failure:
+            say(f"FAIL: the mouse cursor: {failure}")
+            followed = False
+    icon = household_walk.icon_logged(game.text())
+    return household_walk.quits(game.proc, panel.send, game.text) and followed and icon
 
 
 def at_least_one(text: str) -> int:
