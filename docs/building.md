@@ -156,8 +156,8 @@ At the limit 240 the check then chooses the first place, enters its house and wa
 arrives. The game keeps the distance at which the braking began at `[0x309A04]`, and the part of it that
 is left at `[0x321824]`. Their product is the distance that the vehicle jumps at the end. It must be at
 most 0.025 units, the limit of the game's own code at 60 fps
-([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). Without the fix it is about 0.29
-at 240 fps, computed from the code. No run has measured this part yet.
+([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). Julian accepted that limit, and the 5% of the
+two rates above, on 2026-12-29. Without the fix the distance was 0.298 at 220 fps in one run on the Mac.
 
 ### tools/check_macos.sh
 

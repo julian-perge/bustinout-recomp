@@ -76,13 +76,17 @@ in Free Play, without a window. The second run had `SIMSBO_NO_CONSOLE_RATE=1`:
 
 A new shot starts by chance, so its count varies from run to run.
 
-No run has measured `sub_000C4490` and `sub_000C26F0` with the change yet. These numbers are computed
-from the code, for the default 3 at `[0x32183C]`:
+Two runs of one Mac build on 2026-12-29 measured the arrival of the vehicle in Free Play, with the 3
+at `[0x32183C]` that the game sets. The first was the `speed` check in a window, which the display held
+at 120 fps. The second had no window and `SIMSBO_NO_CONSOLE_RATE=1`:
 
-| The vehicle at its destination | At 60 fps | At 220 fps without the change | At 220 fps with the change |
-| --- | --- | --- | --- |
-| The last 5 units take | 0.85 s | 0.46 s | 0.84 s |
-| It jumps the last | 0.01 units | 0.28 units | 0.02 units |
+| The vehicle at its destination | With the change at 120 fps | Without the change at 220 fps |
+| --- | --- | --- |
+| The braking begins at a distance of | Not read | 0.548 units |
+| It jumps the last | 0.016 units | 0.298 units |
+
+The time of the last 5 units is computed from the code and not measured: 0.85 s at 60 fps, 0.46 s at
+220 fps without the change and 0.84 s with it.
 
 [frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the

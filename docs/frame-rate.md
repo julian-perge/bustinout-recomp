@@ -257,8 +257,9 @@ Two more runs of that build measured the next four wrappers in a vehicle trip of
 at 220 fps, the second with the switch. The numbers are in the same section of `deviations.md`. The
 `speed` check reads the frames left of a camera shot at 60 and at 240 fps.
 
-No run has measured the last two wrappers yet. The `speed` check reads how far before its destination
-the vehicle stops at 240 fps.
+Two more runs of that build measured the last two wrappers at the end of a trip in Free Play. The
+vehicle jumped the last 0.016 units with the change, and 0.298 units at 220 fps with the switch. The
+`speed` check reads that distance at a limit of 240 fps.
 
 ## Per-call consumers: what was hunted, what was proven
 
