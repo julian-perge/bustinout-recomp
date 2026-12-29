@@ -41,10 +41,26 @@ arithmetic. It is a large renderer project, and it adds up to 17 ms of delay to 
 | `sub_001232F0`, `sub_00123430`: the frame step | Counts the time of a frame in whole ticks of 1/60 s, with at least one tick, and averages three frames. A frame shorter than 16.7 ms still moves the world by 1/60 s, so the game runs faster above 60 fps | Counts ticks of 1 ms, so the world moves by the time that passed. The ceiling of 0.25 s for one frame stays. The average of three frames is gone | `SIMSBO_NO_STEP=1` runs the original |
 | `sub_00124C40`, when the camera zoom `sub_00015510` calls it | The zoom moves the camera by the stick's value once in each frame | The stick's value is scaled by the frame time, so a hold zooms as far as at 60 fps. Below 60 fps the zoom is faster than on the console at that frame rate | `SIMSBO_NO_STEP=1` also turns the scale off |
 | `sub_001287C0`: the aspect of the picture | Returns 4:3 or 16:9 | Returns the chosen aspect, or the shape of the output, to the 10 call sites that build a projection. This is active only with the test switch `SIMSBO_HORPLUS` and the setting `ultrawide`. Otherwise the original runs | `SIMSBO_NO_WIDE=1` runs the original |
+| `sub_000CAE80`: the draw of the name keyboard | Adds 1 to a counter in each draw, and shows the cursor for 10 of 20 draws | The counter goes up at most 60 times a second, or 50 on a PAL disc. Below that frame rate it goes up once in each draw, as in the original | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
+| `sub_000D2970`: the update of a goal or reward icon | Adds a fixed angle, 6 degrees, in each update | The angle is scaled by the frame time, so an icon takes the same time for a turn at every frame rate. Below 60 fps it turns faster than on the console at that frame rate | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
+| `sub_002041D0`: the update of the sound scripts | Adds 1 to the clock of the scripts and steps the queued scripts, once in each frame | The whole update runs at most 60 times a second, or 50 on a PAL disc. Below that frame rate it runs once in each frame, as in the original | `SIMSBO_NO_CONSOLE_RATE=1` runs the original |
+
+`SIMSBO_NO_STEP=1` also gives the last three functions their original rate, because nothing then
+measures the frame time for them.
+
+No run has measured the last three rows with the change yet. These are the rates without it:
+
+| What a player sees | At 60 fps | At a higher frame rate | Evidence |
+| --- | --- | --- | --- |
+| The cursor of the name keyboard blinks | 3 blinks a second | 11 at 220 fps | A run of the port |
+| The icons of goals and rewards turn | 1 turn a second | 3.7 at 220 fps | Read in the code |
+| The clock of the sound scripts | 60 a second | 212 at 212 fps | A run of the port |
 
 [frame-rate.md](frame-rate.md#the-fix-srcgamehookscpp) explains the frame step, and its
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the
-measurements of the zoom. [ultrawide.md](ultrawide.md) explains the aspect.
+measurements of the zoom. The section on the
+[console's rate](frame-rate.md#code-that-counts-frames-2026-12-29) explains the last three rows.
+[ultrawide.md](ultrawide.md) explains the aspect.
 
 ## Changes to library code inside the XBE
 
@@ -65,12 +81,9 @@ measured the rate at both frame rates. "Read" means that the rate comes from the
 
 | What a player sees | Function | At 60 fps | At 220 fps | Fix by rule 2 | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| The cursor of the name keyboard blinks | `0x0CAE80` adds 1 in each draw and shows the cursor for 10 of 20 | 3 blinks a second | 11 | Tick | Run |
-| The icons of goals and rewards turn | `0x0D2970` adds 6 degrees in each draw | 1 turn a second | 3.7 | Scaled step | Read |
 | The camera cuts between shots on a vehicle trip | `0x0C30B0` holds a shot for 72 frames, then has a chance of 1 in 120 in each frame | About 3.2 s for a shot | About 0.9 s | Tick | Read |
 | The camera follows the vehicle | `0x0C30B0` closes 2.75% to 4% of the distance in each frame | As designed | 3.7 times as fast | Scaled step | Read |
 | The daylight changes on a trip | `0x0C5200` adds 1/900 in each frame | 15 s | 4 s | Scaled step | Read |
-| The clock of the sound scripts | `0x2041D0` adds 1 in each frame | 60 a second | 212 at 212 fps | Tick | Run |
 | The menus and the HUD animate | `0x10A9A0` adds the milliseconds of each frame, and starts again from 0 when a Flash frame of 33 ms is due | The selected icon of the pause menu pulses each 0.667 s | Each 0.717 s, which is slower | Keep the rest of the milliseconds | Run |
 
 The report also names pulses of the cross pad buttons on the HUD that run faster. No run has

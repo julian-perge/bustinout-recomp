@@ -623,6 +623,7 @@ def walk(
 
 HUD_HOUR = "u16@[0x3dce94]+0x420"
 HUD_MINUTE = "u16@[0x3dce94]+0x42a"
+SOUND_CLOCK = "u32@[0x3dfdc0]+0x14"
 SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
 
 
@@ -674,6 +675,24 @@ def hud_rate(bridge: Bridge) -> float:
     return minutes / elapsed
 
 
+def sound_clock(bridge: Bridge) -> tuple[int, float]:
+    value = bridge.call("wait", "--until", f"{SOUND_CLOCK}>=0", "--frames", "1")["value"]
+    if value is None:
+        raise WalkError("the sound script clock has no value")
+    return value, time.monotonic()
+
+
+def sound_rate(bridge: Bridge) -> float:
+    rates: list[float] = []
+    ticks, at = sound_clock(bridge)
+    for _ in range(5):
+        time.sleep(1)
+        next_ticks, next_at = sound_clock(bridge)
+        rates.append((next_ticks - ticks) / (next_at - at))
+        ticks, at = next_ticks, next_at
+    return statistics.median(rates)
+
+
 def check_rates(
     bridge: Bridge,
     stage: Path,
@@ -697,15 +716,23 @@ def check_rates(
         if baseline is None:
             baseline = rate
             bridge.frame(evidence / "speed-60.png")
+        sound = sound_rate(bridge)
         samples = [m for line in lines()[mark:] if (m := SPEED_RE.search(line))][1:]
         if not samples:
             raise WalkError(f"no complete speed interval for {label}")
         speeds = [float(m[1]) for m in samples]
         fps = statistics.median(float(m[2]) for m in samples)
-        ok = 0.95 * baseline <= rate <= 1.05 * baseline and all(0.99 <= s <= 1.01 for s in speeds)
+        console_fps = min(fps, 60)
+        ok = (
+            0.95 * baseline <= rate <= 1.05 * baseline
+            and all(0.99 <= s <= 1.01 for s in speeds)
+            # https://github.com/julian-perge/bustinout-recomp/issues/176
+            and 0.95 * console_fps <= sound <= 1.05 * console_fps
+        )
         print(
             f"{'PASS' if ok else 'FAIL'}: limit {label}, {fps:.1f} fps, "
-            f"HUD {rate:.4f} min/s, game {min(speeds):.3f} to {max(speeds):.3f} s/s",
+            f"HUD {rate:.4f} min/s, game {min(speeds):.3f} to {max(speeds):.3f} s/s, "
+            f"sound scripts {sound:.1f} ticks/s",
             flush=True,
         )
         passed &= ok

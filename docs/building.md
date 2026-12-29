@@ -140,7 +140,10 @@ It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
 The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in
-the log must show 0.99 to 1.01 game seconds per real second. A missing reading fails the check.
+the log must show 0.99 to 1.01 game seconds per real second. The clock of the sound scripts at
+`[0x3DFDC0]+0x14` must run within 5% of the measured frame rate, or of 60 a second above 60 fps
+([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
+5 windows of about 1 second. A missing reading fails the check.
 
 ### tools/check_macos.sh
 
@@ -388,6 +391,7 @@ Environment variables for test runs. Unset is the normal path.
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
+| `SIMSBO_NO_CONSOLE_RATE=1` | the cursor of the name keyboard, the goal icons and the sound scripts run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
 | `SIMSBO_SPLICE_OPTIMIZE=1` | the game optimizes each vertex shader it splices, as on the Xbox. `src/game/hooks.cpp` turns the optimizer off, because it stalled the first frame of each new place ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)) |
 
 The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.

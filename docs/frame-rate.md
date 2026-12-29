@@ -180,7 +180,8 @@ the thunk at `0x16E6B0`.
 
 | Variable | Effect when set (and not `"0"`) |
 | --- | --- |
-| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. |
+| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. The three wrappers of `SIMSBO_NO_CONSOLE_RATE` also keep the original rate. |
+| `SIMSBO_NO_CONSOLE_RATE` | The keyboard cursor, the goal icons and the sound scripts run the original functions once a frame, so they run faster above 60 fps ([the wrappers](#code-that-counts-frames-2026-12-29)). The frame step stays fixed. |
 
 ## The camera zoom and the menu repeat (2026-12-26)
 
@@ -216,6 +217,30 @@ after 1.2 s and then each 0.16 s, at the first frame after that time.
 At 144 fps, [#163](https://github.com/julian-perge/bustinout-recomp/pull/163) recorded
 7.2 units of zoom with the fix. The turn and menu checks also passed. A hold can catch
 one frame more or less, so the numbers differ slightly.
+
+## Code that counts frames (2026-12-29)
+
+Three functions of the game count frames or move by a fixed step in each frame, so they ran faster
+above 60 fps ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). `hooks.cpp` wraps
+them. The frame step hook `sub_001232F0` gives the wrappers two values in each frame:
+
+- `g_console_frames` is the frame time divided by the console's frame time.
+- `g_console_frame_due` is true in the frames in which a frame of the console is due. The hook adds up
+  the frame times. A frame is due when the sum is above the console's frame time less 1.5 ms. The hook
+  then takes one console frame from the sum, and keeps at most one more. The 1.5 ms lets each frame
+  count at 60 fps when the frame times vary a little.
+
+The console's frame time is the tick size that the game's constructor left at `[0x35D218]`: 1/60 s, or
+0.02 s on a PAL disc. The hook reads it once, before it writes its own tick size there.
+
+| Wrapper | What it does |
+| --- | --- |
+| `sub_000CAE80`, the draw of the name keyboard | When no console frame is due, puts the blink counter at `this+0xB0` back after the draw added 1 (`0xCBEDB` to `0xCBEF9`) |
+| `sub_000D2970`, the update of a goal icon | Multiplies the three rates at `this+0x50` by `g_console_frames` for the call. The game adds them to the angles at `this+0x44` (`0xD2A31` to `0xD2A59`). A rate that the call itself changed stays |
+| `sub_002041D0`, the update of the sound scripts | When no console frame is due, skips the call. The clocks at `this+0x14` and `this+0x38` and the scripts then wait for the next one |
+
+No run has measured these wrappers yet. The `speed` check reads the clock of the sound scripts at each
+limit ([building.md](building.md#checks)).
 
 ## Per-call consumers: what was hunted, what was proven
 
