@@ -145,6 +145,13 @@ the log must show 0.99 to 1.01 game seconds per real second. The clock of the so
 ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
 5 windows of about 1 second. A missing reading fails the check.
 
+After the last limit the check quits from the pause menu to the main menu and starts Free Play, in the
+same process. Free Play begins with a vehicle trip, and the bus drives while the menu "Places to Go" is
+open. At the limits 60 and 240 the check waits for a new shot of the camera. It then reads the number at
+`[0x321810]` two times, about 0.7 seconds apart. That number starts at 72 and must fall by 60 a second
+within 5% ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the
+median of 5 shots. A trip that does not start fails the check. No run has measured this part yet.
+
 ### tools/check_macos.sh
 
 `tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|update|tools|package|all]`.
@@ -391,7 +398,7 @@ Environment variables for test runs. Unset is the normal path.
 | `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
-| `SIMSBO_NO_CONSOLE_RATE=1` | the cursor of the name keyboard, the goal icons and the sound scripts run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
+| `SIMSBO_NO_CONSOLE_RATE=1` | the cursor of the name keyboard, the goal icons, the sound scripts, and the camera and the daylight of a vehicle trip run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
 | `SIMSBO_SPLICE_OPTIMIZE=1` | the game optimizes each vertex shader it splices, as on the Xbox. `src/game/hooks.cpp` turns the optimizer off, because it stalled the first frame of each new place ([#94](https://github.com/julian-perge/bustinout-recomp/issues/94)) |
 
 The SDK's README (`sdk/README.md`) has the commands of the launcher's test mode.

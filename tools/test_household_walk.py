@@ -7,11 +7,13 @@ import contextlib
 import io
 import os
 import tempfile
+import tomllib
 import unittest
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
+from unittest import mock
 
 import household_walk
 import macos_drive
@@ -440,6 +442,57 @@ class FinishedCaptures(unittest.TestCase):
         self.assertEqual(self.names(), kept)
         self.assertFalse((self.cap / "235950").exists())
         self.assertTrue((self.cap / "000000").exists())
+
+
+class TripBridge(household_walk.Bridge):
+    def __init__(self, ticks_per_s: float) -> None:
+        super().__init__(0, io.StringIO(), lambda: None)
+        self.ticks_per_s = ticks_per_s
+        self.now = 0.0
+        self.shot_at = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    def call(self, *words: str) -> dict[str, Any]:
+        if words[2].endswith(">=66"):
+            self.now += 2
+            self.shot_at = self.now
+        else:
+            self.now += 0.25
+        left = max(0, 72 - int((self.now - self.shot_at) * self.ticks_per_s))
+        return {"matched": True, "value": left}
+
+
+class VehicleTrip(unittest.TestCase):
+    def test_the_shot_falls_at_the_rate_of_the_console(self) -> None:
+        for ticks_per_s, expected in ((60, True), (50, False), (70, False), (240, False)):
+            with self.subTest(ticks_per_s=ticks_per_s):
+                bridge = TripBridge(ticks_per_s)
+                printed = io.StringIO()
+                with (
+                    mock.patch.object(household_walk.time, "sleep", bridge.sleep),
+                    mock.patch.object(household_walk.time, "monotonic", lambda b=bridge: b.now),
+                    mock.patch.object(household_walk, "walk"),
+                    mock.patch.object(household_walk, "take"),
+                    mock.patch.object(household_walk, "set_limit", lambda *a: str(a[-1])),
+                    mock.patch.object(bridge, "frame"),
+                    contextlib.redirect_stdout(printed),
+                ):
+                    passed = household_walk.check_trip(bridge, Path(), lambda *_: True, Path())
+                self.assertEqual(passed, expected, printed.getvalue())
+
+    def test_the_states_of_each_walk_exist(self) -> None:
+        with household_walk.STATES.open("rb") as file:
+            states = tomllib.load(file)
+        for step in (
+            *household_walk.NEW_GAME,
+            *household_walk.SAVED_GAME,
+            *FIRST_MESSAGE,
+            *household_walk.TO_TRIP,
+        ):
+            if isinstance(step, household_walk.Press | household_walk.Wait):
+                self.assertIn(step.state, states)
 
 
 class SavedSettings(unittest.TestCase):

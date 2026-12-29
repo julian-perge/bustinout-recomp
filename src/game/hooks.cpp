@@ -18,7 +18,7 @@ std::atomic<bool> g_console_frame_due{true};
 
 // Each frame-time wrapper below can be switched off for the run, so a defect can be bisected
 // against the stock behaviour without a rebuild: SIMSBO_NO_STEP (the frame step itself),
-// SIMSBO_NO_CONSOLE_RATE (the three wrappers that keep frame-counted code at the console's rate) and
+// SIMSBO_NO_CONSOLE_RATE (the wrappers that keep frame-counted code at the console's rate) and
 // SIMSBO_SPLICE_OPTIMIZE (the wrapper that passes optimize 0 to XGSpliceVertexShaders).
 // Off means the recompiled function runs exactly as the image wrote it.
 bool HookOff(const char* name) {
@@ -248,6 +248,59 @@ X86_FUNC(sub_002041D0) {
     }
     // The update of the sound scripts takes no stack arguments, and its caller at 0x1F421E reads no result (#176).
     ctx.esp += 4;
+}
+
+X86_FUNC(__imp__sub_000C30B0);
+X86_FUNC(sub_000C30B0) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C30B0(ctx, base); return; }
+    // Each update of the camera of a vehicle trip takes 1 from the frames left of its shot at 0x321810 (#176).
+    constexpr uint32_t kShotHold = 0x321810u;
+    const uint32_t before = X86_MEM32(kShotHold);
+    __imp__sub_000C30B0(ctx, base);
+    if (!g_console_frame_due.load(std::memory_order_relaxed) && X86_MEM32(kShotHold) + 1 == before)
+        X86_MEM32(kShotHold) = before;
+}
+
+X86_FUNC(__imp__sub_0021ECDE);
+X86_FUNC(sub_0021ECDE) {
+    if (X86_MEM32(ctx.esp) != 0xC33A7u || g_console_frame_due.load(std::memory_order_relaxed) ||
+        HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        __imp__sub_0021ECDE(ctx, base);
+        return;
+    }
+    // The camera of a vehicle trip starts a new shot when 120 divides this number shifted right by 4 (#176).
+    ctx.eax = 0x10;
+    ctx.esp += 4;
+}
+
+X86_FUNC(__imp__sub_00014930);
+X86_FUNC(sub_00014930) {
+    if (X86_MEM32(ctx.esp) == 0xC34BEu && !HookOff("SIMSBO_NO_CONSOLE_RATE")) {
+        // The camera of a vehicle trip keeps its two follow factors at +0x38 and +0x5C of its stack frame, which
+        // starts above the return address and the three arguments of this call (#176).
+        const uint32_t frame = ctx.esp + 16;
+        const double frames = g_console_frames.load(std::memory_order_relaxed);
+        for (const uint32_t factor : {frame + 0x38u, frame + 0x5Cu})
+            X86_MEMF32(factor) = float(X86_MEMF32(factor) * frames);
+    }
+    __imp__sub_00014930(ctx, base);
+}
+
+X86_FUNC(__imp__sub_000C5200);
+X86_FUNC(sub_000C5200) {
+    if (HookOff("SIMSBO_NO_CONSOLE_RATE")) { __imp__sub_000C5200(ctx, base); return; }
+    // Each update of a vehicle trip adds 1/900 to its daylight, and 1/180 more near its end (#176).
+    static constexpr uint32_t kSteps[] = {0x2E878Cu, 0x2E8788u};
+    const double frames = g_console_frames.load(std::memory_order_relaxed);
+    uint32_t saved[2], scaled[2];
+    for (uint32_t i = 0; i < 2; ++i) {
+        saved[i] = X86_MEM32(kSteps[i]);
+        X86_MEMF32(kSteps[i]) = float(X86_MEMF32(kSteps[i]) * frames);
+        scaled[i] = X86_MEM32(kSteps[i]);
+    }
+    __imp__sub_000C5200(ctx, base);
+    for (uint32_t i = 0; i < 2; ++i)
+        if (X86_MEM32(kSteps[i]) == scaled[i]) X86_MEM32(kSteps[i]) = saved[i];
 }
 
 X86_FUNC(__imp__sub_001287C0);

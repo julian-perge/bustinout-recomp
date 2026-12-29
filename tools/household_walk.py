@@ -123,6 +123,22 @@ SAVED_GAME: tuple[Step, ...] = (
     Wait("no_overlay", 10),
 )
 FIRST_MESSAGE: tuple[Step, ...] = (Wait("live_dialogue", 120), Delay(1))
+# The icon row of the pause menu wraps, so one press of left goes from GOALS to QUIT, also while the
+# game greys some of its icons out (#176).
+TO_TRIP: tuple[Step, ...] = (
+    Press("start", "pause_menu", 2.5, 30),
+    Delay(3),
+    Tap("left", 1),
+    Delay(1),
+    Press("a", "quit_question", 2.5, 30),
+    Delay(3),
+    Press("a", "main_menu", 30, 120),
+    Delay(5),
+    *(Tap("down", 1), Delay(1)) * 2,
+    Press("a", "free_play_select", 2.5, 30),
+    Delay(3),
+    Press("a", "vehicle_trip", 10, 100),
+)
 FRAMES_PER_S = 60  # the frame cap
 # 20 s at the frame cap.
 SETTLED_FRAMES = 1200
@@ -624,6 +640,7 @@ def walk(
 HUD_HOUR = "u16@[0x3dce94]+0x420"
 HUD_MINUTE = "u16@[0x3dce94]+0x42a"
 SOUND_CLOCK = "u32@[0x3dfdc0]+0x14"
+SHOT_HOLD = "u32@0x321810"
 SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
 
 
@@ -675,22 +692,47 @@ def hud_rate(bridge: Bridge) -> float:
     return minutes / elapsed
 
 
-def sound_clock(bridge: Bridge) -> tuple[int, float]:
-    value = bridge.call("wait", "--until", f"{SOUND_CLOCK}>=0", "--frames", "1")["value"]
+def counter(bridge: Bridge, address: str) -> tuple[int, float]:
+    value = bridge.call("wait", "--until", f"{address}>=0", "--frames", "1")["value"]
     if value is None:
-        raise WalkError("the sound script clock has no value")
+        raise WalkError(f"the counter {address} has no value")
     return value, time.monotonic()
 
 
 def sound_rate(bridge: Bridge) -> float:
     rates: list[float] = []
-    ticks, at = sound_clock(bridge)
+    ticks, at = counter(bridge, SOUND_CLOCK)
     for _ in range(5):
         time.sleep(1)
-        next_ticks, next_at = sound_clock(bridge)
+        next_ticks, next_at = counter(bridge, SOUND_CLOCK)
         rates.append((next_ticks - ticks) / (next_at - at))
         ticks, at = next_ticks, next_at
     return statistics.median(rates)
+
+
+def shot_rate(bridge: Bridge) -> float:
+    rates: list[float] = []
+    for _ in range(5):
+        shot = bridge.call("wait", "--until", f"{SHOT_HOLD}>=66", "--frames", "7200")
+        at = time.monotonic()
+        if shot["matched"] is not True:
+            raise WalkError("the camera of the vehicle trip started no new shot in 7200 frames")
+        time.sleep(0.5)
+        left, left_at = counter(bridge, SHOT_HOLD)
+        rates.append((shot["value"] - left) / (left_at - at))
+    return statistics.median(rates)
+
+
+def set_limit(stage: Path, send: Callable[..., bool], cap: int) -> str:
+    label = {1: "display", 0: "unlimited"}.get(cap, str(cap))
+    print(f"Testing {label}", flush=True)
+    if not send("open", f"fps_cap={cap}", "vsync=0", "save", "close"):
+        raise WalkError(f"panel did not answer for {label}")
+    with (stage / "settings.toml").open("rb") as file:
+        saved = tomllib.load(file)
+    if saved.get("fps_cap") != cap or saved.get("vsync") is not False:
+        raise WalkError(f"panel did not set {label} with V-Sync off")
+    return label
 
 
 def check_rates(
@@ -703,14 +745,7 @@ def check_rates(
     baseline = None
     passed = True
     for cap in (60, 30, 120, 144, 240, 1, 0):
-        label = {1: "display", 0: "unlimited"}.get(cap, str(cap))
-        print(f"Testing {label}", flush=True)
-        if not send("open", f"fps_cap={cap}", "vsync=0", "save", "close"):
-            raise WalkError(f"panel did not answer for {label}")
-        with (stage / "settings.toml").open("rb") as file:
-            saved = tomllib.load(file)
-        if saved.get("fps_cap") != cap or saved.get("vsync") is not False:
-            raise WalkError(f"panel did not set {label} with V-Sync off")
+        label = set_limit(stage, send, cap)
         mark = len(lines())
         rate = hud_rate(bridge)
         if baseline is None:
@@ -739,6 +774,32 @@ def check_rates(
     return passed
 
 
+def check_trip(bridge: Bridge, stage: Path, send: Callable[..., bool], evidence: Path) -> bool:
+    set_limit(stage, send, 60)
+    for _ in range(10):
+        if not bridge.matched("wait", "--until", "live_dialogue", "--frames", "1"):
+            break
+        take(bridge, Tap("a", 1))
+    try:
+        walk(bridge, TO_TRIP)
+    except WalkError as failure:
+        raise WalkError(f"the vehicle trip of Free Play did not start: {failure}") from failure
+    bridge.frame(evidence / "speed-trip.png")
+    passed = True
+    for cap in (60, 240):
+        label = set_limit(stage, send, cap)
+        rate = shot_rate(bridge)
+        # https://github.com/julian-perge/bustinout-recomp/issues/176
+        ok = 0.95 * 60 <= rate <= 1.05 * 60
+        print(
+            f"{'PASS' if ok else 'FAIL'}: limit {label}, "
+            f"shot of the trip camera {rate:.1f} ticks/s",
+            flush=True,
+        )
+        passed &= ok
+    return passed
+
+
 def speed(
     pid: int,
     evidence: Path,
@@ -755,7 +816,9 @@ def speed(
             walk(bridge, (*NEW_GAME, *FIRST_MESSAGE))
             wait_for_morning(bridge)
             bridge.frame(evidence / "speed-start.png")
-            return 0 if check_rates(bridge, stage, lines, send, evidence) else 1
+            rates = check_rates(bridge, stage, lines, send, evidence)
+            trip = check_trip(bridge, stage, send, evidence)
+            return 0 if rates and trip else 1
     except WalkError as failure:
         print(f"FAIL: speed: {failure}", flush=True)
         return 1

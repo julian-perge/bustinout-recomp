@@ -180,8 +180,8 @@ the thunk at `0x16E6B0`.
 
 | Variable | Effect when set (and not `"0"`) |
 | --- | --- |
-| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. The three wrappers of `SIMSBO_NO_CONSOLE_RATE` also keep the original rate. |
-| `SIMSBO_NO_CONSOLE_RATE` | The keyboard cursor, the goal icons and the sound scripts run the original functions once a frame, so they run faster above 60 fps ([the wrappers](#code-that-counts-frames-2026-12-29)). The frame step stays fixed. |
+| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. The wrappers of `SIMSBO_NO_CONSOLE_RATE` also keep the original rate. |
+| `SIMSBO_NO_CONSOLE_RATE` | The keyboard cursor, the goal icons, the sound scripts, and the camera and the daylight of a vehicle trip run the original functions once a frame, so they run faster above 60 fps ([the wrappers](#code-that-counts-frames-2026-12-29)). The frame step stays fixed. |
 
 ## The camera zoom and the menu repeat (2026-12-26)
 
@@ -220,7 +220,7 @@ one frame more or less, so the numbers differ slightly.
 
 ## Code that counts frames (2026-12-29)
 
-Three functions of the game count frames or move by a fixed step in each frame, so they ran faster
+Some functions of the game count frames or move by a fixed step in each frame, so they ran faster
 above 60 fps ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). `hooks.cpp` wraps
 them. The frame step hook `sub_001232F0` gives the wrappers two values in each frame:
 
@@ -238,11 +238,18 @@ The console's frame time is the tick size that the game's constructor left at `[
 | `sub_000CAE80`, the draw of the name keyboard | When no console frame is due, puts the blink counter at `this+0xB0` back after the draw added 1 (`0xCBEDB` to `0xCBEF9`) |
 | `sub_000D2970`, the update of a goal icon | Multiplies the three rates at `this+0x50` by `g_console_frames` for the call. The game adds them to the angles at `this+0x44` (`0xD2A31` to `0xD2A59`). A rate that the call itself changed stays |
 | `sub_002041D0`, the update of the sound scripts | When no console frame is due, skips the call. The clocks at `this+0x14` and `this+0x38` and the scripts then wait for the next one |
+| `sub_000C30B0`, the camera of a vehicle trip | When no console frame is due, puts the frames left of the shot at `[0x321810]` back after the update took 1 (`0xC3330`) |
+| `sub_0021ECDE`, the `rand` of the C library | Acts only on the call that returns to `0xC33A7`, where the camera decides whether a new shot starts. When no console frame is due, returns `0x10` without the original. The camera shifts the number right by 4 and starts a shot when 120 divides the result, so `0x10` starts none |
+| `sub_00014930`, which reads the position of a camera | Acts only on the call that returns to `0xC34BE`. Multiplies the two follow factors in the stack frame of `sub_000C30B0` by `g_console_frames`. They are at `+0x38` for the point that the camera looks at, and at `+0x5C` for its angles and its distance |
+| `sub_000C5200`, the update of a vehicle trip | Multiplies the two daylight steps, 1/900 at `[0x2E878C]` and 1/180 at `[0x2E8788]`, by `g_console_frames` for the call. No other code reads them |
 
-Two runs of one Mac build on 2026-12-29 measured the three wrappers at 60 and at 220 fps, the second
+Two runs of one Mac build on 2026-12-29 measured the first three wrappers at 60 and at 220 fps, the second
 with `SIMSBO_NO_CONSOLE_RATE=1`. [deviations.md](deviations.md#changes-to-the-games-own-code) has the
 numbers. The `speed` check reads the clock of the sound scripts at each limit
 ([building.md](building.md#checks)).
+
+No run has measured the last four wrappers yet. The `speed` check reads the frames left of a camera
+shot at 60 and at 240 fps.
 
 ## Per-call consumers: what was hunted, what was proven
 
