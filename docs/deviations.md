@@ -71,9 +71,14 @@ measured the rate at both frame rates. "Read" means that the rate comes from the
 | The camera follows the vehicle | `0x0C30B0` closes 2.75% to 4% of the distance in each frame | As designed | 3.7 times as fast | Scaled step | Read |
 | The daylight changes on a trip | `0x0C5200` adds 1/900 in each frame | 15 s | 4 s | Scaled step | Read |
 | The clock of the sound scripts | `0x2041D0` adds 1 in each frame | 60 a second | 212 at 212 fps | Tick | Run |
+| The menus and the HUD animate | `0x10A9A0` adds the milliseconds of each frame, and starts again from 0 when a Flash frame of 33 ms is due | The selected icon of the pause menu pulses each 0.667 s | Each 0.717 s, which is slower | Keep the rest of the milliseconds | Run |
 
-The report also names pulses of the cross pad buttons on the HUD. No run has shown them, and no
-cause is known. The HUD is a Flash movie that runs on real milliseconds (`0x10A9A0`).
+The report also names pulses of the cross pad buttons on the HUD that run faster. No run has
+shown a faster pulse. The pulse that a run could measure is the selected icon of the pause menu,
+in the last row of the table. It is the same at 60 and at 120 fps, and slower at 220 fps. In a
+capture of the GameCube version on 2026-12-28 it takes 19 to 20 frames at 30 frames a second,
+which is 0.63 to 0.67 s. The picture of the cross pad in the pause menu does not change in the
+port or in that capture.
 
 Other functions read the frame counter at `[0x35D22C]`. Nobody has read them for this list.
 
@@ -81,8 +86,8 @@ Other functions read the frame counter at `[0x35D22C]`. Nobody has read them for
 
 | What a player sees | Why it happens | Status |
 | --- | --- | --- |
-| A jukebox or a stereo starts another song after the camera moved so far away that the music fell silent | `0x1F72D0` stops the music stream when its volume reaches 0. A sound script that waits for the music then goes on, and it can choose a song again | Read in the engine's code. Nobody decoded the script of the jukebox. It does not depend on the frame rate. A capture of the original game is planned |
-| A jukebox or a stereo starts another song each time the pause menu closes | `0x1F28C0` stops the music stream when the game returns to live mode | The same |
+| A jukebox or a stereo starts another song after the camera moved so far away that the music fell silent | `0x1F72D0` stops the music stream when its volume reaches 0. A sound script that waits for the music then goes on, and it can choose a song again | Read in the engine's code. Nobody decoded the script of the jukebox. It does not depend on the frame rate. Open: in a capture of the GameCube version on 2026-12-28 the same song went on while the Sim walked to the street and back. Nobody knows whether the volume reached 0 on that walk. The same walk in the port has to decide |
+| A jukebox or a stereo starts another song each time the pause menu closes | `0x1F28C0` stops the music stream when the game returns to live mode | Read in the engine's code. The GameCube version does the same: in the capture of 2026-12-28 another song played after at least 2 of 3 closes of the pause menu |
 
 ## Larger ideas
 
