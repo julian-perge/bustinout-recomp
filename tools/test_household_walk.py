@@ -572,6 +572,21 @@ class CursorIconAndExit(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(household_walk.icon_logged(text), expected)
 
+    def test_a_desktop_without_the_icon_protocol_passes_on_linux_only(self) -> None:
+        no_protocol = f"[ 0.2] {household_walk.NO_ICON_PROTOCOL_LINE}\n"
+        no_image = "[ 0.2] icon: none, the xbe has no title image that can be read\n"
+        for platform, text, expected in (
+            ("linux", no_protocol, True),
+            ("linux", no_image, False),
+            ("darwin", no_protocol, False),
+            ("win32", no_protocol, False),
+        ):
+            with (
+                self.subTest(platform=platform, text=text),
+                patch.object(sys, "platform", platform),
+            ):
+                self.assertEqual(household_walk.icon_logged(text), expected)
+
     def quits(self, program: str, log: str, *, taken: bool = True) -> bool:
         with subprocess.Popen(
             [sys.executable, "-c", f"import sys, time; sys.stdin.read(); {program}"],

@@ -48,6 +48,11 @@ STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8
 GAP_SECONDS = 0.25
 ICON_LINE = "icon: title image 128x128"
+# A Linux desktop such as GNOME on Wayland does not let a window set its icon. The owner accepted
+# this line there on 2026-12-29 (https://github.com/julian-perge/bustinout-recomp/issues/191).
+NO_ICON_PROTOCOL_LINE = (
+    "icon: none, wayland: cannot set icon; required xdg_toplevel_icon_v1 protocol not supported"
+)
 # These two limits belong to https://github.com/julian-perge/bustinout-recomp/issues/176.
 CURSOR_SECONDS = 5
 QUIT_SECONDS = 8
@@ -849,6 +854,11 @@ def speed(
 
 def icon_logged(text: str) -> bool:
     found = re.findall(r"icon: .*", text)
+    if sys.platform == "linux" and NO_ICON_PROTOCOL_LINE in found:
+        print(
+            f"PASS: this desktop lets no window set its icon: {NO_ICON_PROTOCOL_LINE}", flush=True
+        )
+        return True
     if ICON_LINE not in found:
         why = f"it says {found}" if found else "it has no icon line, so the SDK is too old"
         print(f"FAIL: the log does not say '{ICON_LINE}': {why}", flush=True)

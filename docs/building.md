@@ -346,7 +346,10 @@ Both `household` and `speed` need `uv`.
   picture, not a black or flat screen (`household.png`). Then A closes the message, and the
   household runs 1200 frames. A game that stops ends the check at once. The check prints the late
   frames and has no limit for them, and it has no test of the draw state marks or of the display
-  rows. The walk goes to `household-walk.log` and the game log to `household.log`.
+  rows. The walk goes to `household-walk.log` and the game log to `household.log`. The mouse
+  cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says
+  that the desktop does not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
+  ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `all`: `build` and `household`.
 
 `tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
