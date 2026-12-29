@@ -81,6 +81,52 @@ address = 0x00322E8C
 op = "=="
 value = 0
 
+# Field +0x24CC of the pause menu, which is the member at +0x15C of the HUD object at 0x00310C54 (0x00096039): the function that shows the menu (0x000AC2B0) stores the Flash handler below the menu, which is the HUD, and the one that hides it (0x000AC4B0) writes 0. It read 0 in the household and the HUD's address with the menu open, in one run on 2026-12-29.
+[pause_menu]
+type = "u32"
+address = 0x00310C54
+offsets = [0x2628]
+op = "!="
+value = 0
+
+# Mode at +0x24BC of the same pause menu: HandlePauseMessage writes 9 (0x000A9010) when QUIT opens its question, and SetPauseVariable starts the save and the quit from this mode (0x000AA66A). It read 1 on the icon row, 13 on the CAREERS page and 9 on the question, in one run on 2026-12-29.
+[quit_question]
+type = "u32"
+address = 0x00310C54
+offsets = [0x2618]
+op = "=="
+value = 9
+
+# Field +0 of the front-end object at 0x00321C40, as in main_menu: the save-slot state of Free Play writes 4 when it becomes current (0x000E4BBC). It read 4 on "Select Save", in one run on 2026-12-29.
+[free_play_select]
+type = "u32"
+address = 0x00321C40
+op = "=="
+value = 4
+
+# Phase at +0x8C of the vehicle trip, the object at +0x54 of the live-mode state at 0x00321CF4: 3 while the vehicle drives and the camera changes its shots (0x000C3120 to 0x000C3328). It read 3 in Free Play with "Places to Go" open, in one run on 2026-12-29.
+[vehicle_trip]
+type = "u32"
+address = 0x00321CF4
+offsets = [0x54, 0x8C]
+op = "=="
+value = 3
+
+# Destination of the vehicle trip: the trip writes 0xFFFFFFFF before "Places to Go" opens (0x000C5B38), and the menu writes the place when the player enters the house (0x0007D629). It read 0xE after "Enter House", in one run on 2026-12-29.
+[trip_destination]
+type = "u32"
+address = 0x00310D3C
+op = "!="
+value = 0xFFFFFFFF
+
+# Phase at +0x8C of the vehicle trip, as in vehicle_trip: 5 when the vehicle arrives (0x000C4F18), and 6 after it (0x000C5000). Read in the code only.
+[vehicle_arrived]
+type = "u32"
+address = 0x00321CF4
+offsets = [0x54, 0x8C]
+op = ">="
+value = 5
+
 # Same Flash handler stack slot 1, read in live mode after no_overlay: a dialog box (ShowDialog) or context prompt sits above the HUD. Before no_overlay it holds the HUD itself, under the loading screen. A on the first message makes it read 0 at once and for the next 1200 frames; without A it holds (measured only).
 [live_dialogue]
 type = "u32"

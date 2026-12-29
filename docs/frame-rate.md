@@ -1,5 +1,8 @@
 # Frame rate and game speed
 
+[deviations.md](deviations.md) has the rule for frame rates above 60 fps, and the list of what the
+port changes and of what still runs faster.
+
 ## Does a higher frame rate speed up the game?
 
 The clock in the game kept the same pace within the precision of the readings on 2026-12-26.
@@ -177,7 +180,8 @@ the thunk at `0x16E6B0`.
 
 | Variable | Effect when set (and not `"0"`) |
 | --- | --- |
-| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. |
+| `SIMSBO_NO_STEP` | Both frame-step wrappers run the original recompiled functions untouched: the stock 1/60 s quantiser, the stock default delta path, game speed tied to frame rate as on a fast display. The zoom then steps once a frame again, because nothing publishes a frame time. The wrappers of `SIMSBO_NO_CONSOLE_RATE` also keep the original rate. |
+| `SIMSBO_NO_CONSOLE_RATE` | The keyboard cursor, the goal icons, the sound scripts, and the camera, the daylight and the vehicle of a vehicle trip run the original functions once a frame, so they run faster above 60 fps ([the wrappers](#code-that-counts-frames-2026-12-29)). The frame step stays fixed. |
 
 ## The camera zoom and the menu repeat (2026-12-26)
 
@@ -213,6 +217,49 @@ after 1.2 s and then each 0.16 s, at the first frame after that time.
 At 144 fps, [#163](https://github.com/julian-perge/bustinout-recomp/pull/163) recorded
 7.2 units of zoom with the fix. The turn and menu checks also passed. A hold can catch
 one frame more or less, so the numbers differ slightly.
+
+## Code that counts frames (2026-12-29)
+
+Some functions of the game count frames or move by a fixed step in each frame, so they ran faster
+above 60 fps ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). `hooks.cpp` wraps
+them. The frame step hook `sub_001232F0` gives the wrappers two values in each frame:
+
+- `g_console_frames` is the frame time divided by the console's frame time.
+- `g_console_frame_due` is true in the frames in which a frame of the console is due. The hook adds up
+  the frame times. A frame is due when the sum is above the console's frame time less 1.5 ms. The hook
+  then takes one console frame from the sum, and keeps at most one more. The 1.5 ms lets each frame
+  count at 60 fps when the frame times vary a little.
+
+The console's frame time is the tick size that the game's constructor left at `[0x35D218]`: 1/60 s, or
+0.02 s on a PAL disc. The hook reads it once, before it writes its own tick size there.
+
+| Wrapper | What it does |
+| --- | --- |
+| `sub_000CAE80`, the draw of the name keyboard | When no console frame is due, puts the blink counter at `this+0xB0` back after the draw added 1 (`0xCBEDB` to `0xCBEF9`) |
+| `sub_000D2970`, the update of a goal icon | Multiplies the three rates at `this+0x50` by `g_console_frames` for the call. The game adds them to the angles at `this+0x44` (`0xD2A31` to `0xD2A59`). A rate that the call itself changed stays |
+| `sub_002041D0`, the update of the sound scripts | When no console frame is due, skips the call. The clocks at `this+0x14` and `this+0x38` and the scripts then wait for the next one |
+| `sub_000C30B0`, the camera of a vehicle trip | When no console frame is due, puts the frames left of the shot at `[0x321810]` back after the update took 1 (`0xC3330`) |
+| `sub_0021ECDE`, the `rand` of the C library | Acts only on the call that returns to `0xC33A7`, where the camera decides whether a new shot starts. When no console frame is due, returns `0x10` without the original. The camera shifts the number right by 4 and starts a shot when 120 divides the result, so `0x10` starts none |
+| `sub_00014930`, which reads the position of a camera | Acts only on the call that returns to `0xC34BE`. Multiplies the two follow factors in the stack frame of `sub_000C30B0` by `g_console_frames`. They are at `+0x38` for the point that the camera looks at, and at `+0x5C` for its angles and its distance |
+| `sub_000C5200`, the update of a vehicle trip | Multiplies the two daylight steps, 1/900 at `[0x2E878C]` and 1/180 at `[0x2E8788]`, by `g_console_frames` for the call. No other code reads them |
+| `sub_000C26F0`, which reads the position of the vehicle | Acts only on the call that returns to `0xC4AB0`, in the last part of a trip (phase 4 at `+0x8C`). Divides the longest step of the frame, at `+0x14` of the stack frame of `sub_000C4490`, by `g_console_frames`. The original then computes a whole step of the console: the braking step (`0xC4AFF` to `0xC4B11`), the smallest step (`0xC4CA9`) and the comparison with 0.025 that ends the trip (`0xC4D02`) |
+| `sub_000C4490`, the movement of a vehicle trip | Multiplies what the call added to the sideways position at `+0xBC` by `g_console_frames`. In the last part of a trip it does the same with the position at `+0xC0`, and with the step at `+0x94` that moves the scenery |
+
+The last two wrappers take 1 when `g_console_frames` is above 1. The game limits its step to the distance
+that is left, and a longer step would drive past the destination.
+
+Two runs of one Mac build on 2026-12-29 measured the first three wrappers at 60 and at 220 fps, the second
+with `SIMSBO_NO_CONSOLE_RATE=1`. [deviations.md](deviations.md#changes-to-the-games-own-code) has the
+numbers. The `speed` check reads the clock of the sound scripts at each limit
+([building.md](building.md#checks)).
+
+Two more runs of that build measured the next four wrappers in a vehicle trip of Free Play, at 60 and
+at 220 fps, the second with the switch. The numbers are in the same section of `deviations.md`. The
+`speed` check reads the frames left of a camera shot at 60 and at 240 fps.
+
+Two more runs of that build measured the last two wrappers at the end of a trip in Free Play. The
+vehicle jumped the last 0.016 units with the change, and 0.298 units at 220 fps with the switch. The
+`speed` check reads that distance at a limit of 240 fps.
 
 ## Per-call consumers: what was hunted, what was proven
 
