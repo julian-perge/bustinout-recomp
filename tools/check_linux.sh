@@ -10,7 +10,9 @@
 #            frame that xbe-drive frame takes there must not be black (<evidence>/household.png).
 #            A then closes the message and the household runs 1200 frames. A game that stops or
 #            crashes ends the check at once. The late frames are printed and fail nothing: the
-#            limits of household_walk.py were accepted for other computers.
+#            limits of household_walk.py were accepted for other computers. Then the F1 panel opens
+#            for a picture (<evidence>/panel.png), and the mouse cursor, the icon and the exit are
+#            checked as in tools/check_macos.sh household (#176).
 # all        build and household.
 #
 # household needs uv and a desktop session. It writes the xbe-drive calls of the walk to

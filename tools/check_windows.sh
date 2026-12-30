@@ -41,6 +41,10 @@
 #            and Peak brightness. Frames on time (#97): the same limits, and the HDR rows do not
 #            count. No rule for the waits: a draw waits for each pipeline that no earlier run made.
 #            A cold shader cache can fail this, the output then says so, and the mode must run again.
+#            Direct3D 12 ends with the cursor, the icon and the exit (#176): Windows must show the
+#            mouse cursor over the window only while the panel is open, for which the check moves the
+#            real pointer there and back. The log must name the icon of the disc, the window must
+#            have both icons, and the panel command quit must end the game cleanly within 8 s.
 #            In each renderer Save must write the rows to settings.toml, and a log with no late
 #            frame line or a walk log that does not say when play began fails.
 #            Evidence: <evidence>/household-<renderer>.png (the frame of the walk),

@@ -53,6 +53,9 @@ F1 changes the display mode, the resolution, the aspect ratio, vsync, the frame 
 render scale and anisotropic filtering while the game runs. The [README](../README.md#settings)
 has the rows. **Apply** uses them at once. **Save** also writes them to `settings.toml`.
 
+**Quit game** is at the top right of the panel. It asks first, because what you did not save in the
+game is lost. The mouse cursor shows while the panel is open and is hidden while it is closed.
+
 ## Where the files are
 
 The data folder holds `settings.toml`, your saves in `hdd/E` and your logs in `logs/`.

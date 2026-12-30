@@ -47,6 +47,15 @@ BRIDGE_SECONDS = 120
 STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8
 GAP_SECONDS = 0.25
+ICON_LINE = "icon: title image 128x128"
+# A Linux desktop such as GNOME on Wayland does not let a window set its icon. The owner accepted
+# this line there on 2026-12-29 (https://github.com/julian-perge/bustinout-recomp/issues/191).
+NO_ICON_PROTOCOL_LINE = (
+    "icon: none, wayland: cannot set icon; required xdg_toplevel_icon_v1 protocol not supported"
+)
+# These two limits belong to https://github.com/julian-perge/bustinout-recomp/issues/176.
+CURSOR_SECONDS = 5
+QUIT_SECONDS = 8
 
 
 class WalkError(Exception):
@@ -841,6 +850,68 @@ def speed(
     except WalkError as failure:
         print(f"FAIL: speed: {failure}", flush=True)
         return 1
+
+
+def icon_logged(text: str) -> bool:
+    found = re.findall(r"icon: .*", text)
+    if sys.platform == "linux" and NO_ICON_PROTOCOL_LINE in found:
+        print(
+            f"PASS: this desktop lets no window set its icon: {NO_ICON_PROTOCOL_LINE}", flush=True
+        )
+        return True
+    if ICON_LINE not in found:
+        why = f"it says {found}" if found else "it has no icon line, so the SDK is too old"
+        print(f"FAIL: the log does not say '{ICON_LINE}': {why}", flush=True)
+        return False
+    print(f"PASS: log line: {ICON_LINE}", flush=True)
+    return True
+
+
+def cursor_follows_panel(shown: Callable[[], bool | None], send: Callable[..., bool]) -> bool:
+    says = {
+        True: "shown",
+        False: "hidden",
+        None: "not in the bridge status, so the SDK is too old",
+    }
+    for command, want in (("close", False), ("open", True), ("close", False)):
+        if not send(command):
+            print(f"FAIL: the game did not take the panel command {command}", flush=True)
+            return False
+        end = time.monotonic() + CURSOR_SECONDS
+        while (got := shown()) is not want and time.monotonic() < end:
+            time.sleep(0.1)
+        if got is not want:
+            print(
+                f"FAIL: after the panel command {command} the mouse cursor is {says[got]}, "
+                f"expected {says[want]}",
+                flush=True,
+            )
+            return False
+    print("PASS: the mouse cursor shows only while the settings panel is open", flush=True)
+    return True
+
+
+def quits(
+    process: subprocess.Popen[bytes], send: Callable[..., bool], text: Callable[[], str]
+) -> bool:
+    began = time.monotonic()
+    send("quit")
+    try:
+        code = process.wait(timeout=max(0.0, began + QUIT_SECONDS - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        print(
+            f"FAIL: the game still runs {QUIT_SECONDS} s after the panel command quit", flush=True
+        )
+        return False
+    seconds = time.monotonic() - began
+    logged = "Exit (0)" in text()
+    good = code == 0 and logged and seconds <= QUIT_SECONDS
+    print(
+        f"{'PASS' if good else 'FAIL'}: the panel command quit ended the game in {seconds:.1f} s "
+        f"with exit code {code}, and the log {'has' if logged else 'does not have'} 'Exit (0)'",
+        flush=True,
+    )
+    return good
 
 
 def main() -> int:

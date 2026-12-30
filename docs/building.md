@@ -211,6 +211,13 @@ state that did not match.
     rows of the F1 panel are changed. After each change the picture in the window has the place
     and size that the settings give it (`display/`). The panel has no HDR row and names
     `fps_cap = 1` as RecompLauncher does, and Save writes the rows to `settings.toml`.
+    `display/02-panel.png` shows the panel with its Quit game button.
+  - Mouse cursor: the `cursor` field of `xbe-drive status` is false while the panel is closed, true
+    while it is open and false after it closes. The calls go to `household-cursor.log`.
+  - Icon: the log has the line `icon: title image 128x128`.
+  - Exit: the panel command `quit` ends the game within 8 seconds, with exit code 0 and the log line
+    `Exit (0)` ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what the
+    Quit button does after its question. The check does not click the button.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
   the XINPUT state that the game reads, and START from that gamepad opens the main menu.
 - `firststart`: the executable with the `compiler` folder and no library builds the library
@@ -289,6 +296,11 @@ the Direct3D 12 start of `household` load a saved family.
     frame line or a walk log that does not say when play began fails.
     [performance.md](performance.md#the-load-of-the-first-household-on-windows)
     has the measurements.
+  - Mouse cursor, icon and exit, at the end of the Direct3D 12 start: Windows must show the mouse
+    cursor over the game window only while the panel is open. The check moves the real pointer to
+    the middle of the window for some seconds and then puts it back, so do not move the mouse then.
+    The log must have the line `icon: title image 128x128`, and the window must have a small and a
+    big icon. The panel command `quit` must end the game as on macOS.
   - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
     `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
     logs to `household-<renderer>.log`.
@@ -334,7 +346,10 @@ Both `household` and `speed` need `uv`.
   picture, not a black or flat screen (`household.png`). Then A closes the message, and the
   household runs 1200 frames. A game that stops ends the check at once. The check prints the late
   frames and has no limit for them, and it has no test of the draw state marks or of the display
-  rows. The walk goes to `household-walk.log` and the game log to `household.log`.
+  rows. The walk goes to `household-walk.log` and the game log to `household.log`. The mouse
+  cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says
+  that the desktop does not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
+  ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `all`: `build` and `household`.
 
 `tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
@@ -406,7 +421,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_DEVELOPER_DIR=<folder>` | macOS: the first-start build looks for the compiler in this folder alone |
 | `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
 | `SIMSBO_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). |
-| `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh household` changes the rows with it |
+| `SIMSBO_PANEL=<file>` | each line written to the file is a command for the F1 panel. The `household` mode of each check script uses it, and `quit` ends the game |
 | `SIMSBO_AUTOSTART=1` | a scripted controller that repeats Start, Up, A. It never finishes name entry, so it cannot reach a household |
 | `SIMSBO_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again ([frame-rate.md](frame-rate.md)) |
 | `SIMSBO_NO_CONSOLE_RATE=1` | the cursor of the name keyboard, the goal icons, the sound scripts, and the camera, the daylight and the vehicle of a vehicle trip run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
