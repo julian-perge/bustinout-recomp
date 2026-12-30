@@ -502,7 +502,9 @@ def check_packages(packages: list[Path], record: bool) -> None:
     if not xbe.is_file():
         refuse("assets/default.xbe is missing")
     need("uv")
-    xbe_sha1 = hashlib.sha1(xbe.read_bytes()).hexdigest()
+    xbe_sha1 = json.loads((ROOT / ".recomp.json").read_text(encoding="utf-8"))["original"]["sha1"]
+    if hashlib.sha1(xbe.read_bytes()).hexdigest() != xbe_sha1:
+        refuse(f"assets/default.xbe is not the game: .recomp.json names the SHA-1 {xbe_sha1}")
     failed = [line for package in packages for line in check_package(package, xbe_sha1, record)]
     if failed:
         refuse("see the FAIL lines above")
