@@ -376,9 +376,12 @@ blood run recomp.main -- check all
   three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
 
-`check --list` prints the modes of this computer. Each criterion prints a line with the measured value and
-its limit, such as `PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with
-`VERDICT`. The exit code tells what happened:
+`check --list` prints every mode in the table of this system. On macOS and Windows that includes modes that
+still run only in the two scripts: `recomp check` refuses them with exit code 2.
+
+Each criterion prints a line with the measured value and its limit, such as
+`PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with `VERDICT`. The exit
+code tells what happened:
 
 | Exit code | Meaning |
 | --- | --- |
