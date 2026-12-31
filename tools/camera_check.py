@@ -50,9 +50,11 @@ ZOOM_S = 0.12
 TURN_S = 0.5
 # The menus repeat after 1.2 s and then each 0.16 s.
 MENU_S = 2.0
+MENU_HOLD_MAX_S = 2.1
 # One hold can catch one frame more or less than its time, so the mean of these holds counts.
 HOLDS = 5
 WAIT_S = 10
+CAMERA_FRAMES = 1
 
 PATH_RE = re.compile(r"input: virtual pad attached, states come from (.+)")
 STATE_RE = re.compile(r"\[\s*([\d.]+)\] input: virtual pad seq=(\d+) ")
@@ -184,7 +186,7 @@ def menu_moves(game: Game) -> int:
         last = now
         time.sleep(0.005)
     held = game.hold("buttons=") - began
-    if held > MENU_S + 0.1:
+    if held > MENU_HOLD_MAX_S:
         raise CheckError(f"RIGHT was held for {held:.2f} s and not for {MENU_S} s")
     overlay(game, "b", wanted=False)
     return moves
@@ -214,8 +216,8 @@ def compare(now: Numbers, base: Numbers) -> bool:
     frame = 1 / min(now.fps, base.fps)
     same = True
     for name, here, there, step in (
-        ("zoom", now.zoom, base.zoom, base.zoom / ZOOM_S * frame),
-        ("turn", now.turn, base.turn, base.turn / TURN_S * frame),
+        ("zoom", now.zoom, base.zoom, CAMERA_FRAMES * base.zoom / ZOOM_S * frame),
+        ("turn", now.turn, base.turn, CAMERA_FRAMES * base.turn / TURN_S * frame),
         ("menu moves", now.menu_moves, base.menu_moves, 1),
     ):
         good = there > 0 and abs(here - there) <= step
