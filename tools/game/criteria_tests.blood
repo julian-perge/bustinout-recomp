@@ -1,0 +1,37 @@
+namespace game
+
+priv fn ids(checks: Vec<values.Check>) -> Vec<str> {
+    let out: Vec<str> = []
+    for check in checks { for row in check.rows { out.push(row.id.clone()) } }
+    out
+}
+
+test "each id stands once on a system and starts with its mode" {
+    for checks in [CHECKS_ON_LINUX, CHECKS_ON_MACOS, CHECKS_ON_WINDOWS] {
+        let seen: Set<str> = Set.new()
+        for check in checks { for row in check.rows { assert seen.insert(row.id.clone()) && row.id.starts_with("${check.mode.name()}.") } }
+        assert seen.len() == ids(checks).len()
+    }
+}
+
+priv fn walks_of_a_round(modes: Vec<str>, checks: Vec<values.Check>) -> u64 {
+    let walks = 0u64
+    for check in checks {
+        let .Some(visit) = check.visit else { continue }
+        if !modes.contains(check.mode.name()) { continue }
+        for act in visit.acts { if act is .Walk(walk) && walk.counts { walks += 1 } }
+    }
+    walks
+}
+
+test "a round on Linux walks as often as its limit allows, and speed would be one walk too many" {
+    let (round, speed) = (walks_of_a_round(GAME.modes.linux, CHECKS_ON_LINUX), walks_of_a_round(["speed"], CHECKS_ON_LINUX))
+    assert round == 1 && WALKS_ON_LINUX.allows(round.to_f64())
+    assert speed == 1 && !WALKS_ON_LINUX.allows((round + speed).to_f64())
+}
+
+test "the tables have every row of the old checks, and speed.cap_rate on Linux" {
+    assert ids(CHECKS_ON_LINUX).len() == 55 && ids(CHECKS_ON_LINUX).contains("speed.cap_rate")
+    assert ids(CHECKS_ON_MACOS).len() == 111
+    assert ids(CHECKS_ON_WINDOWS).len() == 89
+}

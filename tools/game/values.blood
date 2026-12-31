@@ -21,11 +21,13 @@ pub const GAME: values.Game = values.Game {
     xbe: values.Xbe { sha1: RETAIL, also_accepted: [values.PatchedXbe { sha1: PATCHED, byte_at: 0xF19F5, becomes: 0xEB }] }
     env_prefix: ENV_PREFIX
     modes: values.PerSystem {
-        macos: ["build", "speed", "household", "pad", "firststart", "interrupt", "update", "tools", "package", "ab"]
-        windows: ["build", "speed", "household", "launcher", "perf", "ab"]
-        linux: ["build", "speed", "household"]
+        macos: ["build", "household", "pad", "firststart", "interrupt", "update", "tools", "package"]
+        windows: ["build", "household", "launcher"]
+        linux: ["build", "household"]
     }
     walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .Some(WALKS_ON_LINUX) }
+    run: .Some(RUN)
+    checks: values.PerSystem { macos: CHECKS_ON_MACOS, windows: CHECKS_ON_WINDOWS, linux: CHECKS_ON_LINUX }
     limits: [
         BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS, CAP_RATE, WALKS_ON_LINUX,
         PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS, LOADING_LATE_IN_60, LOADING_LONG_MS, MENUS_LATE_IN_60, FRAMES_NOT_JUDGED,

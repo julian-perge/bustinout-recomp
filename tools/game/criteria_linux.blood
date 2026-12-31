@@ -1,0 +1,108 @@
+namespace game
+
+const PICTURE: values.PictureRule = .EveryPixel { lit: LIT_PART, luma: MEAN_LUMA, colours: COLOURS }
+
+const FRAME_BORDERS: values.FrameBorders = values.FrameBorders {
+    loading_from: "load"
+    play_from: "no_overlay"
+    closed_at: "closed"
+    end_at: "end"
+    not_judged: FRAMES_NOT_JUDGED
+    span: LATE_FRAME_SPAN
+}
+
+pub const CHECKS_ON_LINUX: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.host", .Host),
+            row("build.xbe_sha1", .Xbe),
+            row("build.exit", .BuildExit),
+            row("build.program_elf", .Program(.Elf)),
+            row("build.program_from_xbe", .Program(.HoldsSha1)),
+            row("build.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            row("build.program_no_game_objects", .Program(.NoGameObjects)),
+        ]
+    },
+    values.Check {
+        mode: .Household
+        rows: [
+            row("household.host", .Host),
+            row("household.xbe_sha1", .Xbe),
+            row("household.program_elf", .Program(.Elf)),
+            row("household.program_from_xbe", .Program(.HoldsSha1)),
+            row("household.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            row("household.program_no_game_objects", .Program(.NoGameObjects)),
+            row("household.prerequisites", .StageReady),
+            row("household.bridge", .BridgeAnswers(s(120.0))),
+            row("household.walk", .Walk("new_family")),
+            row("household.no_crash", .NoCrash),
+            row("household.picture_lit", .Picture { picture: "household", rule: PICTURE, part: .Lit }),
+            row("household.picture_luma", .Picture { picture: "household", rule: PICTURE, part: .Luma }),
+            row("household.picture_colours", .Picture { picture: "household", rule: PICTURE, part: .Colours }),
+            row("household.settled_frames", .RanWithoutButton { walk: "close_message", frames: HOUSEHOLD_FRAMES }),
+            row("household.message_closed", .StateAt { name: "after_the_message", holds: false }),
+            row("household.panel_opens", .PanelTook(s(10.0))),
+            row("household.panel_picture", .PictureExists("panel")),
+            row("household.cursor", .Cursor(CURSOR_S)),
+            row("household.icon", .Icon),
+            row("household.quit_time", .Quit(.Time(QUIT_S))),
+            row("household.quit_code", .Quit(.Code)),
+            row("household.quit_log", .Quit(.Log)),
+            values.Row { id: "household.late_frames", judge: .LateFramesToldOnly(FRAME_BORDERS), may_skip: .Some(.NoLimitForLateFrames) },
+        ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n"
+            switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("SIMSBO_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
+            acts: [
+                .PauseCaptures(true),
+                .Walk(NEW_FAMILY),
+                .Frame("household"),
+                .Walk(CLOSE_MESSAGE),
+                .AskState { name: "after_the_message", state: "live_dialogue" },
+                .PauseCaptures(false),
+                .PanelPicture("panel"),
+                .PauseCaptures(true),
+                .Cursor,
+                .Quit,
+            ]
+        })
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.host", .Host),
+            row("speed.xbe_sha1", .Xbe),
+            row("speed.program_elf", .Program(.Elf)),
+            row("speed.program_from_xbe", .Program(.HoldsSha1)),
+            row("speed.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            values.Row { id: "speed.program_no_game_objects", judge: .Program(.NoGameObjects), may_skip: .Some(.NoBuildFilesInAPackage) },
+            row("speed.prerequisites", .StageReady),
+            row("speed.bridge", .BridgeAnswers(s(120.0))),
+            row("speed.walk", .Walk("new_family")),
+            row("speed.morning", .Walk("morning")),
+            row("speed.no_crash", .NoCrash),
+            row("speed.panel_answers", .PanelTook(s(10.0))),
+            row("speed.limit_saved", .Speed(.CapSet)),
+            row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
+            row("speed.interval_logged", .Speed(.IntervalLogged)),
+            row("speed.cap_rate", .Speed(.CapRate(CAP_RATE))),
+            row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
+            row("speed.game_speed", .Speed(.GameSpeed(GAME_SPEED))),
+            row("speed.sound_rate", .Speed(.SoundRate(SOUND_RATE))),
+            row("speed.trip_walk", .Walk("trip")),
+            row("speed.trip_new_shot", .Speed(.TripShots)),
+            row("speed.trip_camera", .Speed(.TripCamera(TRIP_CAMERA_RATE))),
+            row("speed.trip_destination", .Walk("destination")),
+            row("speed.trip_arrives", .Speed(.TripArrives)),
+            row("speed.trip_gap", .Speed(.TripGap(ARRIVAL_GAP))),
+        ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = false\n"
+            switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("SIMSBO_PANEL", "panel.txt")]
+            acts: [.PauseCaptures(true), .Walk(NEW_FAMILY), .Walk(TO_MORNING), .Frame("speed-start"), .Measure(SPEED)]
+        })
+    },
+]
+
+priv fn row(id: str, judge: values.Judge) -> values.Row { values.Row { id: id.clone(), judge: judge.clone() } }
