@@ -251,7 +251,7 @@ This port stands on the work of other people:
   Brandao and [Varela Round](https://fonts.google.com/specimen/Varela+Round) by Joe Prince, both
   under the SIL Open Font License (`launcher/fonts`).
 - [julian-perge/bustin-out-recomp](https://github.com/julian-perge/bustin-out-recomp) is a
-  byte-matching decompilation of the same XBE. Its `config/symbols.txt` names the `sub_`
+  byte-matching decompilation of the same XBE. Its list of symbols names the `sub_`
   addresses that this port uses. It takes its names from
   [daftblazer/bustin-out-decomp](https://github.com/daftblazer/bustin-out-decomp), the
   decompilation of the GameCube release.

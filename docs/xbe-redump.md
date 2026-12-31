@@ -72,7 +72,7 @@ The check has two parts. Ghidra confirmed them in `_XapiVerifyMedia@0` and `_Xap
 - A MODE SENSE(10) for page `0x3E` (the Xbox authentication page) at `0x1018A6`. The check wants byte 11 of the answer equal to 1 and bytes 10 and 12 not zero. It tries at most 5 times.
 - Because bit 0 of the certificate field at offset `0x1D8` is set (the value is 3), a second command `0xAD` at `0x10194F` reads `0x664` bytes of disc control data. `sub_00101706` compares a timestamp in it with the certificate and hashes `0x4CB` bytes of it with SHA-1. It compares the digest with 20 bytes of the data. Then it verifies a signature over the digest with the kernel's public key (`XcVerifyPKCS1Signature` with `XePublicKeyData`, called at `0x1017A2`).
 
-The host has no DVD drive, and nothing in a redump ISO can pass the signature test. So the port answers the whole check: `src/game/hooks.cpp` replaces `sub_001017BD` with a function that returns 0. The XBE on disk is not changed. With the hook, the log has the `Z:` link line, the game opens `Z:\flashes.arc`, and `tools/check_macos.sh household` reaches a loaded household.
+The host has no DVD drive, and nothing in a redump ISO can pass the signature test. So the port answers the whole check: `src/game/hooks.cpp` replaces `sub_001017BD` with a function that returns 0. The XBE on disk is not changed. With the hook, the log has the `Z:` link line, the game opens `Z:\flashes.arc`, and the walk of `recomp check household` reaches a loaded household.
 
 The recompiler output differs for the same reason (evidence: check 6). In the pinned image the 4 instructions at `0x1019F7` follow an unconditional jump, so the recompiler emits them as one more function, `sub_001019F7`. The instruction count differs by 6 (894,565 against 894,559). The generated files of the two runs explain the 6 (evidence: `xbe-ghidra-verify.md`, "The 6 instructions"). Only two functions differ. `sub_00101997` has 133 instructions from the owner's XBE and 129 from the patched copy: the 4 instructions at `0x1019F7` are gone from it. `sub_001019F7` has 10 instructions: these 4, and the 6 instructions at `0x101A1D..0x101A26` that its `jmp 0x101A1D` leads to. The recompiler emits these 6 a second time, because they stay in `sub_00101997` too. 129 + 10 - 133 = 6.
 
@@ -101,7 +101,7 @@ Evidence: `xbe-iso-extract.txt`.
 blood run recomp.main -- xbe verify assets/default.xbe
 ```
 
-The first run used `tools/xbe_verify.py`, whose port `recomp xbe verify` prints the same text. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
+The first run used `813a7c3:tools/xbe_verify.py`, whose port `recomp xbe verify` prints the same text. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
 
 - Digest rule: SHA-1 over the 32-bit little-endian length, then the data. The plain SHA-1 of the raw bytes does not match.
 - Sections: the digest in each of the 13 section headers equals the digest of the section's raw bytes.
@@ -192,11 +192,11 @@ Evidence: `xbe-recomp-count.txt`.
 
 ## Evidence files
 
-Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in the repo.
+The files are not in the repo.
 
 | File | Content |
 | --- | --- |
-| `xbe-iso-extract.txt` | ISO size and SHA-1, `xiso_extract.py info`, extraction, comparison |
+| `xbe-iso-extract.txt` | ISO size and SHA-1, the partition of the image, extraction, comparison |
 | `xbe-sections.txt` | Full output of `recomp xbe verify` for the owner's XBE |
 | `xbe-signature.txt` | Signature method, and the result for the owner's XBE and for the patched copy |
 | `xbe-media-patch.txt` | The patch test with both SHA-1 values, and the code at `0x1019EE` |
@@ -206,7 +206,7 @@ Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in 
 | `xbe-doc-claims.txt` | The 127 claims with pass or fail |
 | `xbe-recomp-count.txt` | Recompiler counts for both images and the mapping diff |
 | `media-check-without-hook.txt` | Log lines of a macOS run with the media-check hook switched off |
-| `household.log`, `household.png` | A macOS run with the hook, from `tools/check_macos.sh household` |
+| `household.log`, `household.png` | A macOS run with the hook, from the mode `household` |
 | `xbe-ghidra-verify.md` | The Ghidra check of 2026-12-02: one row per claim with the verdict, the raw Ghidra output for the media check and the 4 hand-added lines, and the count of the 6 instructions |
 | `xbe-ghidra-claims-raw.txt` | The raw Ghidra output for each of the 127 claims |
 

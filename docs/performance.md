@@ -86,15 +86,15 @@ limits of a warm one, and fails on any wait in that time.
 
 ## macOS, current SDK
 
-M2 Pro, release build, Vulkan on MoltenVK. `tools/check_macos.sh household` on 2026-12-07: 1831
-to 2032 draws per frame in the loaded household. The check fails when a frame capture of the
-household has fewer than 1800 draws. It also judges the picture, the late frames and the waits, not
-the frame rate.
+M2 Pro, release build, Vulkan on MoltenVK. The check of that time (mode `household` of
+`98caa65:tools/check_macos.sh`) gave on 2026-12-07: 1831 to 2032 draws per frame in the loaded
+household. Today `recomp check household` fails when a frame capture of the household has fewer than
+1800 draws. It also judges the picture, the late frames and the waits, not the frame rate.
 
 ### Frame rate and the two speed-ups of XboxXBERecomp#28
 
 Measured on 2026-12-07 at SDK commit `a84b307` with
-`tools/check_macos.sh ab --still --draws 2078 --windows 3`. The scene is the household behind
+`98caa65:tools/check_macos.sh ab --still --draws 2078 --windows 3`. The scene is the household behind
 its first message (2080 to 2083 draws per frame). The old and the new code ran in turns in one
 game, 3 windows of 15 s for each, with no frame capture in a window. The frame capture from
 before the measurement and the one from after each turn have the same draw list. The numbers
@@ -239,7 +239,7 @@ warning and 60 fail, without the rule for waits:
 
 ### The gaps before the SDK logged late frames
 
-Before the SDK logged late frames, `tools/check_macos.sh gaps` walked into the household 3 times
+Before the SDK logged late frames, the mode `gaps` of the old check for macOS walked into the household 3 times
 on a warm shader cache (0 shaders compiled, 58 read) and listed the time between the captures of
 every 60th frame.
 
