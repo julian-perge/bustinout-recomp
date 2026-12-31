@@ -59,8 +59,8 @@ const HOUSEHOLD_IN_VULKAN: values.Visit = values.Visit {
         .Walk(CLOSE_MESSAGE),
         .AskState { name: "after_the_message", state: "live_dialogue" },
         .KeepOnTop(false),
-        .PauseCaptures(false),
         .Capture("household-scene"),
+        .PauseCaptures(false),
         .DisplayRows(DISPLAY_ON_WINDOWS),
     ]
 }

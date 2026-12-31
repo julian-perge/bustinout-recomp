@@ -40,7 +40,7 @@ priv fn start_that_does_not(start: str) -> values.Visit {
 }
 
 const FIRST_START_ON_WINDOWS: values.Visit = values.Visit {
-    settings: "${DEFAULT_SETTINGS}skip_launcher = true\n"
+    settings: DEFAULT_SETTINGS
     switches: []
     code: .Compiler
     acts: BUILDS_AND_STARTS

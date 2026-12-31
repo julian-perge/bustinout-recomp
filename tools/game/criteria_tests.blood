@@ -46,6 +46,40 @@ test "each row of Windows has a judge" {
     }
 }
 
+priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {
+    let out: Vec<(str, values.Visit)> = []
+    for check in checks {
+        for visit in check.visits() { out.push(("${check.mode.name()} ${visit.start}", visit.clone())) }
+        if check.with_a_named_renderer() is .Some(named) { for visit in named.visits() { out.push(("${check.mode.name()} --renderer", visit.clone())) } }
+    }
+    out
+}
+
+priv fn waits_for_paused_captures(visit: values.Visit) -> bool {
+    let is_paused = false
+    for act in visit.acts {
+        match act {
+            .PauseCaptures(paused) => is_paused = paused,
+            .Capture(_) | .MeasureSeconds { .. } | .Turns(_) | .UncappedTurns(_) => is_paused = true,
+            .WaitForBox { .. } | .DisplayRows(_) | .WaitForDraws { .. } | .PanelPicture(_) | .NewestCapture(_) => if is_paused { return true },
+            _ => {}
+        }
+    }
+    false
+}
+
+test "on Windows no act waits for captures that an act before it has paused" {
+    let all = visits(CHECKS_ON_WINDOWS)
+    assert all.len() > 10
+    assert [name.clone() for (name, visit) in all if waits_for_paused_captures(visit)] == []
+}
+
+test "on Windows no start leaves the question of the first-start window to a player" {
+    let builds = [(name.clone(), visit.settings.clone()) for (name, visit) in visits(CHECKS_ON_WINDOWS) if visit.code is .Compiler]
+    assert !builds.is_empty()
+    assert [name.clone() for (name, settings) in builds if settings.contains("skip_launcher")] == []
+}
+
 const TABLES_WITH_STATES: Vec<str> = ["walks", "visits_macos", "visits_windows", "criteria_linux", "criteria_macos", "criteria_windows"]
 
 priv fn names_behind(key: str, text: str) -> Vec<str> { [part[..part.find("\"") ?? 0].clone() for part in text.split("$key: \"")[1..]] }
