@@ -85,7 +85,7 @@ PRESET="macos-release"
 BIN="${SIMSBO_BIN:-out/build/${PRESET}/SimsBustinOut}"
 XBE="assets/default.xbe"
 # The redump USA disc. docs/xbe-redump.md explains why this is not the upstream hash.
-WANT_SHA1="${SIMSBO_XBE_SHA1:-cd46fd3bf40471823076ca795fec9b1feda4f984}"
+WANT_SHA1="cd46fd3bf40471823076ca795fec9b1feda4f984"
 EVIDENCE="${SIMSBO_EVIDENCE_DIR:-out/evidence}"
 SAVE="${SIMSBO_SAVE_DIR:-out/check/household}"
 # The executable is 10.8 MB without the game's translated code and was 22.6 MB with it.

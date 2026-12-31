@@ -41,7 +41,8 @@ On 2026-12-25, on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650:
 - RecompLauncher 0.95 Beta 2 installed test packages in Big Picture and set the game up from a full
   disc image, with controller buttons. A new game was saved, closed and loaded again. After an
   update of the game the save and the settings were the same.
-- `tools/check_linux.sh all` passed: a new game reaches a loaded household.
+- The check of that day passed: a new game reaches a loaded household. Today that is
+  [`recomp check household`](building.md#recomp-check).
 - The game reached the household in a native Wayland window, and it also ran in an X11 window
   (Xwayland).
 

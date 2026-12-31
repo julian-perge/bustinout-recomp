@@ -140,7 +140,7 @@ that can be played.
 | System | What the checks prove |
 | --- | --- |
 | Windows | 2026-12-25, Windows 11 with an RTX 3090 Ti: RecompLauncher installed test packages in Windows Sandbox, set the game up from the disc and updated it. A new game was saved, closed and loaded again. The check on the PC itself loads a household in the Vulkan renderer and in the Direct3D 12 renderer. |
-| Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650: the same path through RecompLauncher, with its controller buttons, and `tools/check_linux.sh` loads a household. |
+| Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650: the same path through RecompLauncher, with its controller buttons, and the check on Linux loads a household. |
 | macOS | Tested on macOS 15.6.1 and 27.3.1. On a clean 27.3.1 Mac, RecompLauncher installed a test app, built the game, loaded a save and kept it through an update. |
 
 Those runs used a virtual controller or the keyboard, and the sound was off. Nobody has tested a
@@ -283,7 +283,7 @@ generated/     the recompiler's output (never committed)
 | To do this | Read |
 | --- | --- |
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
-| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_linux.sh`, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
+| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `blood run recomp.main -- check` on Linux, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Merge a pull request into `master`: `recomp-build/windows` and `recomp-build/linux` must be green | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
 | Make a release with `tools/release/release.py` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |
