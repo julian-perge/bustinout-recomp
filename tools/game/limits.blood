@@ -573,3 +573,143 @@ pub const OTHER_XBE_LOOK_S: values.Limit = values.Limit {
     accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. The line about the other release comes after 0.1 s." }
     limits: "seconds from the line about another release to the look at its question, on macOS"
 }
+
+pub const WALK_TITLE_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.7 to 11.1 s." }
+    limits: "seconds of the walk until the title"
+}
+
+pub const WALK_MAIN_MENU_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 2.7 to 2.8 s." }
+    limits: "seconds of the walk from the title to the main menu"
+}
+
+pub const WALK_SAVE_SELECT_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 2.1 s." }
+    limits: "seconds of the walk until the choice of the save"
+}
+
+pub const WALK_NAME_KEYBOARD_S: values.Limit = values.Limit {
+    value: 50.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.5 s." }
+    limits: "seconds of the walk until the keyboard for the name"
+}
+
+pub const WALK_CAS_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 2.2 s." }
+    limits: "seconds of the walk until the room where a Sim is made"
+}
+
+pub const WALK_CAS_READY_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 1.0 s." }
+    limits: "seconds of the walk until that room takes a button"
+}
+
+pub const WALK_QUESTION_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.2 s." }
+    limits: "seconds of the walk until the question behind that room"
+}
+
+pub const WALK_HOUSEHOLD_S: values.Limit = values.Limit {
+    value: 100.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 7.6 to 20.2 s." }
+    limits: "seconds of the walk until the household is loaded"
+}
+
+pub const WALK_NO_OVERLAY_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.2 s." }
+    limits: "seconds of the walk until the loading picture ends"
+}
+
+pub const WALK_MESSAGE_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 7.3 to 9.8 s." }
+    limits: "seconds of the walk until the first message"
+}
+
+pub const WALK_MORNING_S: values.Limit = values.Limit {
+    value: 300.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 32.3 s in 1 run." }
+    limits: "seconds of the walk until it is 6 o'clock in the game"
+}
+
+pub const WALK_PAUSE_MENU_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.1 s." }
+    limits: "seconds of the walk until the pause menu"
+}
+
+pub const WALK_QUIT_QUESTION_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.2 s." }
+    limits: "seconds of the walk until the question whether to quit"
+}
+
+pub const WALK_BACK_TO_THE_MENU_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 5.6 s." }
+    limits: "seconds of the walk from that question to the main menu"
+}
+
+pub const WALK_FREE_PLAY_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.2 s." }
+    limits: "seconds of the walk until the choice of the free play"
+}
+
+pub const WALK_VEHICLE_S: values.Limit = values.Limit {
+    value: 100.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 4.1 s." }
+    limits: "seconds of the walk until the choice of the vehicle"
+}
+
+pub const WALK_DESTINATION_S: values.Limit = values.Limit {
+    value: 100.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 10.4 s." }
+    limits: "seconds of the walk until the choice of the place"
+}
+
+pub const TRIP_ARRIVAL_FRAMES: values.Limit = values.Limit {
+    value: 14400.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "frames until the vehicle of the trip arrives"
+}
+
+pub const HUD_RUNS_WITHIN_S: values.Limit = values.Limit {
+    value: 90.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 40.0 to 40.4 s for 40 s." }
+    limits: "seconds within which the clock of the game must have run for the measured time"
+}
+
+pub const CLOSED_WINDOW_S: values.Limit = values.Limit {
+    value: 8.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "seconds until the game ends after the check has closed its window, on Windows"
+}
