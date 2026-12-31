@@ -138,7 +138,7 @@ pub const RUN: values.Run = values.Run {
     log: values.PerSystem { macos: .Output("run.log"), linux: .Output("run.log"), windows: .Written("logs/simsbo.log") }
     icon_lines: values.PerSystem { macos: [ICON], linux: [ICON, NO_ICON_PROTOCOL], windows: [ICON] }
     pace: values.Pace {
-        connect: s(120.0)
+        connect: s(BRIDGE_S.value)
         press: values.Frames { count: 8 }
         gap_after_tap: s(0.25)
         slice_after_press: values.Frames { count: 60 }

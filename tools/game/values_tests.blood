@@ -4,7 +4,7 @@ const LIMITS: str = "tools/game/limits.blood"
 const VALUES: str = "tools/game/values.blood"
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
-const IN_NO_SCRIPT: Vec<str> = ["CAP_RATE", "LAUNCHER_COLOURS", "WALKS_ON_LINUX"]
+const IN_NO_SCRIPT: Vec<str> = ["CAMERA_FRAMES", "CAP_RATE", "LAUNCHER_COLOURS", "MENU_HOLD_S", "WALKS_ON_LINUX"]
 
 priv fn names(limits: str) -> Vec<str> {
     let out: Vec<str> = []

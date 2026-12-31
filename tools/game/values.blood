@@ -10,6 +10,7 @@ const PATCHED: str = "6feea04a12fb134253abe2b5662da634d0048232"
 const ENV_PREFIX: str = "SIMSBO_"
 
 const FRAMES: str = "tools/household_walk.py"
+const CAMERA_CHECK: str = "tools/camera_check.py"
 const MACOS: str = "tools/macos_drive.py"
 const WINDOWS: str = "tools/windows_drive.py"
 
@@ -34,7 +35,7 @@ pub const GAME: values.Game = values.Game {
         LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
@@ -88,6 +89,10 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("\nHOUSE_MIN_DRAWS = ", "\n"), HOUSEHOLD_DRAWS.value),
         number(FRAMES, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(FRAMES, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
+        number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
+        number(MACOS, ("self.sent += len(commands)\n        end = time.time() + ", "\n"), PANEL_S.value),
+        number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(CAMERA_CHECK, ("now.menu_moves, base.menu_moves, ", "),"), MENU_MOVES.value),
         number(FRAMES, ("ok = (\n            ", " * baseline <= rate"), 1.0 - HUD_RATE.value),
         number(FRAMES, (" * baseline <= rate <= ", " * baseline"), 1.0 + HUD_RATE.value),
         number(FRAMES, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),

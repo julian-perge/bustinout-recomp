@@ -359,12 +359,18 @@ blood run recomp.main -- check all
   game into a loaded household. The frame at the first message is a picture, not a black or flat
   screen (`household.png`). Then A closes the message, and the household runs 1200 frames. The check
   prints the late frames and has no limit for them, and it has no test of the draw state marks or of
-  the display rows. The panel, the mouse cursor, the icon and the exit are checked as on macOS. The
-  icon also passes when the log says that the desktop does not support `xdg_toplevel_icon_v1`, as
+  the display rows. The panel must open within 10 seconds, and its picture must follow within 15. The
+  mouse cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says that the desktop does not support `xdg_toplevel_icon_v1`, as
   GNOME on Wayland does not ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
   also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
   program of an unpacked release package.
+- `camera --pid N`, on Linux: measures a game that already runs, with `XBE_BRIDGE=1` and
+  `XBE_VIRTUAL_PAD=<file>`, and stands in the household. It holds the right stick and reads how far the
+  camera zooms and turns. Then it holds RIGHT in the pause menu for 2 seconds and counts the moves.
+  `--out FILE` writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps: zoom
+  and turn may differ by one frame of the slower run, and the menu by one move. Without `--base` these
+  three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
 
 `check --list` prints the modes of this computer. Each criterion prints a line, and the last line starts
@@ -403,7 +409,7 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
-is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits.
+is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
 The two scripts above do not know the lock.
 
 ### tools/game
