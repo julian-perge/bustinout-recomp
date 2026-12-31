@@ -66,7 +66,7 @@ Four distinct guest `.text` return addresses: **`0016F20C`, `0016F815`, `00170B0
 caller obtained push-buffer space and is writing hardware commands into it inline, rather than
 going through a named `D3DDevice_*` entry the host intercepts.
 
-What the sibling port says this symptom means (`/home/work/Desktop/Projects/urbz-recomp/docs/
+What the sibling port says this symptom means (`<projects>/urbz-recomp/docs/
 status.md` section "Input, sound and the menu screens" item 3, and `docs/input-and-draw-path.md` section 3):
 the engine writes its own push-buffer packets - in the sibling, vertex-shader constant packets
 (`0x41EA4` head + `0x0B80` inline data) from its writer family - and if the host's push walker
