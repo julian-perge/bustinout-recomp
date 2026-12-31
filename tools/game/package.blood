@@ -1,5 +1,6 @@
 Package {
     name: "game"
     caps: []
+    test_caps: [.Fs]
     deps: [Dep { name: "values", caps: [] }]
 }

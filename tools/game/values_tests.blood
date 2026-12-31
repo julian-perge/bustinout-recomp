@@ -1,0 +1,65 @@
+namespace game
+
+const LIMITS: str = "tools/game/limits.blood"
+const VALUES: str = "tools/game/values.blood"
+const LIMIT_START: str = "pub const "
+const LIMIT_TYPE: str = ": values.Limit ="
+const NO_SCRIPT: Vec<(str, str)> = []
+
+priv fn names(limits: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in limits.lines() {
+        if !line.starts_with(LIMIT_START) { continue }
+        let end = line.find(LIMIT_TYPE) catch { NotFound { .. } => continue }
+        out.push(line[LIMIT_START.len()..end].clone())
+    }
+    out
+}
+
+priv fn stands_in_a_fact(name: str, facts: str) -> bool {
+    for line in facts.lines() {
+        if !line.trim().starts_with("//") && line.contains(" $name.value)") { return true }
+    }
+    false
+}
+
+priv fn not_compared(limits: str, facts: str, no_script: Vec<(str, str)>) -> Vec<str> {
+    let names = names(limits)
+    let out: Vec<str> = []
+    if names.is_empty() { out.push("$LIMITS has no limit") }
+    for name in names {
+        let reasons = [reason.trim() for (limit, reason) in no_script if limit == name]
+        let compared = stands_in_a_fact(name, facts)
+        if !compared && reasons.is_empty() { out.push("the limit $name stands in no fact of $VALUES: give it one, or say in NO_SCRIPT why no script has it") }
+        if compared && !reasons.is_empty() { out.push("the limit $name stands in a fact, so NO_SCRIPT must not name it") }
+        if reasons.contains("") { out.push("NO_SCRIPT gives no reason for the limit $name") }
+    }
+    for (limit, _) in no_script { if !names.contains(limit) { out.push("NO_SCRIPT names $limit, and $LIMITS has no such limit") } }
+    out
+}
+
+test "recomp facts compares each limit with a script" {
+    provide { std.sys.SystemFs } {
+        let wrong = not_compared(std.sys.Fs.read_text(LIMITS)?, std.sys.Fs.read_text(VALUES)?, NO_SCRIPT)
+        assert std.text.join(wrong, "\n") == ""
+    }
+}
+
+test "a limit without a fact is named" {
+    let limits = "pub const WAITS: values.Limit = 0\npub const MAX_WAITS: values.Limit = 1\n"
+    let both = "        number(A, (\"a\", \"b\"), WAITS.value),\n        number(A, (\"a\", \"b\"), 1.0 - MAX_WAITS.value),\n"
+    let missing = "the limit WAITS stands in no fact of $VALUES: give it one, or say in NO_SCRIPT why no script has it"
+    assert not_compared(limits, both, []) == []
+    assert not_compared(limits, both.replace(" WAITS.value", " 0.0"), []) == [missing.clone()]
+    assert not_compared(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS"), []) == [missing]
+    assert not_compared("", both, []) == ["$LIMITS has no limit"]
+}
+
+test "a limit without a script says why" {
+    let limits = "pub const WAITS: values.Limit = 0\n"
+    let fact = "number(A, (\"a\", \"b\"), WAITS.value),\n"
+    assert not_compared(limits, "", [("WAITS", "only a person can see it")]) == []
+    assert not_compared(limits, "", [("WAITS", " ")]) == ["NO_SCRIPT gives no reason for the limit WAITS"]
+    assert not_compared(limits, fact, [("WAITS", "only a person can see it")]) == ["the limit WAITS stands in a fact, so NO_SCRIPT must not name it"]
+    assert not_compared(limits, fact, [("GONE", "only a person can see it")]) == ["NO_SCRIPT names GONE, and $LIMITS has no such limit"]
+}

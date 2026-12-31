@@ -184,6 +184,7 @@ COMPILED_RE = re.compile(r"perf: per frame .* (\d+) shaders \d+ psos this second
 LISTED_MAX = 10
 START_FRAMES = 60
 STUTTER_SPAN = 60
+WAITS = 0
 
 
 def finished_captures(cap: Path, *, delete_old: bool = True) -> list[Path]:
@@ -419,7 +420,7 @@ def wait_rule(counts: tuple[int, int] | None) -> str | None:
             f"end of the {SETTLED_FRAMES} frames: the sdk does not count the draws that wait for "
             "their pipeline (it needs 18ca66d or later, with XBE_PERF=1, XboxXBERecomp#88)"
         )
-    if waits := counts[1]:
+    if (waits := counts[1]) > WAITS:
         return (
             f"{waits} waits from the load of the household to the end of the {SETTLED_FRAMES} "
             "frames, none allowed: the render thread built or waited for the pipeline of a draw "
