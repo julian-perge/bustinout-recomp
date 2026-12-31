@@ -547,6 +547,8 @@ def client() -> Path:
         except FileNotFoundError:
             raise WalkError("blood is not on PATH") from None
         if done.returncode != 0:
+            if os.name == "nt" and "errno 13" in done.stderr:
+                raise WalkError(f"{out} cannot be built, because another check runs it")
             raise WalkError(f"{' '.join(command)} failed: {done.stderr.strip()}")
     return out
 
