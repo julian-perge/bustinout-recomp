@@ -54,17 +54,21 @@ The first build is long: it compiles one C++ function for each function of the g
 them from the patched XBE and 27,491 from the retail XBE, `generated/game/x86_recomp_stats.txt`).
 `config/game.toml` is committed for this XBE, so the build does not write it again.
 
+`build.sh` and `build.bat` only name the game. `build.sh` and `build.bat` of the SDK do the work, so
+a clone without the submodule `sdk` does not build. The build needs no
+[Blood](https://github.com/anomalyco/blood), but the tools and the checks need Blood 0.0.28 on `PATH`.
+
 ### Windows
 
 Direct3D 12, Direct3D 11 and Vulkan, with XAudio2. On a Windows PC with Visual Studio (the C++
-workload):
+workload and "C++ CMake tools for Windows"):
 
 ```
-tools\env.bat
 build.bat
 ```
 
-`build.bat` configures the `release` preset, then recompiles the XBE and builds
+`build.bat` takes the clang of Visual Studio, else the first `clang++` on `PATH` for `x86_64-pc-windows-msvc`.
+It names the compiler, or offers to install one, configures the `release` preset, then recompiles the XBE and builds
 `SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
 README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
 

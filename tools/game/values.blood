@@ -57,6 +57,7 @@ pub const GAME: values.Game = values.Game {
         text("CMakeLists.txt", ("add_xbe_image(", " "), PROGRAM),
         text("config/game.toml", ("library = \"", ".dll\""), PROGRAM),
         text("build.sh", ("GAME_EXE=\"", "\""), PROGRAM),
+        text("build.sh", ("GAME_TITLE=\"", "\""), TITLE),
         text("build.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
         text("build.bat", ("set \"GAME_TITLE=", "\""), TITLE),
         text("release.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
