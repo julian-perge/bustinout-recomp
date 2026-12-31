@@ -659,7 +659,7 @@ def preset_expects(settings: dict[str, str]) -> list[str]:
 
 
 def launcher_commands(disc: Path, presets: dict[str, dict[str, str]]) -> str:
-    """The script of the launcher check, for macos_drive.py too.
+    """The script of the launcher check.
 
     presets are in the order of the home page, with Recommended first.
     """
@@ -1496,7 +1496,9 @@ def panel_seen(img: Picture) -> tuple[bool, str]:
     middle = img[int(h * 0.3) : int(h * 0.7), int(w * 0.4) : int(w * 0.6)].reshape(-1, 3)
     median = np.median(middle, axis=0)
     even = float((np.abs(middle - median).max(axis=1) <= 20).mean())
-    dark = median @ np.array([0.299, 0.587, 0.114]) < 100 and median.max() - median.min() <= 40
+    dark = bool(
+        median @ np.array([0.299, 0.587, 0.114]) < 100 and median.max() - median.min() <= 40
+    )
     text = (
         f"the middle of the window is {even:.2f} one colour, median {median.astype(int).tolist()}"
     )
