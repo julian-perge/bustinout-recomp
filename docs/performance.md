@@ -128,7 +128,7 @@ both games and the Windows numbers beside them.
 
 ### The load of the first household
 
-`tools/check_macos.sh household` counts the late frames of its walk one by one. With `XBE_PERF=1`
+`recomp check household` counts the late frames of its walk one by one on macOS. With `XBE_PERF=1`
 the SDK logs each frame whose guest work and present take more than 25 ms at the frame cap of 60
 (`perf: late frame N: guest G ms, present P ms`, SDK `05fb35f` and later). The check pauses
 the frame captures, because each capture makes a late frame of its own, about 0.2 s.

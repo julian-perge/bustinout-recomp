@@ -32,7 +32,7 @@ fi
 export XBE_PERF=1 XBE_MUTE=1 XBE_SKIP_LAUNCHER=1
 
 mkdir -p out/shots
-# A packaged tree (release.sh) is given by absolute path and already carries its
+# A packaged tree (recomp release) is given by absolute path and already carries its
 # own assets; only a relative in-tree build dir gets the symlink back to assets/.
 case "$BUILD" in
     /*) ;;

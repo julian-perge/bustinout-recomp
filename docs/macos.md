@@ -47,7 +47,7 @@ RecompLauncher installed a test app and set up the game. The game saved and
 loaded a household. After an update it loaded the same save, and the settings were unchanged.
 
 On 2026-12-05, the household and controller checks passed on an M2 Pro. The game received
-all 35 states of a virtual controller. [building.md](building.md#toolscheck_macossh) describes
+all 35 states of a virtual controller. [building.md](building.md#the-modes-on-macos) describes
 the checks. An Xbox Elite Series 2 worked over Bluetooth on the old SDK.
 
 Nobody has checked a physical controller, audible sound or a long play session with the new
