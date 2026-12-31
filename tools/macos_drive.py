@@ -1777,7 +1777,7 @@ class Panel:
         with self.path.open("a", encoding="utf-8") as f:
             f.writelines(c + "\n" for c in commands)
         self.sent += len(commands)
-        end = time.time() + 10
+        end = time.time() + 5
         while time.time() < end:
             if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
                 return True
@@ -1785,7 +1785,7 @@ class Panel:
         return False
 
 
-def fresh_present(game: Game, timeout: float = 15) -> Path | None:
+def fresh_present(game: Game, timeout: float = 10) -> Path | None:
     seen = set(game.captures())
     end = time.time() + timeout
     while time.time() < end and game.alive():

@@ -6,7 +6,7 @@ const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteri
 const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
-const JUDGES_OF_NO_SCRIPT: Vec<str> = [".CapRate(", ".CapRateAt { settings: [30, 60, 120], limit: "]
+const JUDGES_OF_NO_SCRIPT: Vec<str> = [".CapRate(", ".CapRateAt { settings: [30, 60, 120], limit: ", ".ShowsPanel { picture: \"20-household\", one_colour: "]
 const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
 const READ_BY_NOTHING: Vec<str> = ["LAUNCHER_COLOURS"]
 

@@ -73,7 +73,7 @@ pub const HOUSEHOLD_FRAMES: values.Limit = values.Limit {
 pub const HOUSEHOLD_DRAWS: values.Limit = values.Limit {
     value: 1800.0
     direction: .AtLeast
-    accepted: .Quote { who: "Julian", date: "2026-12-15", place: "tools/household_walk.py", text: "the owner set the floor to 1800" }
+    accepted: .Quote { who: "Julian", date: "2026-12-15", place: "https://github.com/julian-perge/bustinout-recomp/pull/118", text: "the owner set the floor to 1800" }
     limits: "draws in a frame of the household"
 }
 
@@ -110,6 +110,13 @@ pub const PANEL_ONE_COLOUR: values.Limit = values.Limit {
     direction: .AtLeast
     accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Keep 0.60" }
     limits: "part of the middle of the panel picture that has one colour, on Windows"
+}
+
+pub const CLOSED_PANEL_ONE_COLOUR: values.Limit = values.Limit {
+    value: 0.4
+    direction: .AtLeast
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: from 0.60, the number of the open panel. 1 run passed with 0.19." }
+    limits: "part of the middle of the window that has the dark grey of the panel, from which the closed panel counts as open, on Windows"
 }
 
 pub const STILL_PIXELS: values.Limit = values.Limit {
@@ -176,23 +183,23 @@ pub const CURSOR_S: values.Limit = values.Limit {
 }
 
 pub const BRIDGE_S: values.Limit = values.Limit {
-    value: 120.0
+    value: 60.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 120 s. On the Windows PC 11 starts passed with 0.10 to 0.17 s, and a first start after a clean build took 9.25 s once." }
     limits: "seconds from the start of the game to the first answer of its bridge"
 }
 
 pub const PANEL_S: values.Limit = values.Limit {
-    value: 10.0
+    value: 5.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 10 s. 29 runs passed on the Windows PC with at most 0.31 s." }
     limits: "seconds until the game takes a command of the settings panel"
 }
 
 pub const PANEL_PICTURE_S: values.Limit = values.Limit {
-    value: 15.0
+    value: 10.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 15 s. 28 runs passed on the Windows PC with 0.78 to 1.51 s." }
     limits: "seconds from the open settings panel to its picture"
 }
 
@@ -204,30 +211,30 @@ pub const PANEL_ROWS_S: values.Limit = values.Limit {
 }
 
 pub const MUTED_S: values.Limit = values.Limit {
-    value: 60.0
+    value: 30.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 60 s. 54 runs passed with 0.63 to 1.48 s, and a first start after a clean build took 8.3 s once." }
     limits: "seconds from the start of the game to the line of its log that says that its sound is off, on Windows"
 }
 
 pub const INTRO_S: values.Limit = values.Limit {
     value: 30.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was. No run before that day wrote the time down." }
     limits: "seconds until a picture of the intro movie fills the window, on Windows"
 }
 
 pub const HDR_LINE_S: values.Limit = values.Limit {
-    value: 10.0
+    value: 5.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 10 s. 10 changes passed with 0.02 to 0.38 s." }
     limits: "seconds from a changed HDR row to the line of the log with the new swap chain, on Windows"
 }
 
 pub const FIRST_START_S: values.Limit = values.Limit {
     value: 3600.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was. No run before that day wrote the time down." }
     limits: "seconds of each step of a start that can build the game code first, on Windows"
 }
 
@@ -416,21 +423,21 @@ pub const TRIGGER_HALF_MOST: values.Limit = values.Limit {
 pub const CAMERA_FRAMES: values.Limit = values.Limit {
     value: 1.0
     direction: .Within
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was. On the Windows PC 1 run passed with 0.04 frames in zoom." }
     limits: "frames of the slower run by which the zoom and the turn of the camera differ from the ones at 60 fps"
 }
 
 pub const MENU_MOVES: values.Limit = values.Limit {
     value: 1.0
     direction: .Within
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was." }
     limits: "moves of the pause menu away from the ones at 60 fps"
 }
 
 pub const MENU_HOLD_S: values.Limit = values.Limit {
     value: 2.1
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was." }
     limits: "seconds for which RIGHT is held in the pause menu"
 }
 

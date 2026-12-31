@@ -70,7 +70,7 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
             in_both(row("household.frames_play", late_frames(.Play, values.FrameLimits { late_in_span: .Some(PLAY_LATE_IN_60), late: .Some(PLAY_LATE), longest_ms: .Some(PLAY_LONG_MS), warn_from_ms: 0.0 }))),
             in_vulkan(row("household.waits_vulkan", .Waits { limit: WAITS, borders: FRAME_BORDERS })),
             on_hdr(row("household.hdr_move", .WindowOnHdrDisplay)),
-            in_direct3d(row("household.before_panel", .ShowsPanel { picture: "20-household", one_colour: PANEL_ONE_COLOUR, is_open: false })),
+            in_direct3d(row("household.before_panel", .ShowsPanel { picture: "20-household", one_colour: CLOSED_PANEL_ONE_COLOUR, is_open: false })),
             on_hdr(row("household.hdr_log_lines", .HdrLogged(HDR_LINE_S))),
             on_hdr(row("household.hdr_row_says", .HdrRowSays)),
             on_hdr(row("household.hdr_pictures", .HdrPictures(PANEL_ONE_COLOUR))),

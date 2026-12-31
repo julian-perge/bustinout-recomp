@@ -41,7 +41,7 @@ from typing import Any, TextIO
 REPO = Path(__file__).resolve().parent.parent
 STATES = Path(os.environ.get("SIMSBO_STATES") or REPO / "tools" / "states.toml").resolve()
 # The bridge comes up a few frames after the game starts.
-BRIDGE_SECONDS = 120
+BRIDGE_SECONDS = 60
 BRIDGE_POLL_SECONDS = 0.05
 # How often a running bridge call looks whether the game stopped.
 STOPPED_POLL_SECONDS = 0.5
