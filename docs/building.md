@@ -355,14 +355,30 @@ Both `household` and `speed` need `uv`.
 `tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
 the picture test from `tools/macos_drive.py`.
 
+### tools/game
+
+`tools/game/values.blood` holds what the shared tools of the SDK must know about this game: its names,
+the SHA-1 of its XBE, its modes, and each place that repeats one of these values.
+`tools/game/limits.blood` holds each limit of the checks, with who accepted it and where. Start the
+tools in the root of this repository with Blood 0.0.28:
+
+- `blood run recomp.main -- facts --check` fails when a place says something else than the values.
+  `--write` writes the values into the places. With the real `assets/default.xbe` it also takes the
+  SHA-1 from the file itself.
+- `blood run recomp.main -- pins` fails when `workspace.blood` or `package.lock` is not the copy that
+  the `sdk` pin needs. After a move of the pin, copy `sdk/templates/game/workspace.blood` and
+  `sdk/package.lock` to the root.
+- `blood run recomp.main -- rules` fails when a commit changes or removes a limit without a new quote
+  and a line `Accepted: <place>, <date>` in its message.
+- `blood test` runs the tests of the tools.
+
 ### tools/check_python.sh
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
 of each script. Then it runs two tests, which start no game. `tools/test_household_walk.py` tests
-the frame rule of `household`. `tools/test_release_hashes.py` compares the SHA-1 of the retail XBE
-and of the XBE that extract-xiso rewrote with the check scripts and `src/common/game_info.cpp`.
-The script needs `uv` and `assets/default.xbe`. `ruff.toml` and `ty.toml` hold the rules. Each
+the frame rule of `household`, and `tools/test_release_macos.py` tests the release tool. The script
+needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
 script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
 ### tools/check_docs.py

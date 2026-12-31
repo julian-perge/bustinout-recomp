@@ -1,0 +1,246 @@
+namespace game
+
+pub const PLAY_LATE_IN_60: values.Limit = values.Limit {
+    value: 5.0
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "late frames in any 60 frames of play"
+}
+
+pub const PLAY_LATE: values.Limit = values.Limit {
+    value: 6.0
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "late frames in all of play"
+}
+
+pub const PLAY_LONG_MS: values.Limit = values.Limit {
+    value: 66.7
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "milliseconds of one frame of play"
+}
+
+pub const LOADING_LATE_IN_60: values.Limit = values.Limit {
+    value: 5.0
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "late frames in any 60 frames of the loading screen"
+}
+
+pub const LOADING_LONG_MS: values.Limit = values.Limit {
+    value: 1000.0
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "milliseconds of one frame of the loading screen"
+}
+
+pub const MENUS_LATE_IN_60: values.Limit = values.Limit {
+    value: 5.0
+    direction: .Below
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "late frames in any 60 frames of the menus with the intro"
+}
+
+pub const FRAMES_NOT_JUDGED: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "frames after the start in which a late frame does not count"
+}
+
+pub const LATE_FRAME_SPAN: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtLeast
+    accepted: .Quote { who: "Julian", date: "2026-12-16", place: "https://github.com/julian-perge/bustinout-recomp/issues/97#issuecomment-7759582593", text: "I accept the limits." }
+    limits: "frames over which late frames are counted together"
+}
+
+pub const WAITS: values.Limit = values.Limit {
+    value: 0.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "draws that wait for their pipeline, from the load of the household to the end of its frames, in Vulkan"
+}
+
+pub const HOUSEHOLD_FRAMES: values.Limit = values.Limit {
+    value: 1200.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "frames that the household runs after its first message closed"
+}
+
+pub const HOUSEHOLD_DRAWS: values.Limit = values.Limit {
+    value: 1800.0
+    direction: .AtLeast
+    accepted: .Quote { who: "Julian", date: "2026-12-15", place: "tools/household_walk.py", text: "the owner set the floor to 1800" }
+    limits: "draws in a frame of the household"
+}
+
+pub const TITLE_DRAWS: values.Limit = values.Limit {
+    value: 25.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "draws in a frame of the movie or the title, on Windows"
+}
+
+pub const LIT_PART: values.Limit = values.Limit {
+    value: 0.5
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "part of the pixels of a picture with luma above 24"
+}
+
+pub const MEAN_LUMA: values.Limit = values.Limit {
+    value: 20.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "mean luma of a picture"
+}
+
+pub const COLOURS: values.Limit = values.Limit {
+    value: 1000.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "colours in a picture"
+}
+
+pub const PANEL_ONE_COLOUR: values.Limit = values.Limit {
+    value: 0.6
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "part of the middle of the panel picture that has one colour, on Windows"
+}
+
+pub const STILL_PIXELS: values.Limit = values.Limit {
+    value: 0.02
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "part of the pixels that differ from the first frame of a scene that holds still"
+}
+
+pub const STILL_DRAWS: values.Limit = values.Limit {
+    value: 0.02
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "part by which the draws change in a scene that holds still"
+}
+
+pub const DRAWS_FROM_REFERENCE: values.Limit = values.Limit {
+    value: 0.01
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "part by which the draws are away from --draws, in perf on Windows and in ab on macOS"
+}
+
+pub const DRAWS_FROM_REFERENCE_WINDOWS_AB: values.Limit = values.Limit {
+    value: 0.2
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "part by which the draws are away from --draws, in ab on Windows, which scales the medians"
+}
+
+pub const STEADY_MS: values.Limit = values.Limit {
+    value: 0.2
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "milliseconds between the medians of two windows on macOS, or STEADY_PART when that is more"
+}
+
+pub const STEADY_PART: values.Limit = values.Limit {
+    value: 0.15
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "part of the lower median between two windows on macOS, or STEADY_MS when that is more"
+}
+
+pub const DISC_LOOK_PART: values.Limit = values.Limit {
+    value: 0.25
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "part of the home page of the launcher that changes with the disc"
+}
+
+pub const LAUNCHER_SCRIPT_S: values.Limit = values.Limit {
+    value: 240.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds of the launcher script"
+}
+
+pub const CURSOR_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-29", place: "https://github.com/julian-perge/bustinout-recomp/pull/190", text: "The cursor must change within 5 seconds and the game must end within 8 seconds. Julian accepted both limits on 2026-12-29." }
+    limits: "seconds until the mouse cursor changes"
+}
+
+pub const QUIT_S: values.Limit = values.Limit {
+    value: 8.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-29", place: "https://github.com/julian-perge/bustinout-recomp/pull/190", text: "The cursor must change within 5 seconds and the game must end within 8 seconds. Julian accepted both limits on 2026-12-29." }
+    limits: "seconds from the panel command quit to the end of the game"
+}
+
+pub const HUD_RATE: values.Limit = values.Limit {
+    value: 0.05
+    direction: .Within
+    accepted: .NotAccepted
+    limits: "part by which the HUD clock is away from its rate at 60 fps"
+}
+
+pub const GAME_SPEED: values.Limit = values.Limit {
+    value: 0.01
+    direction: .Within
+    accepted: .NotAccepted
+    limits: "game seconds per second, away from 1"
+}
+
+pub const SOUND_RATE: values.Limit = values.Limit {
+    value: 0.05
+    direction: .Within
+    accepted: .Quote { who: "Julian", date: "2026-12-29", place: "docs/building.md", text: "Julian accepted that limit, and the 5% of the two rates above, on 2026-12-29." }
+    limits: "part by which the sound scripts are away from the frame rate, or from 60 above it"
+}
+
+pub const TRIP_CAMERA_RATE: values.Limit = values.Limit {
+    value: 0.05
+    direction: .Within
+    accepted: .Quote { who: "Julian", date: "2026-12-29", place: "docs/building.md", text: "Julian accepted that limit, and the 5% of the two rates above, on 2026-12-29." }
+    limits: "part by which the camera of the vehicle trip is away from 60 ticks a second"
+}
+
+pub const ARRIVAL_GAP: values.Limit = values.Limit {
+    value: 0.025
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-29", place: "docs/building.md", text: "Julian accepted that limit, and the 5% of the two rates above, on 2026-12-29." }
+    limits: "units that the vehicle of the trip jumps at its end, never below 0"
+}
+
+pub const EXECUTABLE_BYTES: values.Limit = values.Limit {
+    value: 16000000.0
+    direction: .Below
+    accepted: .NotAccepted
+    limits: "bytes of the executable without the code of the game"
+}
+
+pub const MACOS_FLOOR: values.Limit = values.Limit {
+    value: 12.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "oldest macOS that the executable asks for"
+}
+
+pub const WALKS_ON_MACOS: values.Limit = values.Limit {
+    value: 2.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "walks into the household in one round on macOS"
+}
+
+pub const WALKS_ON_WINDOWS: values.Limit = values.Limit {
+    value: 2.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "walks into the household in one round on Windows"
+}
