@@ -219,7 +219,9 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("tools.hidden", .HiddenFolders(HIDDEN_FOLDERS)),
             row("tools.prerequisites", .StageWithoutLibrary),
             row("tools.builds", .All([.Logged(COMPILING), .Logged(BUILT)])),
+            row("tools.compiler", .CompilerOfTheApp(IN_THE_BUILD)),
             row("tools.renderer", .Logged(RENDERER_AFTER_THE_BUILD)),
+            row("tools.moltenvk", .RendererOfTheApp(IN_THE_PLAY)),
         ]
         visit: .Some(TOOLS)
     },
@@ -237,7 +239,9 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("package.launcher_script", .LauncherScript(LAUNCHER_SCRIPT)),
             row("package.launcher_pictures", pictures_exist(LAUNCHER_SHOTS)),
             row("package.library", .Files { when: "after the build", facts: [.HasLibrary, .HasStamp] }),
+            row("package.compiler", .CompilerOfTheApp(IN_THE_BUILD)),
             row("package.renderer", .Logged(RENDERER_AFTER_PLAY)),
+            row("package.moltenvk", .RendererOfTheApp(IN_THE_PLAY)),
             row("package.bridge", .BridgeAnswers(BRIDGE_S)),
             row("package.walk", .Walk("new_family")),
             row("package.household_picture", .Picture { picture: "launcher-household", rule: PICTURE, part: .Whole }),

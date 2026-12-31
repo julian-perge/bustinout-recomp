@@ -68,7 +68,15 @@ const UPDATE: values.Visit = values.Visit { settings: DEFAULT_SETTINGS, switches
 const UPDATE_HOST: values.Visit = values.Visit { settings: "", switches: [], start: "host", code: .OfTheStartBefore, changed: [HOST_FILE], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
 const UPDATE_HEADER: values.Visit = values.Visit { settings: "", switches: [], start: "header", code: .OfTheStartBefore, changed: [HOST_FILE, "include/cpu/x86_ops.h"], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
 
-const TOOLS: values.Visit = values.Visit { settings: DEFAULT_SETTINGS, switches: [], code: .Compiler, hides: HIDDEN_FOLDERS, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT), .WaitForLine(RENDERER_AFTER_THE_BUILD)] }
+const IN_THE_BUILD: str = "in the build"
+const IN_THE_PLAY: str = "in the play"
+const TOOLS: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS
+    switches: []
+    code: .Compiler
+    hides: HIDDEN_FOLDERS
+    acts: [.WaitForLine(COMPILING), .Build(.WatchCompilers { when: IN_THE_BUILD, until: BUILT }), .WaitForLine(RENDERER_AFTER_THE_BUILD), .Build(.LookAtLibraries(IN_THE_PLAY))]
+}
 const HIDDEN_FOLDERS: Vec<str> = ["/Library/Developer", "/Applications/Xcode.app", "/opt/homebrew", "/usr/local"]
 
 const LAUNCHER_SCRIPT: Vec<str> = [
@@ -101,10 +109,11 @@ const PACKAGE: values.Visit = values.Visit {
     acts: [
         .WaitForLine(LAUNCHER_OPEN),
         .WaitForLine(LAUNCHER_BUILDS),
-        .WaitForLine(LAUNCHER_BUILT),
+        .Build(.WatchCompilers { when: IN_THE_BUILD, until: LAUNCHER_BUILT }),
         shot(LAUNCHER_SHOTS[0]), shot(LAUNCHER_SHOTS[1]), shot(LAUNCHER_SHOTS[2]), shot(LAUNCHER_SHOTS[3]), shot(LAUNCHER_SHOTS[4]), shot(LAUNCHER_SHOTS[5]), shot(LAUNCHER_SHOTS[6]),
         .Build(.LookAtFiles("after the build")),
         .WaitForLine(RENDERER_AFTER_PLAY),
+        .Build(.LookAtLibraries(IN_THE_PLAY)),
         .Walk(NEW_FAMILY),
         .Frame("launcher-household"),
     ]
