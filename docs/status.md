@@ -13,7 +13,7 @@ in play it is marked **not proven** - see the last section, which is the authori
 
 | Stage | Result |
 | --- | --- |
-| Disc image read | 60 files, 2,104,138,128 bytes of file data, partition base `0x00000000` (`docs/iso-extract.md`, `uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"`); the image itself is 2,104,754,176 bytes, sha1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b` |
+| Disc image read | 60 files, 2,104,138,128 bytes of file data, partition base `0x00000000` (`docs/iso-extract.md`, `blood run recomp.main -- disc info "Sims, The - Bustin' Out (USA).xiso.iso"`); the image itself is 2,104,754,176 bytes, sha1 `5f5b2a668e4ab766779abf5d3961fcae095ab54b` |
 | XBE identified | `assets/default.xbe`, 3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`, title `0x45410043` (EA-67), retail, base `0x00010000`, entry `0x00100EA2`, image size 4,072,128, built 2003-11-13, **XDK build 5558** for every library (`docs/xbe-analysis.md`, `docs/iso-extract.md`) |
 | XDK signature set | SDK shipped only `sdk/xdk/5849`; `sdk/xdk/5558/` was bootstrapped for this title (see below) |
 | `config/game.toml` | 194 of 242 `[symbols]` names at a non-zero address and 48 at `0`; 12 of 12 `[data]` symbols named (counted from the file itself; see "Gap analysis") |
@@ -29,7 +29,7 @@ in play it is marked **not proven** - see the last section, which is the authori
 
 The SDK shipped signatures only for XDK 5849; this title is XDK 5558 for every library
 (`docs/xbe-analysis.md` section "Header, sections, libraries"), so the scanner originally had no set to
-pick. `tools/sig_bootstrap.py` seeded `sdk/xdk/5558/signatures.toml` from the 5849 set by stripping
+pick. Today it takes the signatures of the nearest build in that case. Then a script, `sig_bootstrap.py`, which is gone now, seeded `sdk/xdk/5558/signatures.toml` from the 5849 set by stripping
 everything that does not survive a rebuild - byte signatures (`len`/`hash`/`calls`/`count`/`nth`/
 `deep`) - and keeping only `xtlid`, `sec`, `k` (constant set), `ret` and `regs`. Export ids are API
 identities and are stable across XDK builds: of the 102 `xtlid`-carrying records in the 5849 set,
@@ -53,7 +53,7 @@ names this XBE has no section for, and 7 are `crt_*` math entries - the full gro
 
 `default.xbe` imports 160 xboxkrnl ordinals (kernel thunk `0x002E1C00`); the SDK runtime registers
 275 exports and all 160 are covered, 0 uncovered (`docs/kernel-coverage.md`,
-`tools/kernel_coverage.py`). Six of those implementations were added for this port:
+`recomp xbe kernel`). Six of those implementations were added for this port:
 `IoQueryVolumeInformation` (ordinal 76, `sdk/runtime/kernel/files.cpp`),
 `ObOpenObjectByName` (243, same file), and `NtCreateIoCompletion` (191), `NtSetIoCompletion`
 (227), `NtRemoveIoCompletion` (223) and `NtUserIoApcDispatcher` (232) in
@@ -377,8 +377,8 @@ entered through the game's own setter (`out/shots/ui2.log`).
 ## Commands
 
 ```
-uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xbe_info.py assets/default.xbe --sdk sdk
+blood run recomp.main -- disc info "Sims, The - Bustin' Out (USA).xiso.iso"
+blood run recomp.main -- xbe info assets/default.xbe
 cmake --build --preset linux-release -j $(nproc)        # out/build/linux-release/SimsBustinOut
 cmake --build out/build/linux-verbose -j $(nproc)       # verbose (logs survive)
 XBE_PERF=1 timeout 40 ./out/build/linux-verbose/SimsBustinOut

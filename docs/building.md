@@ -41,12 +41,12 @@ You supply the game: the USA Xbox release, in one of two shapes:
 1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/bustinout-recomp`.
 2. Extract your disc image:
    ```
-   uv run tools/xiso_extract.py info    "<your>.iso"
-   uv run tools/xiso_extract.py extract "<your>.iso" assets
+   blood run recomp.main -- disc info    "<your>.iso"
+   blood run recomp.main -- disc extract "<your>.iso" assets
    ```
 3. Check that the XBE is one of the two above:
    ```
-   uv run tools/xbe_info.py assets/default.xbe
+   blood run recomp.main -- xbe info assets/default.xbe
    ```
 4. Build for your platform.
 
@@ -54,17 +54,23 @@ The first build is long: it compiles one C++ function for each function of the g
 them from the patched XBE and 27,491 from the retail XBE, `generated/game/x86_recomp_stats.txt`).
 `config/game.toml` is committed for this XBE, so the build does not write it again.
 
+`build.sh` and `build.bat` only name the game. `build.sh` and `build.bat` of the SDK do the work, so
+a clone without the submodule `sdk` does not build. The build needs no
+[Blood](https://github.com/anomalyco/blood), but the tools and the checks need Blood 0.0.28 on `PATH`.
+The build scripts write the compiler to `built_with.txt` in the build folder, and build everything again when
+that file is missing or names another compiler.
+
 ### Windows
 
 Direct3D 12, Direct3D 11 and Vulkan, with XAudio2. On a Windows PC with Visual Studio (the C++
-workload):
+workload and "C++ CMake tools for Windows"):
 
 ```
-tools\env.bat
-build.bat
+.\build.bat
 ```
 
-`build.bat` configures the `release` preset, then recompiles the XBE and builds
+`build.bat` takes the clang of Visual Studio, else the first `clang++` on `PATH` for `x86_64-pc-windows-msvc`.
+It names the compiler, or offers to install one, configures the `release` preset, then recompiles the XBE and builds
 `SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
 README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
 
@@ -170,10 +176,10 @@ in the app of a release.
 
 The modes that reach a household (`household`, `speed`, `package` and `ab`) walk there the same way.
 `tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
-`sdk/tools/xbe-drive.py`) until a named state of `tools/states.toml` holds, so no press lasts a
+`recomp bridge` of the SDK) until a named state of `tools/states.toml` holds, so no press lasts a
 set time. START skips the intro movies, and the walk waits for the first message of the
 household. `ab` loads the family that `household` saved, the other modes make one. Each walk
-writes its xbe-drive calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
+writes its bridge calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
 state that did not match.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
@@ -183,7 +189,7 @@ state that did not match.
   starts in a 1280x720 window with `XBE_PERF=1`, `XBE_STATE_VERIFY=1`, `SIMSBO_PANEL` and
   `XBE_CAPTURE_PRESENT=1` and its frame captures paused. `$SIMSBO_SETTINGS` does not apply.
   - The walk goes from the title of a new game to a loaded household. The frame that
-    `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
+    `recomp bridge frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
   - Scene: one frame capture of the running household after those 1200 frames has at least 1800
     draws (a complete scene has about 2080) and is a picture, not a black or flat screen
@@ -212,7 +218,7 @@ state that did not match.
     and size that the settings give it (`display/`). The panel has no HDR row and names
     `fps_cap = 1` as RecompLauncher does, and Save writes the rows to `settings.toml`.
     `display/02-panel.png` shows the panel with its Quit game button.
-  - Mouse cursor: the `cursor` field of `xbe-drive status` is false while the panel is closed, true
+  - Mouse cursor: the `cursor` field of `recomp bridge status` is false while the panel is closed, true
     while it is open and false after it closes. The calls go to `household-cursor.log`.
   - Icon: the log has the line `icon: title image 128x128`.
   - Exit: the panel command `quit` ends the game within 8 seconds, with exit code 0 and the log line
@@ -268,7 +274,7 @@ the Direct3D 12 start of `household` load a saved family.
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
 - `household`: two starts of the game carry every criterion that needs a household, each in a
-  1280x720 window. In each the frame that `xbe-drive frame` takes at the first message is not
+  1280x720 window. In each the frame that `recomp bridge frame` takes at the first message is not
   black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
   A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
@@ -342,7 +348,7 @@ Both `household` and `speed` need `uv`.
   executable built from the XBE in `assets/`. It holds no `sub_` symbol, and its link takes no
   object file of the translated code (the release link strips the names).
 - `household`: the game starts on an empty hard disk and walks a new game into a loaded household
-  as the macOS check does. The frame that `xbe-drive frame` takes at the first message is a
+  as the macOS check does. The frame that `recomp bridge frame` takes at the first message is a
   picture, not a black or flat screen (`household.png`). Then A closes the message, and the
   household runs 1200 frames. A game that stops ends the check at once. The check prints the late
   frames and has no limit for them, and it has no test of the draw state marks or of the display
@@ -355,22 +361,39 @@ Both `household` and `speed` need `uv`.
 `tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
 the picture test from `tools/macos_drive.py`.
 
+### tools/game
+
+`tools/game/values.blood` holds what the shared tools of the SDK must know about this game: its names,
+the SHA-1 of its XBE, its modes, and each place that repeats one of these values.
+`tools/game/limits.blood` holds each limit of the checks, with who accepted it and where. Start the
+tools in the root of this repository with Blood 0.0.28:
+
+- `blood run recomp.main -- facts --check` fails when a place says something else than the values.
+  `--write` writes the values into the places. With the real `assets/default.xbe` it also takes the
+  SHA-1 from the file itself.
+- `blood run recomp.main -- pins` fails when `workspace.blood` or `package.lock` is not the copy that
+  the `sdk` pin needs. After a move of the pin, copy `sdk/templates/game/workspace.blood` and
+  `sdk/package.lock` to the root.
+- `blood run recomp.main -- rules` fails when a commit changes or removes a limit without a new quote
+  and a line `Accepted: <place>, <date>` in its message.
+- `blood test` runs the tests of the tools.
+
 ### tools/check_python.sh
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
 of each script. Then it runs two tests, which start no game. `tools/test_household_walk.py` tests
-the frame rule of `household`. `tools/test_release_hashes.py` compares the SHA-1 of the retail XBE
-and of the XBE that extract-xiso rewrote with the check scripts and `src/common/game_info.cpp`.
-The script needs `uv` and `assets/default.xbe`. `ruff.toml` and `ty.toml` hold the rules. Each
+the frame rule of `household`, and `tools/test_release_macos.py` tests the release tool. The script
+needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
 script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
-### tools/check_docs.py
+### recomp docs
 
-`uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
+`blood run recomp.main -- docs` checks each link of `README.md`, `docs/` and `tools/`: the file
 exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
-that [deviations.md](deviations.md) names each function that `src/game/hooks.cpp` replaces. With
-`--external` it fetches each http link too.
+that [deviations.md](deviations.md) names each function that a file in `src/game` replaces. With
+`--external` it also asks each outside link for its status. GitHub runs it without `--external` in
+each pull request, also in one that changes only documents.
 
 ### Merge gate
 

@@ -17,9 +17,9 @@
   windows_drive.py frame FILE
 
 Every mode that reaches a household walks there with household_walk.py, through the bridge of the
-game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
+game (XBE_BRIDGE): bridge presses that stop when a state of tools/states.toml holds
 (SIMSBO_STATES names another file). The walk waits for the first message of the household, takes
-the frame with xbe-drive frame and tests it. The xbe-drive calls and replies of a walk go to a file
+the frame with recomp bridge frame and tests it. The bridge calls and replies of a walk go to a file
 <name>-walk.log in the evidence folder.
 
 household without --renderer carries every criterion that needs a household, in two starts in a
@@ -72,7 +72,7 @@ change of four settings, and PLAY from the virtual pad. The launcher saves pictu
 the colours of the skin come from the disc, and the launcher folder of the repository must hold
 style sheets, fonts and their licence texts only. After PLAY the settings.toml must hold what the
 launcher showed, and the game must reach the main menu through its bridge, where the frame that
-xbe-drive frame takes must not be black (launcher-menu.png).
+recomp bridge frame takes must not be black (launcher-menu.png).
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -385,6 +385,8 @@ class Game:
         else:
             env["XBE_LAUNCHER_SHOTS"] = str(launcher_shots or self.stage)
         env.update(extra_env)
+        if "XBE_BRIDGE" in env:
+            household_walk.build_client_before_the_game()
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32().SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():
@@ -512,7 +514,7 @@ def walk_household(
 
     The game runs with XBE_BRIDGE. from_save loads the family on its hard disk, else the walk makes
     a family, which the game saves. before goes to household_walk.walk. The frame goes to shot and
-    each xbe-drive call and reply to log. False, with a FAIL line, when a state did not match or the
+    each bridge call and reply to log. False, with a FAIL line, when a state did not match or the
     frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
@@ -538,7 +540,7 @@ def walk_household(
 def close_message(game: Game, log: Path, before: Callable[[household_walk.Step], None]) -> bool:
     """After walk_household, close the first message with A and run SETTLED_FRAMES frames.
 
-    before goes to household_walk.walk, and the xbe-drive calls go to the end of log. False, with a
+    before goes to household_walk.walk, and the bridge calls go to the end of log. False, with a
     FAIL line, when live_dialogue still holds after those frames.
     """
     try:

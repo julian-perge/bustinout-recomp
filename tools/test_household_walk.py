@@ -103,7 +103,7 @@ class Run:
 
     def call(self, words: str, answered: float, took: float, reply: str) -> str:
         began = answered - self.walk_log_starts + CALL_RETURNS_LATE_S - took
-        return f"[{began:7.2f} s] xbe-drive {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
+        return f"[{began:7.2f} s] recomp bridge {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
 
 
 class FramesOnTime(unittest.TestCase):
@@ -378,7 +378,7 @@ class PlayBeginsInRecordedRuns(unittest.TestCase):
             walk_log = Path(folder) / "household-walk.log"
             walk_log.write_text(
                 "".join(
-                    f"[{began:7.2f} s] xbe-drive {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
+                    f"[{began:7.2f} s] recomp bridge {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
                     for began, words, took, reply in calls
                 ),
                 encoding="utf-8",
@@ -614,6 +614,32 @@ class CursorIconAndExit(unittest.TestCase):
     def test_a_game_that_goes_on_fails(self) -> None:
         self.assertFalse(self.quits("time.sleep(60)", "Exit (0)"))
         self.assertFalse(self.quits("sys.exit(0)", "Exit (0)", taken=False))
+
+
+class ClientBeforeTheGame(unittest.TestCase):
+    def start(self, client: mock.Mock, popen: mock.Mock) -> None:
+        stages = household_walk.REPO / "out" / "check"
+        stages.mkdir(parents=True, exist_ok=True)
+        with (
+            tempfile.TemporaryDirectory(dir=stages) as stage,
+            patch.object(household_walk, "client", client),
+            patch.object(macos_drive.Game, "fill"),
+            patch.object(macos_drive.subprocess, "Popen", popen),
+        ):
+            macos_drive.Game("SimsBustinOut", stage, {"XBE_BRIDGE": "1"})
+
+    def test_the_client_is_built_before_the_game_starts(self) -> None:
+        client = mock.Mock()
+        with self.assertRaisesRegex(OSError, "the game starts"):
+            self.start(client, mock.Mock(side_effect=OSError("the game starts")))
+        client.assert_called_once()
+
+    def test_without_a_client_no_game_starts(self) -> None:
+        popen = mock.Mock()
+        client = mock.Mock(side_effect=household_walk.WalkError("blood is not on PATH"))
+        with self.assertRaisesRegex(SystemExit, "FAIL: blood is not on PATH"):
+            self.start(client, popen)
+        popen.assert_not_called()
 
 
 if __name__ == "__main__":

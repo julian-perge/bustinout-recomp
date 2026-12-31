@@ -9,9 +9,9 @@
 #            translated code, loads no library from Homebrew and runs on macOS 12.
 # household  The built game boots that XBE on an empty hard disk, and one start checks every
 #            criterion that needs a household. tools/household_walk.py walks it through its
-#            bridge (XBE_BRIDGE), with only xbe-drive press and wait on the states of
+#            bridge (XBE_BRIDGE), with only recomp bridge press and wait on the states of
 #            tools/states.toml, into a loaded household up to its first message. The frame that
-#            xbe-drive frame takes there must not be black (<evidence>/household.png). A then
+#            recomp bridge frame takes there must not be black (<evidence>/household.png). A then
 #            closes the message and the household runs 1200 frames.
 #            Frames on time (XBE_PERF, #97): 5 late frames in any 60 fail, in the menus, on the
 #            loading screen and in play, which lasts from the end of the loading screen to the end
@@ -60,7 +60,7 @@
 #            and the round fails when it walked into the household more than 2 times.
 #
 # Every mode that reaches a household (household, package, ab) walks there as household does,
-# through the bridge and up to the first message, and writes the xbe-drive calls of the walk to
+# through the bridge and up to the first message, and writes the bridge calls of the walk to
 # <evidence>/<name>-walk.log. Each walk taps START through the intro. ab loads the family that
 # household saved; the other modes make a family. No walk presses a button for a set time.
 # household then closes that message and watches the running household.

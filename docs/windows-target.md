@@ -385,6 +385,9 @@ via the shared `d3d8.cpp` changes in section 1); the formula is proven only on V
 
 ## 6. `build.bat` / `release.bat` vs the sibling port (Urbz)
 
+This section describes the `build.bat` of its time. Today `build.bat` of both ports only calls the one of
+the SDK, which takes the clang of Visual Studio before any other `clang++` on `PATH`.
+
 Byte diff against `/home/work/Desktop/Projects/urbz-recomp/`:
 
 - `build.bat`: **exactly two lines differ** - line 3 `GAME_TITLE` and line 5

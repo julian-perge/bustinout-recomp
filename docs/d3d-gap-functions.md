@@ -7,7 +7,7 @@
 
 Enumeration and naming of every function in the `D3D` section of `assets/default.xbe`
 (guest `0x243D00` - `0x267140`, 144,436 bytes), with the miniport risk register behind the
-boot crash. All addresses are guest addresses; `out/game.exe` (xbe2pe flat PE) maps them 1:1.
+boot crash. All addresses are guest addresses; `out/game.exe` (the flat PE of `recomp xbe to-pe`) maps them 1:1.
 Companion to `docs/boot-crash.md` (the crash itself and the landed fix).
 
 ## Summary

@@ -11,14 +11,14 @@
 
 ## Tool
 
-`tools/xiso_extract.py` - a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
+`blood run recomp.main -- disc`, an XDVDFS reader with subcommands `info`, `list`, and `extract`.
 
 ## Reproduce
 
 ```
-uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xiso_extract.py list "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xiso_extract.py extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
+blood run recomp.main -- disc info "Sims, The - Bustin' Out (USA).xiso.iso"
+blood run recomp.main -- disc list "Sims, The - Bustin' Out (USA).xiso.iso"
+blood run recomp.main -- disc extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
 ```
 
 ## Volume geometry
@@ -114,7 +114,7 @@ Grouping notes:
 
 ## Executable
 
-`uv run tools/xbe_info.py assets/default.xbe --sdk sdk`:
+`blood run recomp.main -- xbe info assets/default.xbe`:
 
 - `assets/default.xbe`: 3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`.
 - Title `0x45410043` (EA-67), region north_america, media dvd_x2, retail build.

@@ -46,7 +46,7 @@ branch.
 - The launcher opens before the game. A game turns it on with `GameInfo::launcher`. The SDK's
   README (`sdk/README.md`, section Launcher) says how a game adds settings, presets and a skin.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
-- `tools/kernel_coverage.py` counts 155 of the game's 160 kernel imports as covered by the
+- `recomp xbe kernel` counts 155 of the game's 160 kernel imports as covered by the
   current SDK, and 270 exports in all. The other 5 are `IoQueryVolumeInformation`,
   `NtCreateIoCompletion`, `NtRemoveIoCompletion`, `NtSetIoCompletion` and `ObOpenObjectByName`. A
   call of one of them traps. The walk to a loaded household passes on Windows and macOS, so

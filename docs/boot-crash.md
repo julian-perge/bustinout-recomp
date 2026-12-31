@@ -7,7 +7,7 @@
 
 Game: `assets/default.xbe` (XDK 5558, sha1 `6feea04a12fb134253abe2b5662da634d0048232`).
 All guest addresses below were read from `out/game.exe` (flat PE, guest addresses 1:1,
-regenerated with `python3 sdk/tools/symbols/xbe2pe.py config/game.toml out/game.exe`)
+regenerated with `blood run recomp.main -- xbe to-pe config/game.toml out/game.exe`)
 with `objdump -d`; function boundaries are the `int3` padding gaps between bodies.
 
 ## Fault 1 - the only fault so far (fixed)

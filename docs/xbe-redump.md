@@ -18,7 +18,7 @@ All other 3,211,263 bytes are equal.
 No address in `config/game.toml`, `config/found-*.toml`, `src/` or `docs/` points into the changed instruction.
 Every address in `config/game.toml` holds for the owner's XBE.
 
-Both files have 3,211,264 bytes, the same header values and the same 13 sections (`tools/xbe_info.py`, tables in `docs/xbe-analysis.md`).
+Both files have 3,211,264 bytes, the same header values and the same 13 sections (`recomp xbe info`, tables in `docs/xbe-analysis.md`).
 
 ## What is proven, what is a guess, what is unknown
 
@@ -84,8 +84,8 @@ Paths: `<iso>` is `Sims, The - Bustin' Out (USA).iso` in the reference clone. `<
 
 ```
 shasum <iso>
-uv run tools/xiso_extract.py info <iso>
-uv run tools/xiso_extract.py extract <iso> <scratch>/extract --only default.xbe --force
+blood run recomp.main -- disc info <iso>
+blood run recomp.main -- disc extract <iso> <scratch>/extract --only default.xbe --force
 shasum <scratch>/extract/default.xbe assets/default.xbe
 ```
 
@@ -98,10 +98,10 @@ Evidence: `xbe-iso-extract.txt`.
 ### 2. Section digests and header signature: proven
 
 ```
-uv run tools/xbe_verify.py assets/default.xbe
+blood run recomp.main -- xbe verify assets/default.xbe
 ```
 
-`tools/xbe_verify.py` is new. It uses the Python standard library only. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
+The first run used `tools/xbe_verify.py`, whose port `recomp xbe verify` prints the same text. The method and the public key come from XboxDev/xbedump (`xboxlib.c`).
 
 - Digest rule: SHA-1 over the 32-bit little-endian length, then the data. The plain SHA-1 of the raw bytes does not match.
 - Sections: the digest in each of the 13 section headers equals the digest of the section's raw bytes.
@@ -117,14 +117,14 @@ Evidence: `xbe-sections.txt`, `xbe-signature.txt`.
 
 ```
 python3 -I <scratch>/media_patch_test.py assets/default.xbe <scratch>/default-media-patched.xbe
-uv run tools/xbe_verify.py <scratch>/default-media-patched.xbe
+blood run recomp.main -- xbe verify <scratch>/default-media-patched.xbe
 ```
 
 The script finds each occurrence of `e8 ca fd ff ff 85 c0 7d` and sets the last byte to `0xEB`. This is the extract-xiso patch.
 
 - 1 occurrence, at file offset `0xF19EE`. The changed byte is at file offset `0xF19F5`.
 - SHA-1 before: `cd46fd3bf40471823076ca795fec9b1feda4f984`. SHA-1 after: `6feea04a12fb134253abe2b5662da634d0048232`, the pinned value.
-- For the patched copy, `tools/xbe_verify.py` reports a mismatch for `.text` and exits with 1. The header signature stays valid, because the header is unchanged.
+- For the patched copy, `recomp xbe verify` reports a mismatch for `.text` and exits with 1. The header signature stays valid, because the header is unchanged.
 
 Evidence: `xbe-media-patch.txt`, `xbe-signature.txt`.
 
@@ -187,8 +187,8 @@ Evidence: `xbe-recomp-count.txt`.
 - Places that state the pinned SHA-1: `README.md`, `.recomp.json`, `docs/status.md`, `docs/iso-extract.md`, `docs/xbe-analysis.md`, `docs/boot-crash.md`. They describe the patched image. For the owner's XBE the value is `cd46fd3bf40471823076ca795fec9b1feda4f984`, and the function count is 27,491.
 - Update 2026-12-05: `README.md` no longer states a hash. `docs/building.md` lists both images.
 - The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
-- A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `tools/xiso_extract.py` gets the retail hash. Both are the same game release.
-- Update 2026-12-25: `kGame.releases` in `src/common/game_info.cpp` lists the pinned hash, so a build from the owner's XBE also accepts the pinned XBE. `tools/test_release_hashes.py` checks both hashes.
+- A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `recomp disc extract` gets the retail hash. Both are the same game release.
+- Update 2026-12-25: `kGame.releases` in `src/common/game_info.cpp` lists the pinned hash, so a build from the owner's XBE also accepts the pinned XBE. `recomp facts --check` checks both hashes.
 
 ## Evidence files
 
@@ -197,7 +197,7 @@ Folder: `~/tmp/2026-12-01-goal-bustinout-macos/evidence/`. The files are not in 
 | File | Content |
 | --- | --- |
 | `xbe-iso-extract.txt` | ISO size and SHA-1, `xiso_extract.py info`, extraction, comparison |
-| `xbe-sections.txt` | Full output of `tools/xbe_verify.py` for the owner's XBE |
+| `xbe-sections.txt` | Full output of `recomp xbe verify` for the owner's XBE |
 | `xbe-signature.txt` | Signature method, and the result for the owner's XBE and for the patched copy |
 | `xbe-media-patch.txt` | The patch test with both SHA-1 values, and the code at `0x1019EE` |
 | `xbe-symbols-fresh.txt` | `xbe_symbols` output for both images |

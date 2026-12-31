@@ -27,8 +27,8 @@ Julian set these rules on 2026-12-28, after the report
    the Xbox game is its code in Ghidra. A run of the GameCube version in an emulator supports a
    claim and does not prove it.
 4. **Each change gets a row in this file**, in the pull request that makes the change.
-   `tools/check_docs.py` fails when `src/game/hooks.cpp` replaces a function that this file
-   does not name.
+   `blood run recomp.main -- docs` fails when a file in `src/game` replaces a function that this
+   file does not name.
 
 One alternative was not chosen: to run the game's logic at a fixed 60 Hz and let the renderer
 draw the frames in between. It needs no fix for each function and keeps the console's
