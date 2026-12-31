@@ -53,7 +53,7 @@ names this XBE has no section for, and 7 are `crt_*` math entries - the full gro
 
 `default.xbe` imports 160 xboxkrnl ordinals (kernel thunk `0x002E1C00`); the SDK runtime registers
 275 exports and all 160 are covered, 0 uncovered (`docs/kernel-coverage.md`,
-`tools/kernel_coverage.py`). Six of those implementations were added for this port:
+`recomp xbe kernel`). Six of those implementations were added for this port:
 `IoQueryVolumeInformation` (ordinal 76, `sdk/runtime/kernel/files.cpp`),
 `ObOpenObjectByName` (243, same file), and `NtCreateIoCompletion` (191), `NtSetIoCompletion`
 (227), `NtRemoveIoCompletion` (223) and `NtUserIoApcDispatcher` (232) in
@@ -378,7 +378,7 @@ entered through the game's own setter (`out/shots/ui2.log`).
 
 ```
 uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xbe_info.py assets/default.xbe --sdk sdk
+blood run recomp.main -- xbe info assets/default.xbe
 cmake --build --preset linux-release -j $(nproc)        # out/build/linux-release/SimsBustinOut
 cmake --build out/build/linux-verbose -j $(nproc)       # verbose (logs survive)
 XBE_PERF=1 timeout 40 ./out/build/linux-verbose/SimsBustinOut

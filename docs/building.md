@@ -46,7 +46,7 @@ You supply the game: the USA Xbox release, in one of two shapes:
    ```
 3. Check that the XBE is one of the two above:
    ```
-   uv run tools/xbe_info.py assets/default.xbe
+   blood run recomp.main -- xbe info assets/default.xbe
    ```
 4. Build for your platform.
 

@@ -9,7 +9,7 @@ Image: `assets/default.xbe` (3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662d
 extracted from `Sims, The - Bustin' Out (USA).xiso.iso`. Everything below was read from this
 image on Linux with the host tools built from `sdk/cmake/XbeTools.cmake`
 (`/tmp/xbetools-build/xbe_symbols`, `/tmp/xbetools-build/xbe_recomp`; no SDK tool source
-needed a portability patch) plus `tools/xbe_info.py` and IDA on `out/game.exe`
+needed a portability patch) plus `recomp xbe info` and IDA on `out/game.exe`
 (`python3 sdk/tools/symbols/xbe2pe.py config/game.toml out/game.exe`, 108 exports, guest
 addresses 1:1).
 

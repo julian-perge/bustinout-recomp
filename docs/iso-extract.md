@@ -114,7 +114,7 @@ Grouping notes:
 
 ## Executable
 
-`uv run tools/xbe_info.py assets/default.xbe --sdk sdk`:
+`blood run recomp.main -- xbe info assets/default.xbe`:
 
 - `assets/default.xbe`: 3,211,264 bytes, sha1 `6feea04a12fb134253abe2b5662da634d0048232`.
 - Title `0x45410043` (EA-67), region north_america, media dvd_x2, retail build.
