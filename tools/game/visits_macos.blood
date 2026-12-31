@@ -1,0 +1,166 @@
+namespace game
+
+const DEFAULT_SETTINGS: str = "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n"
+const PRESSED_A: str = r"^input: virtual pad seq=\d+ buttons=a\b"
+
+const COMPILING: values.LogLine = values.LogLine { pattern: r"^Game code: compiling \d+ files", within: .Some(COMPILE_STARTS_S) }
+const FIRST_COMPILED: values.LogLine = values.LogLine { pattern: r"^Game code: compiled \d+ of", after: .Some("^Game code: compiling "), within: .Some(COMPILED_S) }
+const BUILT: values.LogLine = values.LogLine { pattern: "^Game code: ready", after: .Some("^Game code: compiling "), within: .Some(BUILD_S) }
+const RENDERER: values.LogLine = values.LogLine { pattern: "^Vulkan device: ", within: .Some(RENDERER_S) }
+const RENDERER_AFTER_THE_BUILD: values.LogLine = values.LogLine { after: .Some("^Game code: ready"), ..RENDERER }
+const RENDERER_AFTER_A: values.LogLine = values.LogLine { after: .Some(PRESSED_A), ..RENDERER }
+const PAD_TAKEN: values.LogLine = values.LogLine { pattern: PRESSED_A, after: .Some("^Game code: ready"), within: .Some(PAD_TAKEN_S) }
+const HDR_HAS_NO_EFFECT: values.LogLine = values.LogLine { pattern: "^vulkan: hdr = on has no effect", within: .Some(RENDERER_S) }
+const OTHER_XBE: values.LogLine = values.LogLine { pattern: "^Game: .* another release", within: .Some(OTHER_XBE_S) }
+const LAUNCHER_OPEN: values.LogLine = values.LogLine { pattern: "^launcher: open, ", within: .Some(LAUNCHER_OPENS_S) }
+const LAUNCHER_BUILDS: values.LogLine = values.LogLine { pattern: "^launcher: the game code is built first$", after: .Some("^launcher: open, "), within: .Some(LAUNCHER_BUILDS_S) }
+const LAUNCHER_BUILT: values.LogLine = values.LogLine { pattern: "^launcher: PLAY$", after: .Some("^launcher: the game code is built first$"), within: .Some(BUILD_S) }
+const SECOND_PLAY: values.LogLine = values.LogLine { pattern: "^launcher: PLAY$", within: .Some(SECOND_PLAY_S) }
+const RENDERER_AFTER_PLAY: values.LogLine = values.LogLine { after: .Some("^launcher: PLAY$"), ..RENDERER }
+const PAD_PLUGGED: values.LogLine = values.LogLine { pattern: r"^input: controller \d+ plugged in: .*virtual", within: .Some(PAD_PLUGGED_S) }
+
+const BAR: values.BarRule = values.BarRule { full: BAR_FULL_PART, empty: BAR_EMPTY_PART, text_pixels: BAR_TEXT_PIXELS, colour_off: BAR_COLOUR_OFF }
+
+const TO_MENU: values.Walk = values.Walk {
+    name: "menu"
+    steps: [
+        .Press { button: .Start, until: "title", again: values.Seconds { count: 22.0 / 60.0 }, limit: values.Seconds { count: 120.0 } },
+        .Press { button: .Start, until: "main_menu", again: values.Seconds { count: 1.5 }, limit: values.Seconds { count: 30.0 } },
+        .Delay { time: values.Seconds { count: 2.5 } },
+    ]
+}
+
+const FIRSTSTART: values.Visit = values.Visit {
+    settings: "${DEFAULT_SETTINGS}skip_launcher = true\n"
+    switches: [("XBE_BRIDGE", "1"), ("XBE_VIRTUAL_PAD", "vpad.txt")]
+    code: .Compiler
+    acts: [
+        .WaitForLine(COMPILING),
+        .Build(.LookAtWindows("while it compiles")),
+        .WaitForLine(BUILT),
+        .KeepPicture { picture: "firststart-compiling", file: "game_code_compiling_half.bmp" },
+        .KeepPicture { picture: "firststart-ready", file: "game_code_ready.bmp" },
+        .Build(.LookAtFiles("after the build")),
+        .MustHold(["firststart.window", "firststart.pictures", "firststart.progress_bar", "firststart.library", "firststart.waits_for_a"]),
+        .Pad(.Press { button: "a", time: values.Seconds { count: 0.3 } }),
+        .WaitForLine(RENDERER_AFTER_A),
+        .Walk(TO_MENU),
+        .Frame("firststart-menu"),
+    ]
+}
+const FIRSTSTART_SECOND: values.Visit = values.Visit { settings: "", switches: [], start: "second", code: .OfTheStartBefore, acts: [.WaitForLine(RENDERER)] }
+
+const INTERRUPT_QUIT: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS, switches: [], start: "quit", code: .Compiler
+    acts: [.WaitForLine(COMPILING), .WaitForLine(FIRST_COMPILED), .Build(.AskToEnd), .Build(.LookAtFiles("after the quit")), .Build(.LookAtCompilers("after the quit"))]
+}
+const INTERRUPT_KILL: values.Visit = values.Visit {
+    settings: "", switches: [], start: "kill", code: .OfTheStartBefore
+    acts: [.WaitForLine(COMPILING), .WaitForLine(FIRST_COMPILED), .Build(.Kill), .Build(.LookAtCompilers("after the kill"))]
+}
+const INTERRUPT_FINISH: values.Visit = values.Visit { settings: "", switches: [], start: "finish", code: .OfTheStartBefore, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT), .Build(.LookAtFiles("after the build"))] }
+const INTERRUPT_OTHER_XBE: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS, switches: [], start: "other-xbe", code: .Compiler, has_other_xbe: true
+    acts: [.WaitForLine(OTHER_XBE), .Stay(values.Seconds { count: OTHER_XBE_LOOK_S.value }), .Build(.LookAtWindows("while it asks")), .Build(.LookAtFiles("while it asks"))]
+}
+
+const HOST_FILE: str = "${PROGRAM}_host.cpp"
+const UPDATE: values.Visit = values.Visit { settings: DEFAULT_SETTINGS, switches: [], code: .Compiler, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
+const UPDATE_HOST: values.Visit = values.Visit { settings: "", switches: [], start: "host", code: .OfTheStartBefore, changed: [HOST_FILE], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
+const UPDATE_HEADER: values.Visit = values.Visit { settings: "", switches: [], start: "header", code: .OfTheStartBefore, changed: [HOST_FILE, "include/cpu/x86_ops.h"], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
+
+const IN_THE_BUILD: str = "in the build"
+const IN_THE_PLAY: str = "in the play"
+const TOOLS: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS
+    switches: []
+    code: .Compiler
+    hides: HIDDEN_FOLDERS
+    acts: [.WaitForLine(COMPILING), .Build(.WatchCompilers { when: IN_THE_BUILD, until: BUILT }), .WaitForLine(RENDERER_AFTER_THE_BUILD), .Build(.LookAtLibraries(IN_THE_PLAY))]
+}
+const HIDDEN_FOLDERS: Vec<str> = ["/Library/Developer", "/Applications/Xcode.app", "/opt/homebrew", "/usr/local"]
+
+const LAUNCHER_SCRIPT: Vec<str> = [
+    "wait 1000", "expect page home", "expect disc-state ready", "expect play on",
+    "expect preset Recommended", "expect setting:display_mode borderless", "expect setting:resolution desktop", "expect setting:render_percent 100", "expect setting:fps_cap 60", "expect setting:vsync true",
+    "expect setting:anisotropic_filtering 16", "expect setting:aspect_ratio auto", "expect setting:keyboard_mouse true", "expect setting:mouse_camera 100",
+    "expect picture:logo 256x256", "expect picture:backdrop 256x256", "expect picture:hero 512x256", "expect style disc", "wait 300", "shot launcher-home",
+    "disc none", "expect play off", "expect play-why Choose the game disc first: its disc image, or the folder with its files.", "expect style none", "wait 300", "shot launcher-nodisc",
+    "disc {disc}", "expect disc-state ready", "expect play on", "expect style disc",
+    "click #preset:1", "expect preset Original Xbox", "expect setting:render_percent 100", "expect setting:fps_cap 60", "expect setting:vsync true", "expect setting:anisotropic_filtering 0",
+    "expect setting:aspect_ratio 4:3", "expect setting:hdr off", "expect setting:keyboard_mouse false", "wait 300", "shot launcher-preset-original-xbox",
+    "click #preset:0", "expect preset Recommended", "expect setting:display_mode borderless", "expect setting:resolution desktop", "expect setting:render_percent 100", "expect setting:fps_cap 60",
+    "expect setting:vsync true", "expect setting:anisotropic_filtering 16", "expect setting:aspect_ratio auto", "expect setting:keyboard_mouse true", "wait 300", "shot launcher-preset-recommended",
+    "click #tab:Controls", "expect page settings:Controls", "mouse #set:keyboard_mouse", "expect focus set:keyboard_mouse", "key Right", "expect setting:keyboard_mouse false", "expect preset Custom",
+    "key R", "expect setting:keyboard_mouse true", "expect preset Recommended", "mouse #set:mouse_camera", "expect focus set:mouse_camera", "key Right", "expect setting:mouse_camera 125",
+    "expect preset Recommended", "wait 300", "shot launcher-controls",
+    "click #tab:Display", "expect page settings:Display", "mouse #set:display_mode", "expect focus set:display_mode", "key Right", "expect setting:display_mode windowed",
+    "mouse #set:resolution", "expect focus set:resolution", "key Left", "expect setting:resolution 1280x720", "expect preset Custom", "wait 300", "shot launcher-display",
+    "click #tab:home", "expect page home", "expect play on", "pad start", "wait 1500", "expect page build", "shot launcher-build",
+]
+const LAUNCHER_SHOTS: Vec<str> = ["launcher-home", "launcher-nodisc", "launcher-preset-original-xbox", "launcher-preset-recommended", "launcher-controls", "launcher-display", "launcher-build"]
+
+priv fn shot(picture: str) -> values.Act { .KeepPicture { picture: picture.clone(), file: "$picture.png" } }
+
+const PACKAGE: values.Visit = values.Visit {
+    settings: ""
+    switches: [("XBE_BRIDGE", "1")]
+    code: .Compiler
+    launcher_script: LAUNCHER_SCRIPT
+    acts: [
+        .WaitForLine(LAUNCHER_OPEN),
+        .WaitForLine(LAUNCHER_BUILDS),
+        .Build(.WatchCompilers { when: IN_THE_BUILD, until: LAUNCHER_BUILT }),
+        shot(LAUNCHER_SHOTS[0]), shot(LAUNCHER_SHOTS[1]), shot(LAUNCHER_SHOTS[2]), shot(LAUNCHER_SHOTS[3]), shot(LAUNCHER_SHOTS[4]), shot(LAUNCHER_SHOTS[5]), shot(LAUNCHER_SHOTS[6]),
+        .Build(.LookAtFiles("after the build")),
+        .MustHold(["package.launcher_script", "package.launcher_pictures", "package.library", "package.compiler"]),
+        .WaitForLine(RENDERER_AFTER_PLAY),
+        .Build(.LookAtLibraries(IN_THE_PLAY)),
+        .MustHold(["package.moltenvk"]),
+        .Walk(NEW_FAMILY),
+        .Frame("launcher-household"),
+    ]
+}
+const PACKAGE_SECOND: values.Visit = values.Visit {
+    settings: "", switches: [], start: "second", code: .OfTheStartBefore, launcher_script: ["wait 800", "expect play on", "pad start"], acts: [.WaitForLine(SECOND_PLAY), .WaitForLine(RENDERER_AFTER_PLAY)]
+}
+
+const FULL: i64 = 32767
+const LEAST: i64 = -32768
+const HALF: i64 = 16384
+
+const PAD_RULE: values.PadRule = values.PadRule {
+    stick_at_rest: STICK_AT_REST, stick_full: STICK_FULL, stick_half: [STICK_HALF_LEAST, STICK_HALF_MOST], trigger_half: [TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST], within: PAD_STATE_S
+}
+
+priv fn button(name: str) -> values.PadState { values.PadState { buttons: [name.clone()] } }
+
+const PAD_STATES: Vec<values.PadState> = [
+    button("a"), button("b"), button("x"), button("y"), button("rightshoulder"), button("leftshoulder"),
+    button("dpup"), button("dpdown"), button("dpleft"), button("dpright"), button("start"), button("back"), button("leftstick"), button("rightstick"),
+    values.PadState { lx: FULL }, values.PadState { lx: LEAST }, values.PadState { lx: HALF }, values.PadState { lx: -HALF },
+    values.PadState { ly: FULL }, values.PadState { ly: LEAST }, values.PadState { ly: HALF }, values.PadState { ly: -HALF },
+    values.PadState { rx: FULL }, values.PadState { rx: LEAST }, values.PadState { rx: HALF }, values.PadState { rx: -HALF },
+    values.PadState { ry: FULL }, values.PadState { ry: LEAST }, values.PadState { ry: HALF }, values.PadState { ry: -HALF },
+    values.PadState { lt: FULL }, values.PadState { lt: HALF }, values.PadState { rt: FULL }, values.PadState { rt: HALF },
+    values.PadState { buttons: ["a", "start", "dpleft"], lx: LEAST, ry: FULL, rt: FULL },
+]
+
+const PAD: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS
+    switches: [("XBE_VIRTUAL_PAD", "vpad.txt"), ("XBE_PAD_TRACE", "1"), ("XBE_BRIDGE", "1")]
+    acts: [
+        .WaitForLine(PAD_PLUGGED),
+        .Pad(.States(PAD_STATES)),
+        .Walk(values.Walk { name: "title", steps: [.Mark { name: "start_test" }, .Wait { until: "title", limit: values.Seconds { count: 120.0 } }] }),
+        .Pad(.PressUntil { button: "start", until: "main_menu", times: 20 }),
+        .Frame("pad-menu"),
+    ]
+}
+
+const AB: values.Visit = values.Visit {
+    settings: DEFAULT_SETTINGS
+    switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1")]
+    hard_disk_of: .Some(.Household)
+    acts: [.WaitForLine(RENDERER), .MustHold(["ab.rate_logged", "ab.uncapped_logged"]), .Walk(SAVED_FAMILY), .Frame("walk"), .Capture("frame 0"), .Turns(values.Turns { switches: ["no_state_dirty", "no_draw_reuse"], seconds: 15, windows: 2 })]
+}

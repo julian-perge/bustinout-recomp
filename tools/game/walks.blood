@@ -87,7 +87,7 @@ pub const SPEED: values.Speed = values.Speed {
     hud: .Waited { hour: HUD_HOUR, minute: values.GuestNumber { kind: .U16, base: 0x3DCE94, offsets: [0x42A] } }
     hud_runs: s(40.0)
     hud_within: s(90.0)
-    hud_stands_still: s(3.0)
+    hud_stands_still: s(HUD_STANDS_STILL_S.value)
     message: .State("live_dialogue")
     sound: values.GuestNumber { kind: .U32, base: 0x3DFDC0, offsets: [0x14] }
     averages: .Medians
@@ -96,9 +96,9 @@ pub const SPEED: values.Speed = values.Speed {
         walk: TO_TRIP
         caps: [60, 240]
         shot: values.GuestNumber { kind: .U32, base: 0x321810 }
-        shot_from: 66
+        shot_from: TRIP_SHOT_FROM.value.to_u64()
         shots: 5
-        shot_within: values.Frames { count: 7200 }
+        shot_within: values.Frames { count: values.FrameCount(TRIP_SHOT_FRAMES.value.to_u64()) }
         destination: TO_DESTINATION
         arrived: "vehicle_arrived"
         arrives_within: values.Frames { count: 14400 }

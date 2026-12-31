@@ -92,20 +92,21 @@ $ cargo install xwin --locked
 $ xwin --accept-license --arch x86_64 --cache-dir ~/.cache/xwin \
       splat --use-winsysroot-style --preserve-ms-arch-notation --output ~/.cache/xwin/sysroot
 $ cmake --preset windows-cross && cmake --build --preset windows-cross
-$ ./release.sh windows
+$ blood run recomp.main -- release pack windows
 ```
 
-The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). `./release.sh windows` needs `7z`. The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
+The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
 
 ```
 $ podman build -t xbe-windows-cross sdk/tools/windows-cross
 $ podman run --rm -v "$PWD":/work xbe-windows-cross \
-      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows"
+      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross"
+$ blood run recomp.main -- release pack windows
 ```
 
 The SDK (`sdk/cmake/XbeWindowsCross.cmake`) does the parts that a Windows PC does with its own toolchain. It builds `xbe_recomp` for Linux and runs that one on the XBE, and it still builds `xbe_recomp.exe` for the compiler folder. It makes `code.lib` with `llvm-lib`. It downloads `clang.exe` and `lld-link.exe` from LLVM's Windows release (23.1.7) and the three Visual C++ runtime DLLs from a package of the Visual Studio installer, each with a pinned SHA-256. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output. It must be the `/winsysroot` layout above, and it holds only the release CRT, so a Debug build of the cross preset does not link.
 
-`./release.sh windows` writes `SimsBustinOut.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `uv run tools/release/release.py check SimsBustinOut.zip` checks it.
+`release pack windows` writes `SimsBustinOut.zip` with the files of `tools/release/windows-files.txt`, on Linux and on a Windows PC. `blood run recomp.main -- release check SimsBustinOut.zip` checks it.
 
 An earlier cross build, of the SDK that linked the game code into the exe, ran under Wine 11.20 on a Linux box (`wine`, default prefix, Wine's own `d3dcompiler_47`, which is vkd3d-shader): left alone it plays both intro movies with sound through XAudio2, and with the synthetic pad from `SIMSBO_AUTOSTART=1` it walks the menus into Create-a-Sim with the 3-D Sim drawn. Wine's D3D12 is vkd3d over Vulkan, not Microsoft's runtime, so this proves the build and that the Win32/D3D12/XAudio2 code paths execute, not that Windows draws them correctly.
 

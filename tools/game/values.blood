@@ -8,10 +8,11 @@ const APP: values.App = values.App { name: "The Sims Bustin' Out", identifier: "
 const RETAIL: str = "cd46fd3bf40471823076ca795fec9b1feda4f984"
 const PATCHED: str = "6feea04a12fb134253abe2b5662da634d0048232"
 const ENV_PREFIX: str = "SIMSBO_"
+const CAP_OF_THE_DISPLAY: str = "Your display's rate"
+const ASSETS_NOTE: str = "Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)\nin this folder: either the extracted disc files (including default.xbe) or the\ndisc image itself as a .iso. The game ships no data of its own.\n"
 
 const FRAMES: str = "tools/household_walk.py"
 const CAMERA_CHECK: str = "tools/camera_check.py"
-const MACOS: str = "tools/macos_drive.py"
 const WINDOWS: str = "tools/windows_drive.py"
 
 pub const GAME: values.Game = values.Game {
@@ -35,11 +36,14 @@ pub const GAME: values.Game = values.Game {
         LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
+        LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
+        HUD_STANDS_STILL_S, TRIP_SHOT_FROM, TRIP_SHOT_FRAMES, OTHER_XBE_LOOK_S, STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
     ]
+    release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
-        text("tools/check_macos.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the unmodified retail XBE"), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the same XBE with one changed byte"), PATCHED),
@@ -63,17 +67,11 @@ pub const GAME: values.Game = values.Game {
         text("build.sh", ("GAME_TITLE=\"", "\""), TITLE),
         text("build.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
         text("build.bat", ("set \"GAME_TITLE=", "\""), TITLE),
-        text("release.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
-        text("release.sh", ("\nEXE=\"", "\""), PROGRAM),
-        text("release.sh", ("--name \"", "\""), APP.name),
-        text("release.sh", ("--identifier ", " "), APP.identifier),
-        text("tools/release/release.py", ("\nEXE = \"", "\""), PROGRAM),
         text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
-        text("tools/check_macos.sh", ("\nBIN=\"$${SIMSBO_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
         text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
-        text("tools/check_macos.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
         text("tools/check_windows.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
         number(FRAMES, ("Part.PLAY: PartLimits(stutter=", ","), PLAY_LATE_IN_60.value),
         number(FRAMES, ("Part.PLAY: PartLimits(stutter=5, total=", ","), PLAY_LATE.value),
@@ -90,8 +88,6 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(FRAMES, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
         number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
-        number(MACOS, ("self.sent += len(commands)\n        end = time.time() + ", "\n"), PANEL_S.value),
-        number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
         number(CAMERA_CHECK, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
         text(CAMERA_CHECK, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
         text(CAMERA_CHECK, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),
@@ -107,35 +103,22 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("ok = ", " * 60 <= rate"), 1.0 - TRIP_CAMERA_RATE.value),
         number(FRAMES, (" * 60 <= rate <= ", " * 60"), 1.0 + TRIP_CAMERA_RATE.value),
         number(FRAMES, ("ok = 0 <= gap <= ", "\n"), ARRIVAL_GAP.value),
-        number(MACOS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
+        number(FRAMES, ("if now - changed > ", " and not"), HUD_STANDS_STILL_S.value),
+        number(FRAMES, ("{SHOT_HOLD}>=", "\", \"--frames\""), TRIP_SHOT_FROM.value),
+        number(FRAMES, ("{SHOT_HOLD}>=66\", \"--frames\", \"", "\"):"), TRIP_SHOT_FRAMES.value),
         number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
-        number(MACOS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA.value),
         number(WINDOWS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA.value),
-        number(MACOS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
-        number(MACOS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
         number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
-        number(MACOS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
         number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
         number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
-        number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
-        number(MACOS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value),
         values.Place { times: 2, ..number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value) },
-        number(MACOS, ("abs(count_draws(first) - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
-        number(MACOS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
         number(WINDOWS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
         number(WINDOWS, ("\nDRAWS_MAX_OFF = ", "\n"), DRAWS_FROM_REFERENCE_WINDOWS_AB.value),
-        number(MACOS, ("\nSTEADY_MS = ", "\n"), STEADY_MS.value),
-        number(MACOS, ("\nSTEADY_PART = ", "\n"), STEADY_PART.value),
         number(WINDOWS, ("\nMIN_DISC_LOOK_SHARE = ", "\n"), DISC_LOOK_PART.value),
         number(WINDOWS, ("\nLAUNCHER_SCRIPT_SECONDS = ", "\n"), LAUNCHER_SCRIPT_S.value),
-        number("tools/check_macos.sh", ("\nMAX_EXE_BYTES=", "\n"), EXECUTABLE_BYTES.value),
-        number("tools/release/release.py", ("\nMAX_EXE_BYTES = ", "\n"), EXECUTABLE_BYTES.value),
-        number("tools/check_macos.sh", ("\nWANT_MINOS=\"", "\""), MACOS_FLOOR.value),
-        number("tools/release/release.py", ("\nMACOS_FLOOR = \"", "\""), MACOS_FLOOR.value),
-        number("tools/check_macos.sh", ("[ \"$$walks\" -gt ", " ]"), WALKS_ON_MACOS.value),
         number("tools/check_windows.sh", ("[ \"$$walks\" -gt ", " ]"), WALKS_ON_WINDOWS.value),
     ]
 }

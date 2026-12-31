@@ -1,5 +1,36 @@
 namespace game
 
+const PROGRAM_ON_MACOS: values.Judge = .All([
+    .Program(.MachO), .Program(.ExecutableBit), .Program(.HoldsSha1), .Program(.NoGameSymbols), .Program(.Size(EXECUTABLE_BYTES)), .Program(.NoHomebrew), .Program(.MacosFloor(MACOS_FLOOR)),
+])
+
+const OLD_SETTINGS: Vec<str> = ["aspect_ratio = '21:9'", "ultrawide = false", "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+const SAVED_SETTINGS: str = "aspect_ratio = '4:3'\nultrawide = false\nwidth = 1280\nheight = 960\nfps_cap = 1\nhdr = 'on'\nhdr_paper_white = 250\nhdr_peak = 600\n"
+
+const DISPLAY: values.Display = values.Display {
+    at_start: [setting("aspect_ratio", "21:9"), setting("ultrawide", "0"), setting("width", "1280"), setting("height", "720")]
+    opens_with: ["open", "fps_cap=1", "apply", "close", "open"]
+    panel_picture: "panel"
+    changes: [
+        setting("aspect_ratio", "4:3"), setting("aspect_ratio", "16:10"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "32:9"), setting("ultrawide", "1"),
+        setting("aspect_ratio", "auto"), setting("resolution", "1680x720"), setting("ultrawide", "0"), setting("aspect_ratio", "4:3"), setting("aspect_ratio", "21:9"),
+        setting("resolution", "1280x960"), setting("aspect_ratio", "auto"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "4:3"),
+    ]
+    saved_as: "display"
+}
+
+priv fn setting(key: str, value: str) -> values.Setting { values.Setting { key: key.clone(), value: value.clone() } }
+
+priv fn pictures_exist(pictures: Vec<str>) -> values.Judge { .All([.PictureExists(picture.clone()) for picture in pictures]) }
+
+priv fn in_start(start: str, one: values.Row) -> values.Row { values.Row { starts: [start.clone()], ..one.clone() } }
+
+priv fn in_both_starts(one: values.Row) -> values.Row { values.Row { starts: ["first", "second"], ..one.clone() } }
+
+priv fn with_option(option: str, one: values.Row) -> values.Row { values.Row { judge: .OnlyWith { option: option.clone(), of: [one.judge.clone()] }, may_skip: .Some(.OptionNotGiven(option.clone())), ..one.clone() } }
+
+priv fn without_option(option: str, one: values.Row) -> values.Row { values.Row { judge: .OnlyWithout { option: option.clone(), of: [one.judge.clone()] }, may_skip: .Some(.OptionGiven(option.clone())), ..one.clone() } }
+
 pub const CHECKS_ON_MACOS: Vec<values.Check> = [
     values.Check {
         mode: .Build
@@ -19,147 +50,238 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
     values.Check {
         mode: .Household
         rows: [
-            row("household.walk", .Later("each state of NEW_GAME and FIRST_MESSAGE within its deadline (title 120 s, main_menu 30, save_select 30, name_keyboard 50, cas 30, cas_ready 10, question 30, household_loaded 100, no_overlay 10, live_dialogue 120)")),
-            row("household.message_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
-            row("household.message_closed", .Later("the settled frames after A, then live_dialogue is false (HOUSEHOLD_FRAMES)")),
-            row("household.scene_draws", .Later("the draws in frame.txt of a capture (HOUSEHOLD_DRAWS)")),
-            row("household.scene_picture", .Later("lit part, mean luma and colours of the capture (LIT_PART, MEAN_LUMA, COLOURS)")),
-            row("household.settings_loaded", .Later("the log shows the 5 lines of OLD_KEYS")),
-            row("household.hdr_no_effect", .Later("the log says that hdr = on has no effect")),
-            row("household.display_boxes", .Later("start box and 14 changes: window size exact, the box within its limits (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
-            row("household.panel_rows", .Later("rows Aspect ratio and Ultrawide are there, no HDR, Paper white or Peak brightness row")),
-            row("household.panel_cap_label", .Later("the label of fps_cap = 1 equals that of recomplauncher-macos.json")),
-            row("household.panel_picture", .Later("a capture of the window with the panel exists")),
-            row("household.panel_commands", .Later("the log answers each panel command within 10 s")),
-            row("household.settings_saved", .Later("settings.toml has the 8 values after Save, with type")),
-            row("household.no_crash", .Later("the game runs and its log has no trap line")),
-            row("household.cursor", .Later("hidden, shown, hidden with the panel closed, open, closed, each in time (CURSOR_S)")),
-            row("household.icon", .Later("the log has \"icon: title image 128x128\"")),
-            row("household.quit", .Later("ends in time with code 0 and \"Exit (0)\" in the log (QUIT_S)")),
-            row("household.frames_menus", .Later("the late frames in any 60 (MENUS_LATE_IN_60)")),
-            row("household.frames_loading", .Later("the late frames in any 60 and the longest one (LOADING_LATE_IN_60, LOADING_LONG_MS)")),
-            row("household.frames_play", .Later("the late frames in any 60 and in all, and the longest one (PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS)")),
-            row("household.late_frames_logged", .Later("the log has late frame lines and the walk log says when play began")),
-            row("household.waits", .Later("the waits from the A of the load to the end of the settled frames, and the log counts them (WAITS, HOUSEHOLD_FRAMES)")),
-            row("household.state_marks", .Later("the log shows XBE_STATE_VERIFY and 0 lines with \"changed with no mark\"")),
+            row("household.host", .Host),
+            row("household.xbe_sha1", .Xbe),
+            row("household.program", PROGRAM_ON_MACOS),
+            row("household.prerequisites", .StageReady),
+            row("household.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("household.walk", .Walk("new_family")),
+            row("household.message_picture", .Picture { picture: "household", rule: PICTURE, part: .Whole }),
+            row("household.message_closed", .All([.RanWithoutButton { walk: "close_message", frames: HOUSEHOLD_FRAMES }, .StateAt { name: "after_the_message", holds: false }])),
+            row("household.scene_draws", .Draws { picture: "household-scene", limits: [HOUSEHOLD_DRAWS] }),
+            row("household.scene_picture", .Picture { picture: "household-scene", rule: PICTURE, part: .Whole }),
+            row("household.settings_loaded", .SettingsLoaded(OLD_SETTINGS)),
+            row("household.hdr_no_effect", .Logged(HDR_HAS_NO_EFFECT)),
+            row("household.display_boxes", .Boxes(values.BoxRule { offset: BOX_OFFSET_PX, smaller: BOX_SMALLER_PX })),
+            row("household.panel_rows", .PanelRows { wanted: ["Aspect ratio", "Ultrawide"], never: ["HDR", "Paper white", "Peak brightness"], within: PANEL_ROWS_S }),
+            row("household.panel_cap_label", .PanelCapLabel(CAP_OF_THE_DISPLAY)),
+            row("household.panel_picture", .PictureExists("panel")),
+            row("household.panel_picture_in_time", .PictureInTime { picture: "panel", within: PANEL_PICTURE_S }),
+            row("household.panel_commands", .PanelTook(PANEL_S)),
+            row("household.settings_saved", .SettingsSaved { when: "display", lines: SAVED_SETTINGS }),
+            row("household.no_crash", .NoCrash),
+            row("household.cursor", .Cursor(CURSOR_S)),
+            row("household.icon", .Icon),
+            row("household.quit", .All([.Quit(.Time(QUIT_S)), .Quit(.Code), .Quit(.Log)])),
+            row("household.frames_menus", .LateFrames { part: .Menus, limits: values.FrameLimits { late_in_span: .Some(MENUS_LATE_IN_60), late: .None, longest_ms: .None, warn_from_ms: 66.7 }, borders: FRAME_BORDERS }),
+            row("household.frames_loading", .LateFrames { part: .Loading, limits: values.FrameLimits { late_in_span: .Some(LOADING_LATE_IN_60), late: .None, longest_ms: .Some(LOADING_LONG_MS), warn_from_ms: 66.7 }, borders: FRAME_BORDERS }),
+            row("household.frames_play", .LateFrames { part: .Play, limits: values.FrameLimits { late_in_span: .Some(PLAY_LATE_IN_60), late: .Some(PLAY_LATE), longest_ms: .Some(PLAY_LONG_MS), warn_from_ms: 0.0 }, borders: FRAME_BORDERS }),
+            row("household.late_frames_logged", .LateFramesLogged(FRAME_BORDERS)),
+            row("household.waits", .Waits { limit: WAITS, borders: FRAME_BORDERS }),
+            row("household.state_marks", .StateMarks),
         ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 720\nfps_cap = 60\nvsync = true\naspect_ratio = \"21:9\"\nultrawide = false\nhdr = \"on\"\nhdr_paper_white = 250\nhdr_peak = 600\n"
+            switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("XBE_STATE_VERIFY", "1"), ("SIMSBO_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
+            acts: [
+                .PauseCaptures(true),
+                .WaitForLine(HDR_HAS_NO_EFFECT),
+                .MustHold(["household.settings_loaded"]),
+                .Walk(NEW_FAMILY),
+                .Frame("household"),
+                .Walk(CLOSE_MESSAGE),
+                .AskState { name: "after_the_message", state: "live_dialogue" },
+                .Capture("household-scene"),
+                .PauseCaptures(false),
+                .DisplayRows(DISPLAY),
+                .Cursor,
+                .Quit,
+            ]
+        })
     },
     values.Check {
         mode: .Speed
         rows: [
-            row("speed.walk", .Later("the walk of household, then the first message at 6 AM within 300 s")),
-            row("speed.limits_set", .Later("settings.toml has the limit and vsync = false after each change")),
-            row("speed.hud_rate", .Later("7 limits (60, 30, 120, 144, 240, 1, 0): near the rate at 60, over 40 s (HUD_RATE)")),
-            row("speed.game_speed", .Later("each complete interval, at least one per limit (GAME_SPEED)")),
-            row("speed.sound_rate", .Later("near min(fps, 60) (SOUND_RATE)")),
-            row("speed.trip_walk", .Later("the states from pause_menu to vehicle_trip")),
-            row("speed.trip_camera_60", .Later("ticks per second at limit 60 (TRIP_CAMERA_RATE)")),
-            row("speed.trip_camera_240", .Later("ticks per second at limit 240 (TRIP_CAMERA_RATE)")),
-            row("speed.arrival_gap", .Later("the gap at the arrival (ARRIVAL_GAP)")),
+            row("speed.host", .Host),
+            row("speed.xbe_sha1", .Xbe),
+            row("speed.program", PROGRAM_ON_MACOS),
+            row("speed.prerequisites", .StageReady),
+            row("speed.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("speed.walk", .All([.Walk("new_family"), .Walk("morning")])),
+            row("speed.no_crash", .NoCrash),
+            row("speed.panel_commands", .PanelTook(PANEL_S)),
+            row("speed.limits_set", .Speed(.CapSet)),
+            row("speed.cap_rate", .Speed(.CapRateAt { settings: [30, 60, 120], limit: CAP_RATE })),
+            row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
+            row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
+            row("speed.game_speed", .All([.Speed(.IntervalLogged), .Speed(.GameSpeed(GAME_SPEED))])),
+            row("speed.sound_rate", .Speed(.SoundRate(SOUND_RATE))),
+            row("speed.trip_walk", .Walk("trip")),
+            row("speed.trip_new_shot", .Speed(.TripShots)),
+            row("speed.trip_camera_60", .Speed(.TripCameraAt { setting: 60, limit: TRIP_CAMERA_RATE })),
+            row("speed.trip_camera_240", .Speed(.TripCameraAt { setting: 240, limit: TRIP_CAMERA_RATE })),
+            row("speed.arrival_gap", .All([.Walk("destination"), .Speed(.TripArrives), .Speed(.TripGap(ARRIVAL_GAP))])),
         ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = false\n"
+            switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("SIMSBO_PANEL", "panel.txt")]
+            acts: [.PauseCaptures(true), .Walk(NEW_FAMILY), .Walk(TO_MORNING), .Frame("speed-start"), .Measure(SPEED)]
+        })
     },
     values.Check {
         mode: .Pad
         rows: [
-            row("pad.opened", .Later("the virtual pad is plugged in within 60 s")),
-            row("pad.port_read", .Later("the game reads the port within 90 s")),
-            row("pad.states", .Later("35 pad states reach the XINPUT report, each after a neutral one")),
-            row("pad.start_opens_menu", .Later("title within 120 s, then main_menu after at most 20 presses of START")),
-            row("pad.no_other_pad", .Later("no report of another port with a button down in the START test")),
-            row("pad.menu_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("pad.host", .Host),
+            row("pad.xbe_sha1", .Xbe),
+            row("pad.program", PROGRAM_ON_MACOS),
+            row("pad.prerequisites", .StageReady),
+            row("pad.opened", .Logged(PAD_PLUGGED)),
+            row("pad.port_read", .Pad(.PortRead(PAD_READ_S))),
+            row("pad.taken", .Pad(.Taken(PAD_TAKEN_S))),
+            row("pad.states", .Pad(.States { states: PAD_STATES, rule: PAD_RULE })),
+            row("pad.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("pad.start_opens_menu", .All([.Walk("title"), .Pad(.Opens { button: "start", state: "main_menu", from: "start_test", presses: PAD_PRESSES })])),
+            row("pad.no_other_pad", .Pad(.NoOtherButton("start_test"))),
+            row("pad.menu_picture", .Picture { picture: "pad-menu", rule: PICTURE, part: .Whole }),
+            row("pad.no_crash", .NoCrash),
         ]
+        visit: .Some(PAD)
     },
     values.Check {
         mode: .FirstStart
         rows: [
-            row("firststart.compile_starts", .Later("\"compiling N files\" within 300 s")),
-            row("firststart.window", .Later("macOS lists a window of the game while it compiles")),
-            row("firststart.ready", .Later("ready within 3600 s, and the ready line has a time")),
-            row("firststart.pictures", .Later("a picture at half of the compile and one when it is ready")),
-            row("firststart.progress_bar", .Later("full and empty over 0.005 each, over 200 text pixels")),
-            row("firststart.library", .Later("the library and its stamp exist")),
-            row("firststart.waits_for_a", .Later("no \"Vulkan device\" line before A")),
-            row("firststart.a_taken", .Later("the window takes A within 5 s")),
-            row("firststart.renderer_first", .Later("\"Vulkan device\" within 60 s after A")),
-            row("firststart.menu", .Later("title within 120 s, main_menu within 30 s")),
-            row("firststart.menu_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
-            row("firststart.renderer_second", .Later("\"Vulkan device\" within 60 s of the second start")),
-            row("firststart.second_builds_nothing", .Later("no \"Game code: building\" line")),
+            row("firststart.host", .Host),
+            row("firststart.xbe_sha1", .Xbe),
+            row("firststart.program", PROGRAM_ON_MACOS),
+            row("firststart.prerequisites", .StageWithoutLibrary),
+            row("firststart.compile_starts", .Logged(COMPILING)),
+            row("firststart.window", .WindowShown("while it compiles")),
+            row("firststart.ready", .Logged(BUILT)),
+            row("firststart.pictures", .All([.PictureExists("firststart-compiling"), .PictureExists("firststart-ready")])),
+            row("firststart.progress_bar", .ProgressBar { picture: "firststart-compiling", rule: BAR }),
+            row("firststart.library", .Files { when: "after the build", facts: [.HasLibrary, .HasStamp] }),
+            row("firststart.waits_for_a", .NotLogged { pattern: "^Vulkan device: ", before: .Some(PRESSED_A) }),
+            row("firststart.a_taken", .Logged(PAD_TAKEN)),
+            row("firststart.renderer_first", .Logged(RENDERER_AFTER_A)),
+            row("firststart.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("firststart.menu", .Walk("menu")),
+            row("firststart.menu_picture", .Picture { picture: "firststart-menu", rule: PICTURE, part: .Whole }),
+            in_both_starts(row("firststart.no_crash", .NoCrash)),
+            in_start("second", row("firststart.renderer_second", .Logged(RENDERER))),
+            in_start("second", row("firststart.second_builds_nothing", .All([.Logged(RENDERER), .NotLogged { pattern: "^Game code: building", before: .None }]))),
         ]
+        visit: .Some(FIRSTSTART)
+        later: [FIRSTSTART_SECOND]
     },
     values.Check {
         mode: .Interrupt
         rows: [
-            row("interrupt.compile_starts", .Later("\"compiling\" within 300 s and \"compiled\" within 900 s")),
-            row("interrupt.quit_ends", .Later("the process ends within 20 s of SIGTERM")),
-            row("interrupt.quit_logged", .Later("the log says \"stopped before it was done\"")),
-            row("interrupt.quit_keeps_objects", .Later("at least 1 object file and no library")),
-            row("interrupt.quit_no_compiler", .Later("pgrep finds no compiler after the quit")),
-            row("interrupt.carries_on", .Later("the second start has fewer files to compile")),
-            row("interrupt.kill_no_compiler", .Later("no compiler 10 s after a kill")),
-            row("interrupt.finishes", .Later("the third start has fewer files than the first and gets ready within 3600 s")),
-            row("interrupt.no_tmp", .Later("the library exists and no *.tmp is left")),
-            row("interrupt.other_xbe_named", .Later("the log says \"another release\" within 30 s")),
-            row("interrupt.other_xbe_asks", .Later("after 5 s the game runs and has a window")),
-            row("interrupt.other_xbe_builds_nothing", .Later("no \"Game code:\" line, no library, no work folder")),
+            in_start("quit", row("interrupt.host", .Host)),
+            in_start("quit", row("interrupt.xbe_sha1", .Xbe)),
+            in_start("quit", row("interrupt.program", PROGRAM_ON_MACOS)),
+            in_start("quit", row("interrupt.prerequisites", .StageWithoutLibrary)),
+            in_start("quit", row("interrupt.compile_starts", .All([.Logged(COMPILING), .Logged(FIRST_COMPILED)]))),
+            in_start("quit", row("interrupt.quit_ends", .EndedOnSignal(SIGNAL_S))),
+            in_start("quit", row("interrupt.quit_logged", .Logged(values.LogLine { pattern: "^Game code: stopped before it was done" }))),
+            in_start("quit", row("interrupt.quit_keeps_objects", .Files { when: "after the quit", facts: [.KeepsObjects, .NoLibrary] })),
+            in_start("quit", row("interrupt.quit_no_compiler", .NoCompilerLeft { when: "after the quit", within: .None })),
+            in_start("kill", row("interrupt.carries_on", .All([.Logged(COMPILING), .Compiles(.FewerThan("quit"))]))),
+            in_start("kill", row("interrupt.kill_no_compiler", .All([.Logged(FIRST_COMPILED), .NoCompilerLeft { when: "after the kill", within: .Some(COMPILERS_S) }]))),
+            in_start("finish", row("interrupt.finishes", .All([.Logged(COMPILING), .Compiles(.FewerThan("quit")), .Logged(BUILT)]))),
+            in_start("finish", row("interrupt.no_tmp", .Files { when: "after the build", facts: [.HasLibrary, .NoHalfWrittenFile] })),
+            in_start("other-xbe", row("interrupt.other_xbe_named", .Logged(OTHER_XBE))),
+            in_start("other-xbe", row("interrupt.other_xbe_asks", .WindowShown("while it asks"))),
+            in_start("other-xbe", row("interrupt.other_xbe_builds_nothing", .All([.Logged(OTHER_XBE), .NotLogged { pattern: "Game code:", before: .None }, .Files { when: "while it asks", facts: [.NoLibrary, .NoWorkFolder] }]))),
         ]
+        visit: .Some(INTERRUPT_QUIT)
+        later: [INTERRUPT_KILL, INTERRUPT_FINISH, INTERRUPT_OTHER_XBE]
     },
     values.Check {
         mode: .Update
         rows: [
-            row("update.first_build", .Later("the first start compiles and gets ready")),
-            row("update.host_one_file", .Later("exactly 1 file after a changed _host.cpp, then ready")),
-            row("update.header_all_files", .Later("as many files as the first build after a changed x86_ops.h")),
+            row("update.host", .Host),
+            row("update.xbe_sha1", .Xbe),
+            row("update.program", PROGRAM_ON_MACOS),
+            row("update.prerequisites", .StageWithoutLibrary),
+            row("update.first_build", .All([.Logged(COMPILING), .Logged(BUILT)])),
+            in_start("host", row("update.host_one_file", .All([.Logged(COMPILING), .Compiles(.Exactly(1)), .Logged(BUILT)]))),
+            in_start("header", row("update.header_all_files", .All([.Logged(COMPILING), .Compiles(.AsManyAs("first")), .Logged(BUILT)]))),
+            values.Row { starts: ["first", "host", "header"], ..row("update.no_crash", .NoCrash) },
         ]
+        visit: .Some(UPDATE)
+        later: [UPDATE_HOST, UPDATE_HEADER]
     },
     values.Check {
         mode: .Tools
         rows: [
-            row("tools.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
-            row("tools.program", .Later("the program rules of build, on the program in the app")),
-            row("tools.hidden", .Later("the app cannot list any of the 4 folders that exists, and at least 1 exists")),
-            row("tools.builds", .Later("\"compiling\" within 300 s, ready within 3600 s")),
-            row("tools.renderer", .Later("\"Vulkan device\" within 60 s")),
+            row("tools.host", .Host),
+            row("tools.xbe_sha1", .Xbe),
+            row("tools.release", .All([.Released(.Release), .Released(.Unpack)])),
+            row("tools.program", PROGRAM_ON_MACOS),
+            row("tools.hidden", .HiddenFolders(HIDDEN_FOLDERS)),
+            row("tools.prerequisites", .StageWithoutLibrary),
+            row("tools.builds", .All([.Logged(COMPILING), .Logged(BUILT)])),
+            row("tools.compiler", .CompilerOfTheApp(IN_THE_BUILD)),
+            row("tools.renderer", .Logged(RENDERER_AFTER_THE_BUILD)),
+            row("tools.moltenvk", .RendererOfTheApp(IN_THE_PLAY)),
         ]
+        visit: .Some(TOOLS)
     },
     values.Check {
         mode: .Package
         rows: [
-            row("package.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
-            row("package.release_check", .Later("release.py check accepts the zip")),
-            row("package.program", .Later("the program rules of build, on the program in the app")),
-            row("package.launcher_opens", .Later("\"launcher: open\" within 60 s")),
-            row("package.play_builds", .Later("PLAY starts the build, \"launcher: PLAY\" within 3600 s")),
-            row("package.launcher_script", .Later("every expect passes and the script finished with 0 failures")),
-            row("package.launcher_pictures", .Later("each shot of the script exists (7)")),
-            row("package.library", .Later("the library and its stamp exist")),
-            row("package.renderer", .Later("\"Vulkan device\" within 60 s after the build")),
-            row("package.walk", .Later("the walk of household up to the first message")),
-            row("package.household_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
-            row("package.second_play", .Later("PLAY within 120 s, the renderer within 60 s, no build")),
-            row("package.signature", .Later("codesign --verify --deep --strict exits 0 after the play")),
+            row("package.host", .Host),
+            row("package.xbe_sha1", .Xbe),
+            row("package.release", .All([.Released(.Release), .Released(.Unpack)])),
+            row("package.release_check", .Released(.ReleaseCheck)),
+            row("package.program", PROGRAM_ON_MACOS),
+            row("package.prerequisites", .StageWithoutLibrary),
+            row("package.launcher_opens", .Logged(LAUNCHER_OPEN)),
+            row("package.play_builds", .All([.Logged(LAUNCHER_BUILDS), .Logged(LAUNCHER_BUILT)])),
+            row("package.launcher_script", .LauncherScript(LAUNCHER_SCRIPT)),
+            row("package.launcher_pictures", pictures_exist(LAUNCHER_SHOTS)),
+            row("package.library", .Files { when: "after the build", facts: [.HasLibrary, .HasStamp] }),
+            row("package.compiler", .CompilerOfTheApp(IN_THE_BUILD)),
+            row("package.renderer", .Logged(RENDERER_AFTER_PLAY)),
+            row("package.moltenvk", .RendererOfTheApp(IN_THE_PLAY)),
+            row("package.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("package.walk", .Walk("new_family")),
+            row("package.household_picture", .Picture { picture: "launcher-household", rule: PICTURE, part: .Whole }),
+            in_start("second", row("package.second_play", .All([.Logged(SECOND_PLAY), .Logged(RENDERER_AFTER_PLAY), .NotLogged { pattern: "^launcher: the game code is built first", before: .None }]))),
+            row("package.signature", .Released(.Signature)),
+            in_both_starts(row("package.no_crash", .NoCrash)),
         ]
+        visit: .Some(PACKAGE)
+        later: [PACKAGE_SECOND]
     },
     values.Check {
         mode: .Ab
         rows: [
-            row("ab.save", .Later("hdd/E/UDATA of the save folder exists")),
-            row("ab.walk", .Later("the walk of SAVED_GAME up to the first message")),
-            row("ab.walk_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
-            row("ab.switches", .Later("the log names both switches within 10 s of each turn")),
-            row("ab.seconds", .Later("each turn has all of its perf seconds")),
-            row("ab.rate_logged", .Later("the log has fps_cap = 60 and vsync = true")),
-            values.Row { id: "ab.uncapped_logged", judge: .Later("with --uncapped the log has fps_cap = 0 and vsync = false"), may_skip: .Some(.OptionNotGiven("--uncapped")) },
-            row("ab.device", .Later("the log names the Vulkan device")),
-            row("ab.draws_hold", .Later("the household, and all samples hold still (HOUSEHOLD_DRAWS, STILL_DRAWS)")),
-            values.Row { id: "ab.draws_wanted", judge: .Later("with --draws N: the first frame and the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
-            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
-            row("ab.no_capture", .Later("no frame capture in a measured second")),
-            row("ab.steady", .Later("the state and draw medians of one code, the wider of the two limits (STEADY_MS, STEADY_PART)")),
-            row("ab.last_frame", .Later("a picture that classify calls dialogue")),
-            row("ab.last_frame_draws", .Later("the lines in the last draw list (HOUSEHOLD_DRAWS)")),
-            values.Row { id: "ab.still_pixels", judge: .Later("with --still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
-            values.Row { id: "ab.still_draw_lines", judge: .Later("with --still: 0 draw lines change"), may_skip: .Some(.OptionNotGiven("--still")) },
+            row("ab.host", .Host),
+            row("ab.xbe_sha1", .Xbe),
+            row("ab.program", PROGRAM_ON_MACOS),
+            row("ab.prerequisites", .StageReady),
+            row("ab.save", .SavedGame),
+            row("ab.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("ab.walk", .Walk("saved_family")),
+            row("ab.walk_picture", .Picture { picture: "walk", rule: PICTURE, part: .Whole }),
+            row("ab.no_crash", .NoCrash),
+            row("ab.switches", .Ab(.Switched)),
+            row("ab.switches_in_time", .Ab(.SwitchedInTime(SWITCHED_S))),
+            row("ab.seconds", .Ab(.Seconds)),
+            without_option("--uncapped", row("ab.rate_logged", .SettingsLoaded(["fps_cap = 60", "vsync = true"]))),
+            with_option("--uncapped", row("ab.uncapped_logged", .SettingsLoaded(["fps_cap = 0", "vsync = false"]))),
+            row("ab.device", .Logged(values.LogLine { pattern: "^Vulkan device: " })),
+            row("ab.draws_hold", .Ab(.DrawsHold { least: HOUSEHOLD_DRAWS, change: STILL_DRAWS })),
+            with_option("--draws", row("ab.draws_wanted", .Ab(.DrawsWanted(DRAWS_FROM_REFERENCE)))),
+            row("ab.no_shader_built", .Ab(.NoShaderBuilt)),
+            row("ab.no_capture", .Ab(.NoCapture)),
+            row("ab.steady", .Ab(.Steady { ms: STEADY_MS, share: STEADY_PART })),
+            row("ab.last_frame", .Ab(.LastFrame { rule: PICTURE, screen: .Some("dialogue") })),
+            row("ab.last_frame_draws", .Ab(.LastFrameDraws(HOUSEHOLD_DRAWS))),
+            with_option("--still", row("ab.still_pixels", .Ab(.StillPixels(STILL_PIXELS)))),
+            with_option("--still", row("ab.still_draw_lines", .Ab(.StillDrawLines))),
         ]
+        visit: .Some(AB)
     },
 ]

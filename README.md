@@ -283,10 +283,10 @@ generated/     the recompiler's output (never committed)
 | To do this | Read |
 | --- | --- |
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
-| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `blood run recomp.main -- check` on Linux, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
+| Run the checks: `blood run recomp.main -- check` on Linux and macOS, `tools/check_windows.sh`, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Merge a pull request into `master`: `recomp-build/windows` and `recomp-build/linux` must be green | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
-| Make a release with `tools/release/release.py` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |
+| Make a release with `blood run recomp.main -- release` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |
 | Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/sdk.md) |
 | Know one platform: packages, limits, what was tested | [docs/windows.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md), [docs/linux.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md), [docs/macos.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md) |
 | See the measurements | [docs/performance.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/performance.md) |

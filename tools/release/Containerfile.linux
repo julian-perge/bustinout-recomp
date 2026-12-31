@@ -1,5 +1,5 @@
 # The Linux x64 release build. Its base sets the floor of the Linux package: Ubuntu 22.04, with
-# glibc 2.35 and the libstdc++ of GCC 12. tools/release/README.md says why, and release.py refuses a
+# glibc 2.35 and the libstdc++ of GCC 12. tools/release/README.md says why, and recomp release check refuses a
 # package that asks for more. The image is never pushed to a registry. On a Mac it runs under
 # emulation on the arm64 podman machine (podman build --platform linux/amd64).
 FROM docker.io/library/ubuntu:22.04
@@ -38,7 +38,7 @@ ENV PATH=/opt/llvm/bin:/opt/cmake/bin:$PATH
 
 # glslang and SPIRV-Tools at the versions of Fedora 43, which built the earlier packages, so the
 # shader compiler of the game does not change. As on Fedora, glslang is static and SPIRV-Tools is
-# shared, so release.sh puts libSPIRV-Tools.so and libSPIRV-Tools-opt.so in lib/ of the package.
+# shared, so recomp release puts libSPIRV-Tools.so and libSPIRV-Tools-opt.so in lib/ of the package.
 ARG GLSLANG=16.2.0
 ARG SPIRV_TOOLS=v2026.1
 ARG SPIRV_HEADERS=04f10f650d514df88b76d25e83db360142c7b174
