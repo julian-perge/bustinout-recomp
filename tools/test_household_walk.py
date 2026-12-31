@@ -103,7 +103,7 @@ class Run:
 
     def call(self, words: str, answered: float, took: float, reply: str) -> str:
         began = answered - self.walk_log_starts + CALL_RETURNS_LATE_S - took
-        return f"[{began:7.2f} s] xbe-drive {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
+        return f"[{began:7.2f} s] recomp bridge {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
 
 
 class FramesOnTime(unittest.TestCase):
@@ -378,7 +378,7 @@ class PlayBeginsInRecordedRuns(unittest.TestCase):
             walk_log = Path(folder) / "household-walk.log"
             walk_log.write_text(
                 "".join(
-                    f"[{began:7.2f} s] xbe-drive {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
+                    f"[{began:7.2f} s] recomp bridge {words}  ({took:.2f} s, exit 0)\n  {reply}\n"
                     for began, words, took, reply in calls
                 ),
                 encoding="utf-8",

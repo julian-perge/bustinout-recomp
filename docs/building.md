@@ -170,10 +170,10 @@ in the app of a release.
 
 The modes that reach a household (`household`, `speed`, `package` and `ab`) walk there the same way.
 `tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
-`sdk/tools/xbe-drive.py`) until a named state of `tools/states.toml` holds, so no press lasts a
+`recomp bridge` of the SDK) until a named state of `tools/states.toml` holds, so no press lasts a
 set time. START skips the intro movies, and the walk waits for the first message of the
 household. `ab` loads the family that `household` saved, the other modes make one. Each walk
-writes its xbe-drive calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
+writes its bridge calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
 state that did not match.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
@@ -183,7 +183,7 @@ state that did not match.
   starts in a 1280x720 window with `XBE_PERF=1`, `XBE_STATE_VERIFY=1`, `SIMSBO_PANEL` and
   `XBE_CAPTURE_PRESENT=1` and its frame captures paused. `$SIMSBO_SETTINGS` does not apply.
   - The walk goes from the title of a new game to a loaded household. The frame that
-    `xbe-drive frame` takes at the first message is a picture, not a black or flat screen
+    `recomp bridge frame` takes at the first message is a picture, not a black or flat screen
     (`household.png`). Then A closes the message, and the household runs 1200 frames.
   - Scene: one frame capture of the running household after those 1200 frames has at least 1800
     draws (a complete scene has about 2080) and is a picture, not a black or flat screen
@@ -212,7 +212,7 @@ state that did not match.
     and size that the settings give it (`display/`). The panel has no HDR row and names
     `fps_cap = 1` as RecompLauncher does, and Save writes the rows to `settings.toml`.
     `display/02-panel.png` shows the panel with its Quit game button.
-  - Mouse cursor: the `cursor` field of `xbe-drive status` is false while the panel is closed, true
+  - Mouse cursor: the `cursor` field of `recomp bridge status` is false while the panel is closed, true
     while it is open and false after it closes. The calls go to `household-cursor.log`.
   - Icon: the log has the line `icon: title image 128x128`.
   - Exit: the panel command `quit` ends the game within 8 seconds, with exit code 0 and the log line
@@ -268,7 +268,7 @@ the Direct3D 12 start of `household` load a saved family.
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
 - `household`: two starts of the game carry every criterion that needs a household, each in a
-  1280x720 window. In each the frame that `xbe-drive frame` takes at the first message is not
+  1280x720 window. In each the frame that `recomp bridge frame` takes at the first message is not
   black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
   A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
@@ -342,7 +342,7 @@ Both `household` and `speed` need `uv`.
   executable built from the XBE in `assets/`. It holds no `sub_` symbol, and its link takes no
   object file of the translated code (the release link strips the names).
 - `household`: the game starts on an empty hard disk and walks a new game into a loaded household
-  as the macOS check does. The frame that `xbe-drive frame` takes at the first message is a
+  as the macOS check does. The frame that `recomp bridge frame` takes at the first message is a
   picture, not a black or flat screen (`household.png`). Then A closes the message, and the
   household runs 1200 frames. A game that stops ends the check at once. The check prints the late
   frames and has no limit for them, and it has no test of the draw state marks or of the display

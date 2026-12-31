@@ -8,9 +8,9 @@
 #            has its game code DLL beside it. The check does not build: run build.bat first.
 # household  household [vulkan|d3d12|d3d11]. Without a name, two starts of the built game carry
 #            every criterion that needs a household. Each walk into the household goes through
-#            the game's bridge (XBE_BRIDGE): tools/household_walk.py uses only xbe-drive press and
+#            the game's bridge (XBE_BRIDGE): tools/household_walk.py uses only recomp bridge press and
 #            wait on the states of tools/states.toml ($SIMSBO_STATES names another file), then
-#            waits for the first message of the household. The frame that xbe-drive frame takes
+#            waits for the first message of the household. The frame that recomp bridge frame takes
 #            there must not be black, and a FAIL line names the state that did not match. Both
 #            starts are in a 1280x720 window with aspect_ratio "auto" and hdr "on". In each, A
 #            closes the message and the household runs 1200 frames: in Vulkan before the rows of the
@@ -48,7 +48,7 @@
 #            In each renderer Save must write the rows to settings.toml, and a log with no late
 #            frame line or a walk log that does not say when play began fails.
 #            Evidence: <evidence>/household-<renderer>.png (the frame of the walk),
-#            household-walk-<renderer>.log (each xbe-drive call and reply),
+#            household-walk-<renderer>.log (each bridge call and reply),
 #            household-<renderer>.log (the game log), household-frames-<renderer>.txt (every late
 #            frame of the run), and the pictures of the rows in <evidence>/display.
 #            With a name: one new game walk in that renderer on an empty hard disk, with the
@@ -63,7 +63,7 @@
 #            PLAY the settings.toml must hold what the launcher showed, and the game must reach
 #            the main menu through its bridge: START through the intro and from the title, as
 #            in a household walk, and the frame there must not be black
-#            (<evidence>/launcher-menu.png, the xbe-drive calls in launcher-walk.log). The
+#            (<evidence>/launcher-menu.png, the bridge calls in launcher-walk.log). The
 #            pictures go to <evidence>/launcher-*.png.
 # perf       perf <renderer> <label> [options]. The game starts on a copy of the save that the
 #            Vulkan start of household left, loads its family and waits for the first message of
@@ -94,7 +94,7 @@
 #            household more than 2 times.
 #
 # Every mode that reaches a household walks there as household does, through the bridge and up
-# to the first message, and writes the xbe-drive calls of the walk to <evidence>/<name>-walk.log.
+# to the first message, and writes the bridge calls of the walk to <evidence>/<name>-walk.log.
 # Each walk taps START through the intro. perf, ab and the Direct3D 12 start of household load a
 # family that a walk saved; the other walks make one. No walk presses a button for a set time.
 #

@@ -7,7 +7,7 @@
 #            made from assets/default.xbe. It holds none of the game's translated code.
 # household  The built game boots that XBE on an empty hard disk with its bridge on (XBE_BRIDGE).
 #            tools/household_walk.py walks it into a loaded household up to its first message. The
-#            frame that xbe-drive frame takes there must not be black (<evidence>/household.png).
+#            frame that recomp bridge frame takes there must not be black (<evidence>/household.png).
 #            A then closes the message and the household runs 1200 frames. A game that stops or
 #            crashes ends the check at once. The late frames are printed and fail nothing: the
 #            limits of household_walk.py were accepted for other computers. Then the F1 panel opens
@@ -15,7 +15,7 @@
 #            checked as in tools/check_macos.sh household (#176).
 # all        build and household.
 #
-# household needs uv and a desktop session. It writes the xbe-drive calls of the walk to
+# household needs uv and a desktop session. It writes the bridge calls of the walk to
 # <evidence>/household-walk.log and the game log to <evidence>/household.log.
 #
 # Evidence goes to $SIMSBO_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints

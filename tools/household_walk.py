@@ -8,18 +8,19 @@
   household_walk.py --pid N [--saved] [--to-message] [--log FILE]
 
 The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) with
-sdk/tools/xbe-drive.py, and only with press and wait on the named states of tools/states.toml,
-or of the file SIMSBO_STATES names. START skips the intro movies to the title. Each press stops
+recomp bridge of the SDK, and only with press and wait on the named states of tools/states.toml, or
+of the file SIMSBO_STATES names. START skips the intro movies to the title. Each press stops
 at the frame its state holds, so the walk takes as long as the game does and has no timed press
 and uses a deadline in seconds for each state. Without --saved the hard disk is empty
 and the walk makes a family, which the game saves; with --saved it loads the family
 such a walk saved. With --to-message it then waits for the first message of the household, the
-dialog box the game stops behind, and for the scene behind it to stand still. Every xbe-drive
+dialog box the game stops behind, and for the scene behind it to stand still. Every bridge
 call and its reply go to the log. The drive scripts import this module and stage and start the
 game themselves. Run alone, it walks the game that already runs as process N.
 """
 
 import argparse
+import functools
 import json
 import math
 import os
@@ -38,12 +39,11 @@ from pathlib import Path
 from typing import Any, TextIO
 
 REPO = Path(__file__).resolve().parent.parent
-DRIVE = REPO / "sdk" / "tools" / "xbe-drive.py"
 STATES = Path(os.environ.get("SIMSBO_STATES") or REPO / "tools" / "states.toml").resolve()
-# The bridge comes up a few frames after the game starts. A status call takes about 0.05 s, so
-# the calls themselves pace the polls.
+# The bridge comes up a few frames after the game starts.
 BRIDGE_SECONDS = 120
-# How often a running xbe-drive call looks whether the game stopped.
+BRIDGE_POLL_SECONDS = 0.05
+# How often a running bridge call looks whether the game stopped.
 STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8
 GAP_SECONDS = 0.25
@@ -166,8 +166,10 @@ HOUSE_MIN_DRAWS = 1800
 LATE_FRAME_RE = re.compile(
     r"\[\s*([\d.]+)\] perf: late frame (\d+): guest ([\d.]+) ms, present ([\d.]+) ms"
 )
-# A call in the walk log, as Bridge.note writes it.
-CALL_RE = re.compile(r"\[\s*([\d.]+) s\] xbe-drive (.*)  \(([\d.]+) s, exit \w+\)")
+# A call in the walk log, as Bridge.note writes it. An older log says xbe-drive.
+CALL_RE = re.compile(
+    r"\[\s*([\d.]+) s\] (?:recomp bridge|xbe-drive) (.*)  \(([\d.]+) s, exit \w+\)"
+)
 CACHE_RE = re.compile(
     r"since the start: (\d+) shaders compiled and (\d+) read from shadercache/ in (\d+) ms, "
     r"(\d+) pipelines made in (\d+) ms"
@@ -525,8 +527,31 @@ def note_walk(name: str) -> None:
             out.write(name + "\n")
 
 
+@functools.cache
+def client() -> Path:
+    """The program recomp of the SDK, built once for each run of a check.
+
+    A walk starts it for each step, and blood run looks at every source each time.
+    """
+    out = REPO / "out" / ("recomp.exe" if os.name == "nt" else "recomp")
+    out.parent.mkdir(exist_ok=True)
+    for command in (
+        ["blood", "pkg", "fetch"],
+        ["blood", "--frozen", "build", "recomp.main", "-o", str(out)],
+    ):
+        try:
+            done = subprocess.run(
+                command, cwd=REPO / "sdk", capture_output=True, text=True, check=False
+            )
+        except FileNotFoundError:
+            raise WalkError("blood is not on PATH") from None
+        if done.returncode != 0:
+            raise WalkError(f"{' '.join(command)} failed: {done.stderr.strip()}")
+    return out
+
+
 class Bridge:
-    """xbe-drive for one game process. Every call and its reply go to log.
+    """recomp bridge for one game process. Every call and its reply go to log.
 
     stopped gives the reason when the game has exited or crashed, else None. It is asked while a
     call runs, so a crash fails the walk at once and not at the end of a long wait.
@@ -539,8 +564,8 @@ class Bridge:
         self.started = time.monotonic()
 
     def run(self, *words: str) -> tuple[int, str]:
-        """(exit code, reply) of one xbe-drive call."""
-        command = ["uv", "run", "--quiet", "--script", str(DRIVE), *words, "--pid", str(self.pid)]
+        """(exit code, reply) of one bridge call."""
+        command = [str(client()), "bridge", *words, "--pid", str(self.pid)]
         if words[0] in ("press", "wait"):
             command += ["--states", str(STATES)]
         began = time.monotonic()
@@ -561,7 +586,9 @@ class Bridge:
 
     def note(self, words: tuple[str, ...], began: float, code: int | None, reply: str) -> None:
         at, took = began - self.started, time.monotonic() - began
-        self.log.write(f"[{at:7.2f} s] xbe-drive {' '.join(words)}  ({took:.2f} s, exit {code})\n")
+        self.log.write(
+            f"[{at:7.2f} s] recomp bridge {' '.join(words)}  ({took:.2f} s, exit {code})\n"
+        )
         self.log.write(f"  {reply}\n")
         self.log.flush()
 
@@ -570,7 +597,7 @@ class Bridge:
         if reason := self.stopped():
             raise WalkError(reason)
         if code != 0:
-            raise WalkError(f"xbe-drive {' '.join(words)} failed: {reply}")
+            raise WalkError(f"recomp bridge {' '.join(words)} failed: {reply}")
         return json.loads(reply)
 
     def matched(self, *words: str) -> bool:
@@ -578,6 +605,7 @@ class Bridge:
 
     def connect(self) -> None:
         """Poll status until the bridge answers."""
+        client()
         end = time.monotonic() + BRIDGE_SECONDS
         while time.monotonic() < end:
             code, _ = self.run("status")
@@ -585,6 +613,7 @@ class Bridge:
                 raise WalkError(f"{reason} before its bridge answered")
             if code == 0:
                 return
+            time.sleep(BRIDGE_POLL_SECONDS)
         raise WalkError(f"the bridge of process {self.pid} did not answer in {BRIDGE_SECONDS} s")
 
     def frame(self, out: Path) -> dict[str, Any]:
@@ -925,7 +954,7 @@ def main() -> int:
     parser.add_argument(
         "--to-message", action="store_true", help="wait for the first message of the household"
     )
-    parser.add_argument("--log", type=Path, help="the file for xbe-drive calls (default stderr)")
+    parser.add_argument("--log", type=Path, help="the file for the bridge calls (default stderr)")
     args = parser.parse_args()
     log = args.log.open("w") if args.log else sys.stderr
     try:

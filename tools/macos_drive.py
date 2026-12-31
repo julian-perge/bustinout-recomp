@@ -36,10 +36,10 @@ row and must name fps_cap = 1 as RecompLauncher does, an hdr setting must be log
 effect, and Save must write the rows to settings.toml and keep the HDR keys.
 
 Every mode that reaches a household walks there with household_walk.py, through the bridge of the
-game (XBE_BRIDGE): xbe-drive presses that stop when a state of tools/states.toml holds
-(SIMSBO_STATES names another file), then the first message of the household, then xbe-drive frame.
-The xbe-drive calls and replies of a walk go to a file <name>-walk.log in the evidence folder. ab
-starts on the hard disk that household left and loads its family; the other modes make a family.
+game (XBE_BRIDGE): bridge presses that stop when a state of tools/states.toml holds
+(SIMSBO_STATES names another file), then the first message of the household, then recomp bridge
+frame. The bridge calls and replies of a walk go to a file <name>-walk.log in the evidence folder.
+ab starts on the hard disk that household left and loads its family; the other modes make a family.
 household then closes the message with A; the other modes leave it open, and the scene stands
 still behind it.
 
@@ -49,7 +49,7 @@ with the settings of its display rows, and launcherstart with none, as a player 
 
 The game is its own camera and its own input device here: XBE_CAPTURE_EVERY writes a folder
 for a frame (final.bmp, the picture it presents, and frame.txt, one line per draw), XBE_BRIDGE
-answers xbe-drive, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TRACE logs the
+answers recomp bridge, XBE_VIRTUAL_PAD attaches a virtual SDL gamepad and XBE_PAD_TRACE logs the
 XINPUT state the game reads. macOS asks the owner for Screen Recording and Accessibility
 permission before screencapture or synthetic key events work, and this check must run unattended.
 
@@ -506,7 +506,7 @@ def walk_household(
     a family, which the game saves. Without close the message stays open and the scene stands
     still. With close, after the frame, A closes the message, the household runs SETTLED_FRAMES
     frames more, and the walk fails when live_dialogue still holds then. before goes to
-    household_walk.walk. The frame goes to shot and each xbe-drive call and reply to log. False,
+    household_walk.walk. The frame goes to shot and each bridge call and reply to log. False,
     with a FAIL line, when a state did not match or the frame is not a picture.
     """
     start = household_walk.SAVED_GAME if from_save else household_walk.NEW_GAME
