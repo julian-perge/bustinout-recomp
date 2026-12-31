@@ -59,7 +59,7 @@ const INTERRUPT_KILL: values.Visit = values.Visit {
 const INTERRUPT_FINISH: values.Visit = values.Visit { settings: "", switches: [], start: "finish", code: .OfTheStartBefore, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT), .Build(.LookAtFiles("after the build"))] }
 const INTERRUPT_OTHER_XBE: values.Visit = values.Visit {
     settings: DEFAULT_SETTINGS, switches: [], start: "other-xbe", code: .Compiler, has_other_xbe: true
-    acts: [.WaitForLine(OTHER_XBE), .Stay(values.Seconds { count: 5.0 }), .Build(.LookAtWindows("while it asks")), .Build(.LookAtFiles("while it asks"))]
+    acts: [.WaitForLine(OTHER_XBE), .Stay(values.Seconds { count: OTHER_XBE_LOOK_S.value }), .Build(.LookAtWindows("while it asks")), .Build(.LookAtFiles("while it asks"))]
 }
 
 const HOST_FILE: str = "${PROGRAM}_host.cpp"

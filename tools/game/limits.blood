@@ -197,191 +197,191 @@ pub const PANEL_PICTURE_S: values.Limit = values.Limit {
 }
 
 pub const PANEL_ROWS_S: values.Limit = values.Limit {
-    value: 5.0
+    value: 1.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 5 s. 3 runs of both games passed with 0.00 s." }
     limits: "seconds from the open settings panel to the line of the log that names its rows"
 }
 
 pub const COMPILE_STARTS_S: values.Limit = values.Limit {
-    value: 300.0
+    value: 60.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 300 s. 23 runs of both games passed with 1.6 to 12.1 s." }
     limits: "seconds from the start of the game to the first file of its code that it compiles, on macOS"
 }
 
 pub const COMPILED_S: values.Limit = values.Limit {
-    value: 900.0
+    value: 60.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 900 s. 7 runs of both games passed with 2.0 to 5.3 s." }
     limits: "seconds from the start of the compile to its first compiled files, on macOS"
 }
 
 pub const BUILD_S: values.Limit = values.Limit {
-    value: 3600.0
+    value: 600.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 3600 s. 28 runs of both games passed with 7.6 to 34.3 s." }
     limits: "seconds of the first build of the game code, on macOS"
 }
 
 pub const RENDERER_S: values.Limit = values.Limit {
-    value: 60.0
+    value: 15.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 60 s. 17 runs of both games passed with 0.05 to 1.20 s." }
     limits: "seconds until the renderer starts after the build, after A, after PLAY or in a second start, on macOS"
 }
 
 pub const SIGNAL_S: values.Limit = values.Limit {
-    value: 20.0
+    value: 5.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 20 s. 3 runs of both games passed with 0.10 s." }
     limits: "seconds until the game ends after a signal in the middle of its first build"
 }
 
 pub const COMPILERS_S: values.Limit = values.Limit {
-    value: 10.0
+    value: 5.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 10 s. 3 runs of both games passed with 0.50 s, at the first look." }
     limits: "seconds until no compiler is left after a kill of the game"
 }
 
 pub const OTHER_XBE_S: values.Limit = values.Limit {
-    value: 30.0
+    value: 5.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 30 s. 7 runs of both games passed with 0.11 to 0.13 s." }
     limits: "seconds until the game names a default.xbe of another release"
 }
 
 pub const BAR_FULL_PART: values.Limit = values.Limit {
-    value: 0.005
+    value: 0.02
     direction: .Above
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: above 0.005. 5 runs of both games passed with 0.037." }
     limits: "part of the window of the first build that the full side of its bar takes"
 }
 
 pub const BAR_EMPTY_PART: values.Limit = values.Limit {
-    value: 0.005
+    value: 0.02
     direction: .Above
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: above 0.005. 5 runs of both games passed with 0.037." }
     limits: "part of the window of the first build that the empty side of its bar takes"
 }
 
 pub const BAR_TEXT_PIXELS: values.Limit = values.Limit {
     value: 200.0
     direction: .Above
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. 5 runs of both games passed with 238 pixels in a picture of 520x130 and 1719 in one of 1040x260." }
     limits: "pixels of text in the window of the first build"
 }
 
 pub const BAR_COLOUR_OFF: values.Limit = values.Limit {
-    value: 3.0
+    value: 1.0
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: within 3. In 4 runs of both games the full side is as large with 0 as with 3." }
     limits: "steps of 255 by which a channel is away from the colour of the bar"
 }
 
 pub const LAUNCHER_OPENS_S: values.Limit = values.Limit {
-    value: 60.0
+    value: 15.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 60 s. 6 runs of both games passed with 0.14 to 0.93 s." }
     limits: "seconds until the launcher of the game opens, on macOS"
 }
 
 pub const LAUNCHER_BUILDS_S: values.Limit = values.Limit {
     value: 60.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. 6 runs of both games passed with 1.2 to 18.0 s." }
     limits: "seconds from the open launcher to the build that PLAY starts, on macOS"
 }
 
 pub const SECOND_PLAY_S: values.Limit = values.Limit {
-    value: 120.0
+    value: 15.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 120 s. 6 runs of both games passed with 1.2 to 2.4 s." }
     limits: "seconds from the second start to its PLAY, on macOS"
 }
 
 pub const SWITCHED_S: values.Limit = values.Limit {
     value: 10.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. No run before that day wrote the time down." }
     limits: "seconds until the log names the switches of a turn, in ab on macOS"
 }
 
 pub const PAD_PLUGGED_S: values.Limit = values.Limit {
-    value: 60.0
+    value: 10.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 60 s. 6 runs of both games passed with 0.08 to 0.35 s." }
     limits: "seconds until the game opens the virtual pad"
 }
 
 pub const PAD_READ_S: values.Limit = values.Limit {
-    value: 90.0
+    value: 10.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 90 s. 3 runs passed with 0.21 to 0.29 s." }
     limits: "seconds from the open virtual pad to the first read of its port"
 }
 
 pub const PAD_TAKEN_S: values.Limit = values.Limit {
     value: 5.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. 3 runs passed with 0.15 to 0.41 s." }
     limits: "seconds from the end of the first build to the A that starts the game"
 }
 
 pub const PAD_STATE_S: values.Limit = values.Limit {
-    value: 5.0
+    value: 2.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. Before: at most 5 s. 3 runs passed with 0.02 to 0.05 s." }
     limits: "seconds from a state of the virtual pad to the report of the game that has it"
 }
 
 pub const PAD_PRESSES: values.Limit = values.Limit {
     value: 20.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. 2 runs passed with 2 presses." }
     limits: "presses of START on the virtual pad from the title to the main menu"
 }
 
 pub const STICK_AT_REST: values.Limit = values.Limit {
     value: 1.0
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a stick at rest as the game reads it"
 }
 
 pub const STICK_FULL: values.Limit = values.Limit {
     value: 30000.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a stick at its end as the game reads it, of 32767"
 }
 
 pub const STICK_HALF_LEAST: values.Limit = values.Limit {
     value: 8000.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a stick at its half as the game reads it, of 32767"
 }
 
 pub const STICK_HALF_MOST: values.Limit = values.Limit {
     value: 20000.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a stick at its half as the game reads it, of 32767"
 }
 
 pub const TRIGGER_HALF_LEAST: values.Limit = values.Limit {
     value: 100.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a trigger at its half as the game reads it, of 255"
 }
 
 pub const TRIGGER_HALF_MOST: values.Limit = values.Limit {
     value: 140.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. It holds in all 35 positions of 3 runs." }
     limits: "a trigger at its half as the game reads it, of 255"
 }
 
@@ -509,4 +509,32 @@ pub const CAP_RATE: values.Limit = values.Limit {
     direction: .Within
     accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "1% is fine" }
     limits: "part by which the game is away from the frame limits 30, 60, 120, 144 and 240"
+}
+
+pub const HUD_STANDS_STILL_S: values.Limit = values.Limit {
+    value: 3.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. No run prints how close it came." }
+    limits: "seconds that the HUD clock may stand still in play, in speed"
+}
+
+pub const TRIP_SHOT_FROM: values.Limit = values.Limit {
+    value: 66.0
+    direction: .AtLeast
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was." }
+    limits: "the counter of the trip camera at which a new shot begins"
+}
+
+pub const TRIP_SHOT_FRAMES: values.Limit = values.Limit {
+    value: 7200.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was." }
+    limits: "frames until the trip camera begins its next shot"
+}
+
+pub const OTHER_XBE_LOOK_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .Exactly
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/200", text: "Julian answered \"take all\" to the list of these limits on 2026-12-31. It stays as it was. The line about the other release comes after 0.1 s." }
+    limits: "seconds from the line about another release to the look at its question, on macOS"
 }

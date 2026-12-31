@@ -40,7 +40,7 @@ pub const GAME: values.Game = values.Game {
         MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
-        STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
+        HUD_STANDS_STILL_S, TRIP_SHOT_FROM, TRIP_SHOT_FRAMES, OTHER_XBE_LOOK_S, STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
@@ -143,6 +143,10 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("ok = ", " * 60 <= rate"), 1.0 - TRIP_CAMERA_RATE.value),
         number(FRAMES, (" * 60 <= rate <= ", " * 60"), 1.0 + TRIP_CAMERA_RATE.value),
         number(FRAMES, ("ok = 0 <= gap <= ", "\n"), ARRIVAL_GAP.value),
+        number(FRAMES, ("if now - changed > ", " and not"), HUD_STANDS_STILL_S.value),
+        number(FRAMES, ("{SHOT_HOLD}>=", "\", \"--frames\""), TRIP_SHOT_FROM.value),
+        number(FRAMES, ("{SHOT_HOLD}>=66\", \"--frames\", \"", "\"):"), TRIP_SHOT_FRAMES.value),
+        number(MACOS, ("        time.sleep(", ")\n        if not game.alive()"), OTHER_XBE_LOOK_S.value),
         number(MACOS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
         number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
         number(MACOS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA.value),

@@ -6,7 +6,7 @@ const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteri
 const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
-const JUDGE_OF_NO_SCRIPT: str = ".CapRate("
+const JUDGES_OF_NO_SCRIPT: Vec<str> = [".CapRate(", ".CapRateAt { settings: [30, 60, 120], limit: "]
 const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
 const READ_BY_NOTHING: Vec<str> = ["LAUNCHER_COLOURS"]
 
@@ -36,7 +36,7 @@ priv fn Files.uses(f: Files, name: str) -> Vec<str> { [line.trim() for line in f
 
 priv fn Files.only_a_new_judge_reads(f: Files, name: str) -> bool {
     let uses = f.uses(name)
-    !uses.is_empty() && ![line.contains("$JUDGE_OF_NO_SCRIPT$name)") for line in uses].contains(false)
+    !uses.is_empty() && ![[line.contains("$judge$name") for judge in JUDGES_OF_NO_SCRIPT].contains(true) for line in uses].contains(false)
 }
 
 priv fn Files.counts_walks_that_no_script_counts(f: Files, name: str) -> bool {

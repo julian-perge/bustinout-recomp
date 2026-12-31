@@ -109,6 +109,7 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("speed.no_crash", .NoCrash),
             row("speed.panel_commands", .PanelTook(PANEL_S)),
             row("speed.limits_set", .Speed(.CapSet)),
+            row("speed.cap_rate", .Speed(.CapRateAt { settings: [30, 60, 120], limit: CAP_RATE })),
             row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
             row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
             row("speed.game_speed", .All([.Speed(.IntervalLogged), .Speed(.GameSpeed(GAME_SPEED))])),
