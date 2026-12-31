@@ -176,7 +176,7 @@ at `0x696A1`: a build without the entry still had `sub_00066980`, and the househ
 Create-a-Sim confirm. So that entry was removed from `config/game.toml`. `0x2283CD` is still needed. Without it the game traps at boot
 (`indirect call to 002283CD has no recompiled function (return address 00101D6F ...)`). A trap
 like that also writes `logs/icall-misses.txt` beside the log, and
-`uv run sdk/tools/recomp/icall_misses.py config/game.toml <folder>/logs/icall-misses.txt` adds its
+`blood run recomp.main -- config add-misses config/game.toml <folder>/logs/icall-misses.txt` adds its
 targets to `[functions]` (julian-perge/XboxXBERecomp#8). Rebuild after it.
 
 ## 6. Operational hazards recorded here so they are not re-learned

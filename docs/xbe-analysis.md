@@ -10,7 +10,7 @@ extracted from `Sims, The - Bustin' Out (USA).xiso.iso`. Everything below was re
 image on Linux with the host tools built from `sdk/cmake/XbeTools.cmake`
 (`/tmp/xbetools-build/xbe_symbols`, `/tmp/xbetools-build/xbe_recomp`; no SDK tool source
 needed a portability patch) plus `recomp xbe info` and IDA on `out/game.exe`
-(`python3 sdk/tools/symbols/xbe2pe.py config/game.toml out/game.exe`, 108 exports, guest
+(`blood run recomp.main -- xbe to-pe config/game.toml out/game.exe`, 108 exports then, guest
 addresses 1:1).
 
 ## Header, sections, libraries
@@ -68,8 +68,10 @@ across XDK builds, so those 65 names are exact, not guesses.
 
 ## Bootstrap method
 
-`tools/sig_bootstrap.py` (stdlib only) parses the XBE and `sdk/xdk/5849/signatures.toml`
-and writes `sdk/xdk/5558/signatures.toml`: every reference record with its byte signature
+This is how the first set came about. `xbe_symbols` of today needs no such step: without a folder for
+the build it takes the signatures of the nearest one. The script for it, `sig_bootstrap.py`, is gone.
+
+It parsed the XBE and `sdk/xdk/5849/signatures.toml` and wrote `sdk/xdk/5558/signatures.toml`: every reference record with its byte signature
 (`len`/`hash`/`calls`/`count`/`nth`/`deep`) removed - 5558 bytes differ from 5849, so a
 copied hash would hunt for foreign bytes - keeping only what survives a rebuild:
 `xtlid`, `sec`, `k` (constant set), `ret`, `regs`. With no length a record is the
@@ -244,7 +246,6 @@ Addresses below are leads proven while proving the layout, **not** config entrie
 
 - `sdk/cmake/XbeTools.cmake` - host-tools-only CMake (Zydis + toml++ only); builds
   clean on Linux with clang/ninja, no tool-source patches were needed.
-- `tools/sig_bootstrap.py` - the seeder described above (rerunnable; deterministic).
 - `sdk/xdk/5558/signatures.toml` - seeded set consumed by the scanner (240 symbols).
 - `sdk/xdk/5558/layout.toml` - field offsets, each with its 5558 proof address;
   `XPP_Current/Changed/Previous` flagged UNPROVEN.

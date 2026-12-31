@@ -29,7 +29,7 @@ in play it is marked **not proven** - see the last section, which is the authori
 
 The SDK shipped signatures only for XDK 5849; this title is XDK 5558 for every library
 (`docs/xbe-analysis.md` section "Header, sections, libraries"), so the scanner originally had no set to
-pick. `tools/sig_bootstrap.py` seeded `sdk/xdk/5558/signatures.toml` from the 5849 set by stripping
+pick. Today it takes the signatures of the nearest build in that case. Then a script, `sig_bootstrap.py`, which is gone now, seeded `sdk/xdk/5558/signatures.toml` from the 5849 set by stripping
 everything that does not survive a rebuild - byte signatures (`len`/`hash`/`calls`/`count`/`nth`/
 `deep`) - and keeping only `xtlid`, `sec`, `k` (constant set), `ret` and `regs`. Export ids are API
 identities and are stable across XDK builds: of the 102 `xtlid`-carrying records in the 5849 set,
