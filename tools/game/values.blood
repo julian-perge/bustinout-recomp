@@ -106,7 +106,7 @@ pub const GAME: values.Game = values.Game {
         number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(MACOS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value),
-        number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value),
+        values.Place { times: 2, ..number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value) },
         number(MACOS, ("abs(count_draws(first) - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
         number(MACOS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
         number(WINDOWS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
