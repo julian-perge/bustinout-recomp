@@ -60,7 +60,7 @@ files in Vulkan and no_state_dirty alone in the other renderers, which reused th
 draw before already. --uncapped runs the game without frame cap and vsync, to read frames per
 second. It takes a frame capture before the measurement and after each turn, and no capture in a
 measured second. --still fails the run when one of the later captures differs from the first in
-more than 2 percent of its pixels or in one line of its draw list. --draws N is the reference
+more than 0.5 percent of its pixels or in one line of its draw list. --draws N is the reference
 draw count of ab: a run on another frame is kept, and the medians of state and draw are also
 given scaled to N draws. The run fails when its draw count is more than
 20 percent away from N, which is another scene.
@@ -119,9 +119,9 @@ GAME_LOG = "simsbo.log"
 SCRUBBED = ("SIMSBO_AUTOSTART", "SIMSBO_STEP")
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
-MIN_MEAN_LUMA = 20.0
-MIN_COLOURS = 1000
+MIN_LIT_FRACTION = 0.60  # share of pixels with luma above 24
+MIN_MEAN_LUMA = 40.0
+MIN_COLOURS = 4000
 # docs/playtest.md: a movie is 1 draw per frame, the title 6 to 8, the main menu 55,
 # Create-a-Sim 328 to 480 and a loaded household more than 2000.
 TITLE_MAX_DRAWS = 25
@@ -593,7 +593,7 @@ def household_in(args: argparse.Namespace) -> int:
             shutil.copy2(game.log, evidence / f"household-{args.renderer}.log")
 
 
-LAUNCHER_SCRIPT_SECONDS = 240
+LAUNCHER_SCRIPT_SECONDS = 120
 NO_DISC_WHY = "Choose the game disc first: its disc image, or the folder with its files."
 LAUNCHER_PRESETS: dict[str, dict[str, str]] = {
     "Recommended": {
@@ -650,7 +650,7 @@ SAVED_BY_PLAY: dict[str, object] = {
     "mouse_camera": 125,
 }
 SKIN_FILE_KINDS = (".rcss", ".ttf", ".otf", ".txt")
-MIN_DISC_LOOK_SHARE = 0.25
+MIN_DISC_LOOK_SHARE = 0.90
 LAUNCHER_LINE_RE = re.compile(r"launcher-script: (PASS|FAIL) (.*)")
 
 
@@ -1014,7 +1014,7 @@ def perf(args: argparse.Namespace) -> int:
         say("FAIL: a measured second is not in the household")
         failed = True
     counts = sorted(s["draws"] for s in window)
-    if counts[-1] - counts[0] > 0.02 * counts[0]:
+    if counts[-1] - counts[0] > 0.005 * counts[0]:
         say(
             "FAIL: the scene did not hold still: "
             f"{counts[0]:.0f} to {counts[-1]:.0f} draws per frame"
@@ -1097,7 +1097,7 @@ def draws_near(draws: float, reference: int) -> bool:
     return abs(draws - reference) <= DRAWS_MAX_OFF * reference
 
 
-STILL_MAX_CHANGE = 0.02
+STILL_MAX_CHANGE = 0.005
 
 
 def draw_list(folder: Path) -> list[str]:
@@ -1209,7 +1209,7 @@ def ab(args: argparse.Namespace) -> int:
         failed = True
     every = [s for _, samples in windows for s in samples]
     counts = sorted(s["draws"] for s in every)
-    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.005 * counts[0]:
         say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in every)
@@ -1357,8 +1357,8 @@ def lit_box(bmp: Path) -> Box | None:
 def box_matches(got: Box | None, want: Box) -> bool:
     return (
         got is not None
-        and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=True))
-        and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=True))
+        and all(0 <= g - w <= 1 for g, w in zip(got[:2], want[:2], strict=True))
+        and all(0 <= w - g <= 1 for g, w in zip(got[2:], want[2:], strict=True))
     )
 
 

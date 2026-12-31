@@ -25,8 +25,9 @@ pub const GAME: values.Game = values.Game {
         windows: ["build", "speed", "household", "launcher", "perf", "ab"]
         linux: ["build", "speed", "household"]
     }
-    walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .None }
+    walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .Some(WALKS_ON_LINUX) }
     limits: [
+        BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS, CAP_RATE, WALKS_ON_LINUX,
         PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS, LOADING_LATE_IN_60, LOADING_LONG_MS, MENUS_LATE_IN_60, FRAMES_NOT_JUDGED,
         LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
@@ -104,6 +105,10 @@ pub const GAME: values.Game = values.Game {
         number(MACOS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
+        number(MACOS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(MACOS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
+        number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
         number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
         number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),

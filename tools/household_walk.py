@@ -819,7 +819,7 @@ def check_rates(
         fps = statistics.median(float(m[2]) for m in samples)
         console_fps = min(fps, 60)
         ok = (
-            0.95 * baseline <= rate <= 1.05 * baseline
+            0.99 * baseline <= rate <= 1.01 * baseline
             and all(0.99 <= s <= 1.01 for s in speeds)
             # https://github.com/julian-perge/bustinout-recomp/issues/176
             and 0.95 * console_fps <= sound <= 1.05 * console_fps

@@ -145,7 +145,7 @@ At each limit it reads the HUD minute through the bridge for at least 40 seconds
 It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
-The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in
+The HUD rate must stay within 1% of the rate at 60 fps. Each complete five-second interval in
 the log must show 0.99 to 1.01 game seconds per real second. The clock of the sound scripts at
 `[0x3DFDC0]+0x14` must run within 5% of the measured frame rate, or of 60 a second above 60 fps
 ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
@@ -256,7 +256,7 @@ One mode measures and is not part of `all`. It takes the options of
   them run in turns in that one game, so both draw the same frames. The medians of both go to
   `ab-<label>.json`, with a frame from before the measurement and one from after each turn
   (`ab-<label>-frame-<n>.png`) and the game log (`ab-<label>.log`). `--still` fails the run when
-  the draw list of a later frame differs from the first, or more than 2 percent of its pixels
+  the draw list of a later frame differs from the first, or more than 0.5 percent of its pixels
   do. `--draws N` fails it when the scene is more than 1 percent from N draws per frame (2078
   here). A run also fails when the windows of one code do not agree (their medians of `state`
   or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the

@@ -4,6 +4,7 @@ const LIMITS: str = "tools/game/limits.blood"
 const VALUES: str = "tools/game/values.blood"
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
+const IN_NO_SCRIPT: Vec<str> = ["CAP_RATE", "LAUNCHER_COLOURS", "WALKS_ON_LINUX"]
 
 priv fn names(limits: str) -> Vec<str> {
     let out: Vec<str> = []
@@ -22,15 +23,20 @@ priv fn stands_in_a_fact(name: str, facts: str) -> bool {
     false
 }
 
-priv fn not_compared(limits: str, facts: str) -> Vec<str> {
+priv fn not_compared(limits: str, facts: str, in_no_script: Vec<str>) -> Vec<str> {
     let names = names(limits)
     if names.is_empty() { return ["$LIMITS has no limit"] }
-    ["the limit $name stands in no fact of $VALUES" for name in names if !stands_in_a_fact(name, facts)]
+    let wrong = ["the limit $name stands in no fact of $VALUES" for name in names if !in_no_script.contains(name) && !stands_in_a_fact(name, facts)]
+    for name in in_no_script {
+        if !names.contains(name) { wrong.push("IN_NO_SCRIPT names $name, which is no limit") }
+        if stands_in_a_fact(name, facts) { wrong.push("IN_NO_SCRIPT names $name, which stands in a fact of $VALUES") }
+    }
+    wrong
 }
 
-test "recomp facts compares each limit with a script" {
+test "recomp facts compares each limit that a script holds" {
     provide { std.sys.SystemFs } {
-        let wrong = not_compared(std.sys.Fs.read_text(LIMITS)?, std.sys.Fs.read_text(VALUES)?)
+        let wrong = not_compared(std.sys.Fs.read_text(LIMITS)?, std.sys.Fs.read_text(VALUES)?, IN_NO_SCRIPT)
         assert std.text.join(wrong, "\n") == ""
     }
 }
@@ -38,9 +44,13 @@ test "recomp facts compares each limit with a script" {
 test "a limit without a fact is named" {
     let limits = "pub const WAITS: values.Limit = 0\npub const MAX_WAITS: values.Limit = 1\n"
     let both = "        number(A, (\"a\", \"b\"), WAITS.value),\n        number(A, (\"a\", \"b\"), 1.0 - MAX_WAITS.value),\n"
+    let without = both.replace(" WAITS.value", " 0.0")
     let missing = "the limit WAITS stands in no fact of $VALUES"
-    assert not_compared(limits, both) == []
-    assert not_compared(limits, both.replace(" WAITS.value", " 0.0")) == [missing.clone()]
-    assert not_compared(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS")) == [missing]
-    assert not_compared("", both) == ["$LIMITS has no limit"]
+    assert not_compared(limits, both, []) == []
+    assert not_compared(limits, without, []) == [missing.clone()]
+    assert not_compared(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS"), []) == [missing]
+    assert not_compared(limits, without, ["WAITS"]) == []
+    assert not_compared(limits, both, ["WAITS"]) == ["IN_NO_SCRIPT names WAITS, which stands in a fact of $VALUES"]
+    assert not_compared(limits, both, ["OLD"]) == ["IN_NO_SCRIPT names OLD, which is no limit"]
+    assert not_compared("", both, []) == ["$LIMITS has no limit"]
 }
