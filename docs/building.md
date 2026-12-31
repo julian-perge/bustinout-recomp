@@ -77,6 +77,9 @@ README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBust
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target) has the commands.
 
+After the build it asks "Play now?". It asks only when its input is a console and `CI` is not set, and no
+answer in 10 minutes counts as no.
+
 ### Windows with MinGW
 
 The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
@@ -373,8 +376,9 @@ blood run recomp.main -- check all
   three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
 
-`check --list` prints the modes of this computer. Each criterion prints a line, and the last line starts
-with `VERDICT`. The exit code tells what happened:
+`check --list` prints the modes of this computer. Each criterion prints a line with the measured value and
+its limit, such as `PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with
+`VERDICT`. The exit code tells what happened:
 
 | Exit code | Meaning |
 | --- | --- |
