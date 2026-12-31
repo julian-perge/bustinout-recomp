@@ -30,11 +30,17 @@ it needs `llvm-objdump` to read the executables.
    blood run recomp.main -- release publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip --dry-run
    ```
 
-4. Publish. The packages of step 3 are in `out/dist/v0.1.0-jp.2/`, so this run builds nothing:
+4. Publish. The packages of step 3 are in `out/dist/v0.1.0-jp.2/`, so this run builds nothing. Name the
+   same Windows zip again. Without it, or with another file, `publish` refuses:
 
    ```
-   blood run recomp.main -- release publish v0.1.0-jp.2
+   blood run recomp.main -- release publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip
    ```
+
+   Directly before the upload, `publish` prints `NOT CHECKED` for each package on which no mode of
+   `recomp check` ran: one that was given, and one that was built here for another system, such as the Linux
+   tarball on a Mac. `build` prints the same lines at its end. `out/dist/<tag>/commit.txt` says for each package whether
+   it was built there or given, with its SHA-256.
 
    The text of the release is `docs/release-notes.md`. `publish` pushes no tag. It makes a draft
    release of HEAD and publishes it, and GitHub makes the tag at HEAD then. With `--draft` it stops
@@ -45,7 +51,11 @@ it needs `llvm-objdump` to read the executables.
 5. Send or update [the listing](#the-listing-on-recomplauncher).
 
 Step 3 runs the modes of `recomp check` that have not passed on this commit, and always `tools`,
-`package` and `firststart`. It builds the Linux tarball in an emulated amd64 container, which is the slow
+`package` and `firststart`. It ends at the first mode that fails. The modes belong to the computer that
+runs the release: a Mac runs none for the Linux tarball, also when it builds it, and none for a package
+that is given. A release with `--no-macos` on a Mac runs no mode at all, and says so.
+
+Step 3 builds the Linux tarball in an emulated amd64 container, which is the slow
 part. To skip the emulation, build the tarball on a Linux x64 machine with Ubuntu 22.04
 (`release build <tag> --only linux`), and pass it with `--linux-tar <file>`.
 
@@ -73,17 +83,35 @@ blood run recomp.main -- release publish v0.1.0-jp.2 --no-macos --draft \
 ```
 
 `--macos-zip` takes a zip that `release pack macos --tag <tag>` made on a Mac after `recomp check all`
-passed there, so a release made on Linux can carry the macOS zip too.
+passed there, so a release made on Linux can carry the macOS zip too. Linux cannot check the signature of
+the app, and `publish` says so. Run `release check` on that zip on the Mac first.
 
 `publish --only linux` or `--only windows` makes a release of that one system. It holds the package
 and a `SHA256SUMS.txt` for it alone.
 
 ### On another Linux than Ubuntu 22.04
 
-`release build` compiles the Linux tarball with the libraries of that machine. Such a tarball can ask for
-a newer glibc than the floor below, and then `check` refuses it. Build the tarball on Ubuntu 22.04, or on
-a Mac: there `release build` uses the image of `Containerfile.linux`. The volume `recomp-llvm` keeps the
-compiler that the SDK downloads, so the next run does not download 1.2 GB again.
+`release build` compiles the Linux tarball with the libraries of that machine. When its glibc is newer than
+the floor below, `release build` refuses before it starts a mode. Build and pack the tarball in the image of
+`Containerfile.linux`. The image has no Blood, so the command mounts the Blood of that machine from
+`~/.blood`:
+
+```
+podman build -t localhost/recomp-release-linux:2 -f tools/release/Containerfile.linux tools/release
+podman run --rm -v "$PWD":"$PWD" -w "$PWD" -v "$HOME/.blood":/root/.blood:ro \
+    -v recomp-llvm:/root/.cache/xbe-recomp localhost/recomp-release-linux:2 \
+    sh -c 'export PATH=/root/.blood/bin:$PATH && cmake --preset linux-release --fresh &&
+        cmake --build --preset linux-release && blood run recomp.main -- release pack linux'
+```
+
+Give the tarball to the release with `--linux-tar SimsBustinOut-linux-x64.tar.zst`. The volume
+`recomp-llvm` keeps the compiler that the SDK downloads, so the next run does not download 1.2 GB again.
+
+The build folder then names libraries of the image. Before the next build on the machine itself, run
+`cmake --preset linux-release --fresh`.
+
+On a Mac, `release build` starts the image by itself. There the container only compiles, and the Blood of
+the Mac packs the tarball.
 
 The Windows zip builds in its image on any Linux, and `release pack windows` packs that build:
 
