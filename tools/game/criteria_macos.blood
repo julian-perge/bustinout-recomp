@@ -135,6 +135,7 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("pad.prerequisites", .StageReady),
             row("pad.opened", .Logged(PAD_PLUGGED)),
             row("pad.port_read", .Pad(.PortRead(PAD_READ_S))),
+            row("pad.taken", .Pad(.Taken(PAD_TAKEN_S))),
             row("pad.states", .Pad(.States { states: PAD_STATES, rule: PAD_RULE })),
             row("pad.bridge", .BridgeAnswers(BRIDGE_S)),
             row("pad.start_opens_menu", .All([.Walk("title"), .Pad(.Opens { button: "start", state: "main_menu", from: "start_test", presses: PAD_PRESSES })])),
@@ -202,7 +203,8 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("update.prerequisites", .StageWithoutLibrary),
             row("update.first_build", .All([.Logged(COMPILING), .Logged(BUILT)])),
             in_start("host", row("update.host_one_file", .All([.Logged(COMPILING), .Compiles(.Exactly(1)), .Logged(BUILT)]))),
-            in_start("header", row("update.header_all_files", .All([.Logged(COMPILING), .Compiles(.AsManyAs("first"))]))),
+            in_start("header", row("update.header_all_files", .All([.Logged(COMPILING), .Compiles(.AsManyAs("first")), .Logged(BUILT)]))),
+            values.Row { starts: ["first", "host", "header"], ..row("update.no_crash", .NoCrash) },
         ]
         visit: .Some(UPDATE)
         later: [UPDATE_HOST, UPDATE_HEADER]

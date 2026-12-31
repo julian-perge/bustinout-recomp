@@ -40,6 +40,7 @@ const FIRSTSTART: values.Visit = values.Visit {
         .KeepPicture { picture: "firststart-compiling", file: "game_code_compiling_half.bmp" },
         .KeepPicture { picture: "firststart-ready", file: "game_code_ready.bmp" },
         .Build(.LookAtFiles("after the build")),
+        .MustHold(["firststart.window", "firststart.pictures", "firststart.progress_bar", "firststart.library", "firststart.waits_for_a"]),
         .Pad(.Press { button: "a", time: values.Seconds { count: 0.3 } }),
         .WaitForLine(RENDERER_AFTER_A),
         .Walk(TO_MENU),
@@ -65,7 +66,7 @@ const INTERRUPT_OTHER_XBE: values.Visit = values.Visit {
 const HOST_FILE: str = "${PROGRAM}_host.cpp"
 const UPDATE: values.Visit = values.Visit { settings: DEFAULT_SETTINGS, switches: [], code: .Compiler, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
 const UPDATE_HOST: values.Visit = values.Visit { settings: "", switches: [], start: "host", code: .OfTheStartBefore, changed: [HOST_FILE], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
-const UPDATE_HEADER: values.Visit = values.Visit { settings: "", switches: [], start: "header", code: .OfTheStartBefore, changed: [HOST_FILE, "include/cpu/x86_ops.h"], acts: [.WaitForLine(COMPILING)] }
+const UPDATE_HEADER: values.Visit = values.Visit { settings: "", switches: [], start: "header", code: .OfTheStartBefore, changed: [HOST_FILE, "include/cpu/x86_ops.h"], acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT)] }
 
 const TOOLS: values.Visit = values.Visit { settings: DEFAULT_SETTINGS, switches: [], code: .Compiler, hides: HIDDEN_FOLDERS, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT), .WaitForLine(RENDERER_AFTER_THE_BUILD)] }
 const HIDDEN_FOLDERS: Vec<str> = ["/Library/Developer", "/Applications/Xcode.app", "/opt/homebrew", "/usr/local"]
