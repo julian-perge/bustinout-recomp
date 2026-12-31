@@ -1399,7 +1399,7 @@ class Panel:
         mark = len(self.game.lines())
         if not self.send("open"):
             return None
-        end = time.monotonic() + 5
+        end = time.monotonic() + 1
         while time.monotonic() < end:
             text = "\n".join(self.game.lines()[mark:])
             if rows := re.search(r"overlay: the settings panel draws the rows (.*)", text):

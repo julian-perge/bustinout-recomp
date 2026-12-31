@@ -203,6 +203,34 @@ pub const PANEL_ROWS_S: values.Limit = values.Limit {
     limits: "seconds from the open settings panel to the line of the log that names its rows"
 }
 
+pub const MUTED_S: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the start of the game to the line of its log that says that its sound is off, on Windows"
+}
+
+pub const INTRO_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until a picture of the intro movie fills the window, on Windows"
+}
+
+pub const HDR_LINE_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from a changed HDR row to the line of the log with the new swap chain, on Windows"
+}
+
+pub const FIRST_START_S: values.Limit = values.Limit {
+    value: 3600.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds of each step of a start that can build the game code first, on Windows"
+}
+
 pub const COMPILE_STARTS_S: values.Limit = values.Limit {
     value: 60.0
     direction: .AtMost

@@ -1,0 +1,66 @@
+namespace game
+
+const RECOMMENDED: Vec<str> = [
+    "expect setting:display_mode borderless", "expect setting:resolution desktop", "expect setting:render_percent 100", "expect setting:fps_cap 60", "expect setting:vsync true",
+    "expect setting:anisotropic_filtering 16", "expect setting:aspect_ratio auto", "expect setting:custom_textures true", "expect setting:keyboard_mouse true",
+]
+const ORIGINAL_XBOX: Vec<str> = [
+    "expect setting:render_percent 100", "expect setting:fps_cap 60", "expect setting:vsync true", "expect setting:anisotropic_filtering 0", "expect setting:aspect_ratio 4:3",
+    "expect setting:custom_textures false", "expect setting:hdr off", "expect setting:keyboard_mouse false",
+]
+const STEAM_DECK: Vec<str> = [
+    "expect setting:display_mode fullscreen", "expect setting:resolution 1280x800", "expect setting:render_percent 100", "expect setting:fps_cap 60", "expect setting:vsync true",
+    "expect setting:anisotropic_filtering 4", "expect setting:aspect_ratio auto", "expect setting:hdr off", "expect setting:keyboard_mouse true",
+]
+
+priv fn preset(number: u64, name: str, expects: Vec<str>, shot: str) -> Vec<str> {
+    let out: Vec<str> = ["click #preset:$number", "expect preset $name"]
+    out.append_cloned(expects)
+    out.append_move(["wait 300", "shot $shot"])
+    out
+}
+
+priv fn joined(parts: Vec<Vec<str>>) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in parts { out.append_cloned(part) }
+    out
+}
+
+const LAUNCHER_SCRIPT_ON_WINDOWS: Vec<str> = joined([
+    ["wait 1000", "expect page home", "expect disc-state ready", "expect play on", "expect preset Recommended"],
+    RECOMMENDED,
+    [
+        "expect setting:mouse_camera 100", "expect picture:logo 256x256", "expect picture:backdrop 256x256", "expect picture:hero 512x256", "expect style disc", "wait 300", "shot launcher-home",
+        "disc none", "expect play off", "expect play-why Choose the game disc first: its disc image, or the folder with its files.", "expect style none", "wait 300", "shot launcher-nodisc",
+        "disc {disc}", "expect disc-state ready", "expect play on", "expect style disc",
+    ],
+    preset(1, "Original Xbox", ORIGINAL_XBOX, "launcher-preset-original-xbox"),
+    preset(2, "Steam Deck", STEAM_DECK, "launcher-preset-steam-deck"),
+    preset(0, "Recommended", RECOMMENDED, "launcher-preset-recommended"),
+    [
+        "click #tab:Controls", "expect page settings:Controls", "mouse #set:keyboard_mouse", "expect focus set:keyboard_mouse", "key Right", "expect setting:keyboard_mouse false", "expect preset Custom",
+        "key R", "expect setting:keyboard_mouse true", "expect preset Recommended", "mouse #set:mouse_camera", "expect focus set:mouse_camera", "key Right", "expect setting:mouse_camera 125",
+        "expect preset Recommended", "wait 300", "shot launcher-controls",
+        "click #tab:Display", "expect page settings:Display", "mouse #set:display_mode", "expect focus set:display_mode", "key Right", "expect setting:display_mode windowed",
+        "mouse #set:resolution", "expect focus set:resolution", "key Left", "expect setting:resolution 1280x720", "expect preset Custom", "wait 300", "shot launcher-display",
+        "click #tab:home", "expect page home", "expect play on", "pad start",
+    ],
+])
+
+const PICTURES_OF_THE_LAUNCHER: Vec<str> = ["launcher-home", "launcher-nodisc", "launcher-preset-original-xbox", "launcher-preset-steam-deck", "launcher-preset-recommended", "launcher-controls", "launcher-display"]
+const SAVED_BY_PLAY: str = "display_mode = 'windowed'\nwidth = 1280\nheight = 720\naspect_ratio = 'auto'\nfps_cap = 60\nvsync = true\nanisotropic_filtering = 16\nkeyboard_mouse = true\nmouse_camera = 125\n"
+const SCRIPT_IS_DONE: values.LogLine = values.LogLine { pattern: "^launcher-script: finished", within: .Some(LAUNCHER_SCRIPT_S) }
+const PLAYED: values.LogLine = values.LogLine { pattern: "^launcher: PLAY$" }
+
+priv fn with_first(first: Vec<values.Act>, more: Vec<values.Act>) -> Vec<values.Act> {
+    let out = first.clone()
+    out.append_cloned(more)
+    out
+}
+
+const LAUNCHER_ON_WINDOWS: values.Visit = values.Visit {
+    settings: ""
+    switches: [("XBE_BRIDGE", "1")]
+    launcher_script: LAUNCHER_SCRIPT_ON_WINDOWS
+    acts: with_first([.WaitForLine(SCRIPT_IS_DONE), .WaitForLine(PLAYED)], with_first([shot(picture) for picture in PICTURES_OF_THE_LAUNCHER], [.KeepSettings("play"), .Walk(TO_MENU), .Frame("launcher-menu")]))
+}
