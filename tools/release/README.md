@@ -111,8 +111,8 @@ RecompLauncher reads it to set the game up, to show the settings and to back up 
 `recomplauncher-windows.json` and `recomplauncher-macos.json`. The settings that work on Windows
 only are in the Windows file only.
 
-- `check` runs `sdk/tools/launcher/check_file.py` on these packages. The README of that folder lists
-  its rules. It also refuses an executable that does not hold an option of `start.args` or
+- `check` runs `blood run recomp.main -- launcher check-file` on these packages, so it needs Blood.
+  `sdk/tools/launcher/README.md` lists its rules. It also refuses an executable that does not hold an option of `start.args` or
   `prepare.args`, such as one from before the setup step.
 - Keep the number and the order of the `saves` entries after a release. The launcher restores a
   backup by the position of each entry.

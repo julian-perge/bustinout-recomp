@@ -61,7 +61,7 @@ Refused in a package: a file that is not in the list of its system, a listed fil
 missing, a game file (.xbe, .iso), generated code (generated/, x86_recomp, work/, the game
 code library), an executable of the wrong kind, an executable made for another XBE than
 assets/default.xbe, a library or DLL import that is not in its list. For each package but the MinGW
-one: a recomplauncher.json that sdk/tools/launcher/check_file.py refuses, or that passes the
+one: a recomplauncher.json that `recomp launcher check-file` of the SDK refuses, or that passes the
 executable an option it does not hold. For macOS and Linux: an executable with a sub_ symbol, or of
 16 MB and more. For macOS: a program or library in the app that loads a library from Homebrew or
 asks for a newer macOS than 12.0, an app with another version than the name of the zip, or, on a Mac
@@ -106,7 +106,7 @@ EXE = "SimsBustinOut"
 LINUX_PKG = f"{EXE}-linux-x64.tar.zst"
 SUMS = "SHA256SUMS.txt"
 NOTES = ROOT / "docs" / "release-notes.md"
-LAUNCHER_CHECK = ROOT / "sdk" / "tools" / "launcher" / "check_file.py"
+LAUNCHER_CHECK = ["blood", "run", "recomp.main", "--", "launcher", "check-file"]
 IMAGE = "localhost/recomp-release-linux:2"
 SDK_COMPILER_CACHE = "recomp-llvm:/root/.cache/xbe-recomp"
 
@@ -294,14 +294,15 @@ def game_code(exe: bytes) -> list[str]:
 def launcher_file(package_path: Path) -> list[str]:
     """Returns what the SDK's check refuses in the recomplauncher.json of a package."""
     result = subprocess.run(
-        ["uv", "run", "--script", LAUNCHER_CHECK, package_path],
+        [*LAUNCHER_CHECK, package_path.resolve()],
+        cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
     refusals = re.findall(r"^FAIL (.+)$", result.stdout, re.MULTILINE)
     if result.returncode != 0 and not refusals:
-        refuse(f"{LAUNCHER_CHECK.relative_to(ROOT)} failed: {result.stderr.strip()}")
+        refuse(f"{' '.join(LAUNCHER_CHECK)} failed: {result.stderr.strip()}")
     return refusals
 
 
@@ -438,7 +439,7 @@ def check_package(package_path: Path, xbe_sha1: str, record: bool) -> list[str]:
     failed += compare(names, f"{system}-files.txt", record)
     if system != "mingw":
         refusals = launcher_file(package_path)
-        failed += verdict("recomplauncher.json passes check_file.py", refusals)
+        failed += verdict("recomplauncher.json passes launcher check-file", refusals)
         if exe and launcher and not refusals:
             passed = "the executable holds the options of recomplauncher.json"
             failed += verdict(passed, missing_options(exe, launcher))
