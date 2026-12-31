@@ -10,6 +10,7 @@ const RENDERER: values.LogLine = values.LogLine { pattern: "^Vulkan device: ", w
 const RENDERER_AFTER_THE_BUILD: values.LogLine = values.LogLine { after: .Some("^Game code: ready"), ..RENDERER }
 const RENDERER_AFTER_A: values.LogLine = values.LogLine { after: .Some(PRESSED_A), ..RENDERER }
 const PAD_TAKEN: values.LogLine = values.LogLine { pattern: PRESSED_A, after: .Some("^Game code: ready"), within: .Some(PAD_TAKEN_S) }
+const HDR_HAS_NO_EFFECT: values.LogLine = values.LogLine { pattern: "^vulkan: hdr = on has no effect", within: .Some(RENDERER_S) }
 const OTHER_XBE: values.LogLine = values.LogLine { pattern: "^Game: .* another release", within: .Some(OTHER_XBE_S) }
 const LAUNCHER_OPEN: values.LogLine = values.LogLine { pattern: "^launcher: open, ", within: .Some(LAUNCHER_OPENS_S) }
 const LAUNCHER_BUILDS: values.LogLine = values.LogLine { pattern: "^launcher: the game code is built first$", after: .Some("^launcher: open, "), within: .Some(LAUNCHER_BUILDS_S) }
@@ -112,8 +113,10 @@ const PACKAGE: values.Visit = values.Visit {
         .Build(.WatchCompilers { when: IN_THE_BUILD, until: LAUNCHER_BUILT }),
         shot(LAUNCHER_SHOTS[0]), shot(LAUNCHER_SHOTS[1]), shot(LAUNCHER_SHOTS[2]), shot(LAUNCHER_SHOTS[3]), shot(LAUNCHER_SHOTS[4]), shot(LAUNCHER_SHOTS[5]), shot(LAUNCHER_SHOTS[6]),
         .Build(.LookAtFiles("after the build")),
+        .MustHold(["package.launcher_script", "package.launcher_pictures", "package.library", "package.compiler"]),
         .WaitForLine(RENDERER_AFTER_PLAY),
         .Build(.LookAtLibraries(IN_THE_PLAY)),
+        .MustHold(["package.moltenvk"]),
         .Walk(NEW_FAMILY),
         .Frame("launcher-household"),
     ]
@@ -159,5 +162,5 @@ const AB: values.Visit = values.Visit {
     settings: DEFAULT_SETTINGS
     switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1")]
     hard_disk_of: .Some(.Household)
-    acts: [.Walk(SAVED_FAMILY), .Frame("walk"), .Capture("frame 0"), .Turns(values.Turns { switches: ["no_state_dirty", "no_draw_reuse"], seconds: 15, windows: 2 })]
+    acts: [.WaitForLine(RENDERER), .MustHold(["ab.rate_logged", "ab.uncapped_logged"]), .Walk(SAVED_FAMILY), .Frame("walk"), .Capture("frame 0"), .Turns(values.Turns { switches: ["no_state_dirty", "no_draw_reuse"], seconds: 15, windows: 2 })]
 }

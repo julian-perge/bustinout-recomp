@@ -61,7 +61,7 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("household.scene_draws", .Draws { picture: "household-scene", limits: [HOUSEHOLD_DRAWS] }),
             row("household.scene_picture", .Picture { picture: "household-scene", rule: PICTURE, part: .Whole }),
             row("household.settings_loaded", .SettingsLoaded(OLD_SETTINGS)),
-            row("household.hdr_no_effect", .Logged(values.LogLine { pattern: "^vulkan: hdr = on has no effect" })),
+            row("household.hdr_no_effect", .Logged(HDR_HAS_NO_EFFECT)),
             row("household.display_boxes", .Boxes(values.BoxRule { offset: BOX_OFFSET_PX, smaller: BOX_SMALLER_PX })),
             row("household.panel_rows", .PanelRows { wanted: ["Aspect ratio", "Ultrawide"], never: ["HDR", "Paper white", "Peak brightness"], within: PANEL_ROWS_S }),
             row("household.panel_cap_label", .PanelCapLabel(CAP_OF_THE_DISPLAY)),
@@ -85,6 +85,8 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("XBE_STATE_VERIFY", "1"), ("SIMSBO_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
             acts: [
                 .PauseCaptures(true),
+                .WaitForLine(HDR_HAS_NO_EFFECT),
+                .MustHold(["household.settings_loaded"]),
                 .Walk(NEW_FAMILY),
                 .Frame("household"),
                 .Walk(CLOSE_MESSAGE),
