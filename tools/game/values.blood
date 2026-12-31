@@ -8,6 +8,7 @@ const APP: values.App = values.App { name: "The Sims Bustin' Out", identifier: "
 const RETAIL: str = "cd46fd3bf40471823076ca795fec9b1feda4f984"
 const PATCHED: str = "6feea04a12fb134253abe2b5662da634d0048232"
 const ENV_PREFIX: str = "SIMSBO_"
+const CAP_OF_THE_DISPLAY: str = "Your display's rate"
 
 const FRAMES: str = "tools/household_walk.py"
 const CAMERA_CHECK: str = "tools/camera_check.py"
@@ -35,7 +36,10 @@ pub const GAME: values.Game = values.Game {
         LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
+        LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
+        STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
@@ -70,6 +74,7 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/release.py", ("\nEXE = \"", "\""), PROGRAM),
         text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
         text("tools/check_macos.sh", ("\nBIN=\"$${SIMSBO_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
         text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
@@ -92,6 +97,35 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
         number(MACOS, ("self.sent += len(commands)\n        end = time.time() + ", "\n"), PANEL_S.value),
         number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(MACOS, ("rows = None\n    end = time.time() + ", "\n"), PANEL_ROWS_S.value),
+        values.Place { times: 7, ..number(MACOS, ("r\"Game code: compiling (\\d+) files\", ", ")"), COMPILE_STARTS_S.value) },
+        number(MACOS, ("r\"Game code: compiling \\d+ files\", ", ")"), COMPILE_STARTS_S.value),
+        values.Place { times: 2, ..number(MACOS, ("r\"Game code: compiled \\d+ of\", ", ")"), COMPILED_S.value) },
+        number(MACOS, ("def wait_ready(game: Game, timeout: float = ", ") -> bool"), BUILD_S.value),
+        number(MACOS, ("def wait_play(game: Game, timeout: float = ", ") -> bool"), BUILD_S.value),
+        values.Place { times: 5, ..number(MACOS, ("r\"Vulkan device\", ", ")"), RENDERER_S.value) },
+        number(MACOS, ("game.proc.wait(timeout=", ")"), SIGNAL_S.value),
+        number(MACOS, ("        end = time.time() + ", "\n        left = [\"?\"]"), COMPILERS_S.value),
+        number(MACOS, ("another release\", ", ")"), OTHER_XBE_S.value),
+        number(MACOS, ("return full > ", " and empty"), BAR_FULL_PART.value),
+        number(MACOS, (" and empty > ", " and text_pixels"), BAR_EMPTY_PART.value),
+        number(MACOS, (" and text_pixels > ", ", text\n"), BAR_TEXT_PIXELS.value),
+        number(MACOS, (".max(axis=2) <= ", ").mean()"), BAR_COLOUR_OFF.value),
+        number(MACOS, ("r\"launcher: open, (.*)\", ", ")"), LAUNCHER_OPENS_S.value),
+        number(MACOS, ("r\"launcher: the game code is built first\", ", ")"), LAUNCHER_BUILDS_S.value),
+        number(MACOS, ("wait_play(game, ", ")"), SECOND_PLAY_S.value),
+        number(MACOS, ("        end = time.time() + ", "\n        while (switched"), SWITCHED_S.value),
+        number(MACOS, ("plugged in: (.*virtual.*)\", ", ")"), PAD_PLUGGED_S.value),
+        number(MACOS, ("rf\"xapi: pad port={port} \", ", ")"), PAD_READ_S.value),
+        number(MACOS, ("def send(self, state: PadState, timeout: float = ", ") -> int"), PAD_TAKEN_S.value),
+        number(MACOS, ("def expect(self, state: PadState, port: int, timeout: float = ", ") -> str"), PAD_STATE_S.value),
+        number(MACOS, ("tries: int = ", ") -> int"), PAD_PRESSES.value),
+        number(MACOS, ("return abs(guest) <= ", "\n"), STICK_AT_REST.value),
+        number(MACOS, ("return guest >= ", "\n"), STICK_FULL.value),
+        number(MACOS, ("    return ", " <= guest <= 20000 if"), STICK_HALF_LEAST.value),
+        number(MACOS, ("return 8000 <= guest <= ", " if sdl"), STICK_HALF_MOST.value),
+        number(MACOS, ("    return ", " <= guest <= 140\n"), TRIGGER_HALF_LEAST.value),
+        number(MACOS, ("return 100 <= guest <= ", "\n"), TRIGGER_HALF_MOST.value),
         number(CAMERA_CHECK, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
         text(CAMERA_CHECK, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
         text(CAMERA_CHECK, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),

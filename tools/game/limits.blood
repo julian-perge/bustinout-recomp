@@ -196,6 +196,195 @@ pub const PANEL_PICTURE_S: values.Limit = values.Limit {
     limits: "seconds from the open settings panel to its picture"
 }
 
+pub const PANEL_ROWS_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the open settings panel to the line of the log that names its rows"
+}
+
+pub const COMPILE_STARTS_S: values.Limit = values.Limit {
+    value: 300.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the start of the game to the first file of its code that it compiles, on macOS"
+}
+
+pub const COMPILED_S: values.Limit = values.Limit {
+    value: 900.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the start of the compile to its first compiled files, on macOS"
+}
+
+pub const BUILD_S: values.Limit = values.Limit {
+    value: 3600.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds of the first build of the game code, on macOS"
+}
+
+pub const RENDERER_S: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the renderer starts after the build, after A, after PLAY or in a second start, on macOS"
+}
+
+pub const SIGNAL_S: values.Limit = values.Limit {
+    value: 20.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the game ends after a signal in the middle of its first build"
+}
+
+pub const COMPILERS_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until no compiler is left after a kill of the game"
+}
+
+pub const OTHER_XBE_S: values.Limit = values.Limit {
+    value: 30.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the game names a default.xbe of another release"
+}
+
+pub const BAR_FULL_PART: values.Limit = values.Limit {
+    value: 0.005
+    direction: .Above
+    accepted: .NotAccepted
+    limits: "part of the window of the first build that the full side of its bar takes"
+}
+
+pub const BAR_EMPTY_PART: values.Limit = values.Limit {
+    value: 0.005
+    direction: .Above
+    accepted: .NotAccepted
+    limits: "part of the window of the first build that the empty side of its bar takes"
+}
+
+pub const BAR_TEXT_PIXELS: values.Limit = values.Limit {
+    value: 200.0
+    direction: .Above
+    accepted: .NotAccepted
+    limits: "pixels of text in the window of the first build"
+}
+
+pub const BAR_COLOUR_OFF: values.Limit = values.Limit {
+    value: 3.0
+    direction: .Within
+    accepted: .NotAccepted
+    limits: "steps of 255 by which a channel is away from the colour of the bar"
+}
+
+pub const LAUNCHER_OPENS_S: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the launcher of the game opens, on macOS"
+}
+
+pub const LAUNCHER_BUILDS_S: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the open launcher to the build that PLAY starts, on macOS"
+}
+
+pub const SECOND_PLAY_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the second start to its PLAY, on macOS"
+}
+
+pub const SWITCHED_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the log names the switches of a turn, in ab on macOS"
+}
+
+pub const PAD_PLUGGED_S: values.Limit = values.Limit {
+    value: 60.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the game opens the virtual pad"
+}
+
+pub const PAD_READ_S: values.Limit = values.Limit {
+    value: 90.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the open virtual pad to the first read of its port"
+}
+
+pub const PAD_TAKEN_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the end of the first build to the A that starts the game"
+}
+
+pub const PAD_STATE_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from a state of the virtual pad to the report of the game that has it"
+}
+
+pub const PAD_PRESSES: values.Limit = values.Limit {
+    value: 20.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "presses of START on the virtual pad from the title to the main menu"
+}
+
+pub const STICK_AT_REST: values.Limit = values.Limit {
+    value: 1.0
+    direction: .Within
+    accepted: .NotAccepted
+    limits: "a stick at rest as the game reads it"
+}
+
+pub const STICK_FULL: values.Limit = values.Limit {
+    value: 30000.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "a stick at its end as the game reads it, of 32767"
+}
+
+pub const STICK_HALF_LEAST: values.Limit = values.Limit {
+    value: 8000.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "a stick at its half as the game reads it, of 32767"
+}
+
+pub const STICK_HALF_MOST: values.Limit = values.Limit {
+    value: 20000.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "a stick at its half as the game reads it, of 32767"
+}
+
+pub const TRIGGER_HALF_LEAST: values.Limit = values.Limit {
+    value: 100.0
+    direction: .AtLeast
+    accepted: .NotAccepted
+    limits: "a trigger at its half as the game reads it, of 255"
+}
+
+pub const TRIGGER_HALF_MOST: values.Limit = values.Limit {
+    value: 140.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "a trigger at its half as the game reads it, of 255"
+}
+
 pub const CAMERA_FRAMES: values.Limit = values.Limit {
     value: 1.0
     direction: .Within

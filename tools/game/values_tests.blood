@@ -2,7 +2,7 @@ namespace game
 
 const LIMITS: str = "tools/game/limits.blood"
 const VALUES: str = "tools/game/values.blood"
-const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteria_macos.blood", "tools/game/criteria_windows.blood", "tools/game/walks.blood"]
+const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteria_macos.blood", "tools/game/criteria_windows.blood", "tools/game/visits_macos.blood", "tools/game/walks.blood"]
 const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
