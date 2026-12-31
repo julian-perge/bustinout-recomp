@@ -10,6 +10,7 @@ const PATCHED: str = "6feea04a12fb134253abe2b5662da634d0048232"
 const ENV_PREFIX: str = "SIMSBO_"
 
 const FRAMES: str = "tools/household_walk.py"
+const CAMERA_CHECK: str = "tools/camera_check.py"
 const MACOS: str = "tools/macos_drive.py"
 const WINDOWS: str = "tools/windows_drive.py"
 
@@ -21,23 +22,25 @@ pub const GAME: values.Game = values.Game {
     xbe: values.Xbe { sha1: RETAIL, also_accepted: [values.PatchedXbe { sha1: PATCHED, byte_at: 0xF19F5, becomes: 0xEB }] }
     env_prefix: ENV_PREFIX
     modes: values.PerSystem {
-        macos: ["build", "speed", "household", "pad", "firststart", "interrupt", "update", "tools", "package", "ab"]
-        windows: ["build", "speed", "household", "launcher", "perf", "ab"]
-        linux: ["build", "speed", "household"]
+        macos: ["build", "household", "pad", "firststart", "interrupt", "update", "tools", "package"]
+        windows: ["build", "household", "launcher"]
+        linux: ["build", "household"]
     }
-    walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .None }
+    walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .Some(WALKS_ON_LINUX) }
+    run: .Some(RUN)
+    checks: values.PerSystem { macos: CHECKS_ON_MACOS, windows: CHECKS_ON_WINDOWS, linux: CHECKS_ON_LINUX }
     limits: [
+        BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS, CAP_RATE, WALKS_ON_LINUX,
         PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS, LOADING_LATE_IN_60, LOADING_LONG_MS, MENUS_LATE_IN_60, FRAMES_NOT_JUDGED,
         LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
-        text("tools/check_linux.sh", ("WANT_SHA1=\"$${SIMSBO_XBE_SHA1:-", "}\""), RETAIL),
-        text("tools/check_macos.sh", ("WANT_SHA1=\"$${SIMSBO_XBE_SHA1:-", "}\""), RETAIL),
-        text("tools/check_windows.sh", ("WANT_SHA1=\"$${SIMSBO_XBE_SHA1:-", "}\""), RETAIL),
+        text("tools/check_macos.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
+        text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the unmodified retail XBE"), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the same XBE with one changed byte"), PATCHED),
         text("docs/xbe-redump.md", ("| Owner's XBE, from the redump ISO | `", "`"), RETAIL),
@@ -68,12 +71,10 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
-        text("tools/check_linux.sh", ("\nBIN=\"out/build/linux-release/", "\""), PROGRAM),
         text("tools/check_macos.sh", ("\nBIN=\"$${SIMSBO_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
         text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
-        text("tools/check_linux.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
-        text("tools/check_macos.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
-        text("tools/check_windows.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
+        text("tools/check_macos.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
+        text("tools/check_windows.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
         number(FRAMES, ("Part.PLAY: PartLimits(stutter=", ","), PLAY_LATE_IN_60.value),
         number(FRAMES, ("Part.PLAY: PartLimits(stutter=5, total=", ","), PLAY_LATE.value),
         number(FRAMES, ("Part.PLAY: PartLimits(stutter=5, total=6, long_ms=", ","), PLAY_LONG_MS.value),
@@ -88,6 +89,15 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("\nHOUSE_MIN_DRAWS = ", "\n"), HOUSEHOLD_DRAWS.value),
         number(FRAMES, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(FRAMES, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
+        number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
+        number(MACOS, ("self.sent += len(commands)\n        end = time.time() + ", "\n"), PANEL_S.value),
+        number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(CAMERA_CHECK, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
+        text(CAMERA_CHECK, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
+        text(CAMERA_CHECK, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),
+        number(CAMERA_CHECK, ("\nMENU_HOLD_MAX_S = ", "\n"), MENU_HOLD_S.value),
+        text(CAMERA_CHECK, ("if held > ", ":"), "MENU_HOLD_MAX_S"),
+        number(CAMERA_CHECK, ("now.menu_moves, base.menu_moves, ", "),"), MENU_MOVES.value),
         number(FRAMES, ("ok = (\n            ", " * baseline <= rate"), 1.0 - HUD_RATE.value),
         number(FRAMES, (" * baseline <= rate <= ", " * baseline"), 1.0 + HUD_RATE.value),
         number(FRAMES, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
@@ -104,6 +114,10 @@ pub const GAME: values.Game = values.Game {
         number(MACOS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
+        number(MACOS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(MACOS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
+        number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
         number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
         number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),

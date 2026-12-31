@@ -1,0 +1,165 @@
+namespace game
+
+pub const CHECKS_ON_MACOS: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.host", .Host),
+            row("build.xbe_sha1", .Xbe),
+            row("build.exit", .BuildExit),
+            row("build.macho", .Program(.MachO)),
+            row("build.executable", .Program(.ExecutableBit)),
+            row("build.program_sha1", .Program(.HoldsSha1)),
+            row("build.no_sub_symbols", .Program(.NoGameSymbols)),
+            row("build.size", .Program(.Size(EXECUTABLE_BYTES))),
+            row("build.no_homebrew", .Program(.NoHomebrew)),
+            row("build.minos", .Program(.MacosFloor(MACOS_FLOOR))),
+        ]
+    },
+    values.Check {
+        mode: .Household
+        rows: [
+            row("household.walk", .Later("each state of NEW_GAME and FIRST_MESSAGE within its deadline (title 120 s, main_menu 30, save_select 30, name_keyboard 50, cas 30, cas_ready 10, question 30, household_loaded 100, no_overlay 10, live_dialogue 120)")),
+            row("household.message_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("household.message_closed", .Later("the settled frames after A, then live_dialogue is false (HOUSEHOLD_FRAMES)")),
+            row("household.scene_draws", .Later("the draws in frame.txt of a capture (HOUSEHOLD_DRAWS)")),
+            row("household.scene_picture", .Later("lit part, mean luma and colours of the capture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("household.settings_loaded", .Later("the log shows the 5 lines of OLD_KEYS")),
+            row("household.hdr_no_effect", .Later("the log says that hdr = on has no effect")),
+            row("household.display_boxes", .Later("start box and 14 changes: window size exact, the box within its limits (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("household.panel_rows", .Later("rows Aspect ratio and Ultrawide are there, no HDR, Paper white or Peak brightness row")),
+            row("household.panel_cap_label", .Later("the label of fps_cap = 1 equals that of recomplauncher-macos.json")),
+            row("household.panel_picture", .Later("a capture of the window with the panel exists")),
+            row("household.panel_commands", .Later("the log answers each panel command within 10 s")),
+            row("household.settings_saved", .Later("settings.toml has the 8 values after Save, with type")),
+            row("household.no_crash", .Later("the game runs and its log has no trap line")),
+            row("household.cursor", .Later("hidden, shown, hidden with the panel closed, open, closed, each in time (CURSOR_S)")),
+            row("household.icon", .Later("the log has \"icon: title image 128x128\"")),
+            row("household.quit", .Later("ends in time with code 0 and \"Exit (0)\" in the log (QUIT_S)")),
+            row("household.frames_menus", .Later("the late frames in any 60 (MENUS_LATE_IN_60)")),
+            row("household.frames_loading", .Later("the late frames in any 60 and the longest one (LOADING_LATE_IN_60, LOADING_LONG_MS)")),
+            row("household.frames_play", .Later("the late frames in any 60 and in all, and the longest one (PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS)")),
+            row("household.late_frames_logged", .Later("the log has late frame lines and the walk log says when play began")),
+            row("household.waits", .Later("the waits from the A of the load to the end of the settled frames, and the log counts them (WAITS, HOUSEHOLD_FRAMES)")),
+            row("household.state_marks", .Later("the log shows XBE_STATE_VERIFY and 0 lines with \"changed with no mark\"")),
+        ]
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.walk", .Later("the walk of household, then the first message at 6 AM within 300 s")),
+            row("speed.limits_set", .Later("settings.toml has the limit and vsync = false after each change")),
+            row("speed.hud_rate", .Later("7 limits (60, 30, 120, 144, 240, 1, 0): near the rate at 60, over 40 s (HUD_RATE)")),
+            row("speed.game_speed", .Later("each complete interval, at least one per limit (GAME_SPEED)")),
+            row("speed.sound_rate", .Later("near min(fps, 60) (SOUND_RATE)")),
+            row("speed.trip_walk", .Later("the states from pause_menu to vehicle_trip")),
+            row("speed.trip_camera_60", .Later("ticks per second at limit 60 (TRIP_CAMERA_RATE)")),
+            row("speed.trip_camera_240", .Later("ticks per second at limit 240 (TRIP_CAMERA_RATE)")),
+            row("speed.arrival_gap", .Later("the gap at the arrival (ARRIVAL_GAP)")),
+        ]
+    },
+    values.Check {
+        mode: .Pad
+        rows: [
+            row("pad.opened", .Later("the virtual pad is plugged in within 60 s")),
+            row("pad.port_read", .Later("the game reads the port within 90 s")),
+            row("pad.states", .Later("35 pad states reach the XINPUT report, each after a neutral one")),
+            row("pad.start_opens_menu", .Later("title within 120 s, then main_menu after at most 20 presses of START")),
+            row("pad.no_other_pad", .Later("no report of another port with a button down in the START test")),
+            row("pad.menu_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+        ]
+    },
+    values.Check {
+        mode: .FirstStart
+        rows: [
+            row("firststart.compile_starts", .Later("\"compiling N files\" within 300 s")),
+            row("firststart.window", .Later("macOS lists a window of the game while it compiles")),
+            row("firststart.ready", .Later("ready within 3600 s, and the ready line has a time")),
+            row("firststart.pictures", .Later("a picture at half of the compile and one when it is ready")),
+            row("firststart.progress_bar", .Later("full and empty over 0.005 each, over 200 text pixels")),
+            row("firststart.library", .Later("the library and its stamp exist")),
+            row("firststart.waits_for_a", .Later("no \"Vulkan device\" line before A")),
+            row("firststart.a_taken", .Later("the window takes A within 5 s")),
+            row("firststart.renderer_first", .Later("\"Vulkan device\" within 60 s after A")),
+            row("firststart.menu", .Later("title within 120 s, main_menu within 30 s")),
+            row("firststart.menu_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("firststart.renderer_second", .Later("\"Vulkan device\" within 60 s of the second start")),
+            row("firststart.second_builds_nothing", .Later("no \"Game code: building\" line")),
+        ]
+    },
+    values.Check {
+        mode: .Interrupt
+        rows: [
+            row("interrupt.compile_starts", .Later("\"compiling\" within 300 s and \"compiled\" within 900 s")),
+            row("interrupt.quit_ends", .Later("the process ends within 20 s of SIGTERM")),
+            row("interrupt.quit_logged", .Later("the log says \"stopped before it was done\"")),
+            row("interrupt.quit_keeps_objects", .Later("at least 1 object file and no library")),
+            row("interrupt.quit_no_compiler", .Later("pgrep finds no compiler after the quit")),
+            row("interrupt.carries_on", .Later("the second start has fewer files to compile")),
+            row("interrupt.kill_no_compiler", .Later("no compiler 10 s after a kill")),
+            row("interrupt.finishes", .Later("the third start has fewer files than the first and gets ready within 3600 s")),
+            row("interrupt.no_tmp", .Later("the library exists and no *.tmp is left")),
+            row("interrupt.other_xbe_named", .Later("the log says \"another release\" within 30 s")),
+            row("interrupt.other_xbe_asks", .Later("after 5 s the game runs and has a window")),
+            row("interrupt.other_xbe_builds_nothing", .Later("no \"Game code:\" line, no library, no work folder")),
+        ]
+    },
+    values.Check {
+        mode: .Update
+        rows: [
+            row("update.first_build", .Later("the first start compiles and gets ready")),
+            row("update.host_one_file", .Later("exactly 1 file after a changed _host.cpp, then ready")),
+            row("update.header_all_files", .Later("as many files as the first build after a changed x86_ops.h")),
+        ]
+    },
+    values.Check {
+        mode: .Tools
+        rows: [
+            row("tools.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
+            row("tools.program", .Later("the program rules of build, on the program in the app")),
+            row("tools.hidden", .Later("the app cannot list any of the 4 folders that exists, and at least 1 exists")),
+            row("tools.builds", .Later("\"compiling\" within 300 s, ready within 3600 s")),
+            row("tools.renderer", .Later("\"Vulkan device\" within 60 s")),
+        ]
+    },
+    values.Check {
+        mode: .Package
+        rows: [
+            row("package.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
+            row("package.release_check", .Later("release.py check accepts the zip")),
+            row("package.program", .Later("the program rules of build, on the program in the app")),
+            row("package.launcher_opens", .Later("\"launcher: open\" within 60 s")),
+            row("package.play_builds", .Later("PLAY starts the build, \"launcher: PLAY\" within 3600 s")),
+            row("package.launcher_script", .Later("every expect passes and the script finished with 0 failures")),
+            row("package.launcher_pictures", .Later("each shot of the script exists (7)")),
+            row("package.library", .Later("the library and its stamp exist")),
+            row("package.renderer", .Later("\"Vulkan device\" within 60 s after the build")),
+            row("package.walk", .Later("the walk of household up to the first message")),
+            row("package.household_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("package.second_play", .Later("PLAY within 120 s, the renderer within 60 s, no build")),
+            row("package.signature", .Later("codesign --verify --deep --strict exits 0 after the play")),
+        ]
+    },
+    values.Check {
+        mode: .Ab
+        rows: [
+            row("ab.save", .Later("hdd/E/UDATA of the save folder exists")),
+            row("ab.walk", .Later("the walk of SAVED_GAME up to the first message")),
+            row("ab.walk_picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("ab.switches", .Later("the log names both switches within 10 s of each turn")),
+            row("ab.seconds", .Later("each turn has all of its perf seconds")),
+            row("ab.rate_logged", .Later("the log has fps_cap = 60 and vsync = true")),
+            values.Row { id: "ab.uncapped_logged", judge: .Later("with --uncapped the log has fps_cap = 0 and vsync = false"), may_skip: .Some(.OptionNotGiven("--uncapped")) },
+            row("ab.device", .Later("the log names the Vulkan device")),
+            row("ab.draws_hold", .Later("the household, and all samples hold still (HOUSEHOLD_DRAWS, STILL_DRAWS)")),
+            values.Row { id: "ab.draws_wanted", judge: .Later("with --draws N: the first frame and the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("ab.no_capture", .Later("no frame capture in a measured second")),
+            row("ab.steady", .Later("the state and draw medians of one code, the wider of the two limits (STEADY_MS, STEADY_PART)")),
+            row("ab.last_frame", .Later("a picture that classify calls dialogue")),
+            row("ab.last_frame_draws", .Later("the lines in the last draw list (HOUSEHOLD_DRAWS)")),
+            values.Row { id: "ab.still_pixels", judge: .Later("with --still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
+            values.Row { id: "ab.still_draw_lines", judge: .Later("with --still: 0 draw lines change"), may_skip: .Some(.OptionNotGiven("--still")) },
+        ]
+    },
+]

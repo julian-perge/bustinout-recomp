@@ -113,9 +113,9 @@ class PadReport(TypedDict):
 
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
-MIN_MEAN_LUMA = 20.0
-MIN_COLOURS = 1000
+MIN_LIT_FRACTION = 0.60  # share of pixels with luma above 24
+MIN_MEAN_LUMA = 40.0
+MIN_COLOURS = 4000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+|failed to start|could not reserve")
@@ -652,7 +652,7 @@ SWITCH_RE = re.compile(
 )
 DEVICE_RE = re.compile(r"Vulkan device: (.*)")
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
-STILL_MAX_CHANGE = 0.02
+STILL_MAX_CHANGE = 0.005
 STEADY_MS = 0.2
 STEADY_PART = 0.15
 PERF_COLUMNS = (
@@ -825,7 +825,7 @@ def ab(args: argparse.Namespace) -> int:
         failed = True
     every = [s for _, samples in windows for s in samples]
     counts = sorted(s["draws"] for s in every)
-    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+    if counts[0] < household_walk.HOUSE_MIN_DRAWS or counts[-1] - counts[0] > 0.005 * counts[0]:
         say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in every)
@@ -1814,8 +1814,8 @@ def measure(game: Game, setting: str, width: int, height: int, png: Path) -> boo
         got = lit_box(bmp)
         if (
             got
-            and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=True))
-            and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=True))
+            and all(0 <= g - w <= 1 for g, w in zip(got[:2], want[:2], strict=True))
+            and all(0 <= w - g <= 1 for g, w in zip(got[2:], want[2:], strict=True))
         ):
             say(
                 f"PASS: {width}x{height} window, aspect_ratio {setting}:"
@@ -2066,8 +2066,8 @@ def main() -> int:
         "--still",
         action="store_true",
         help=(
-            "fail when a frame after a turn differs from the first in more than 2 percent of its "
-            "pixels or in one line of its draw list"
+            "fail when a frame after a turn differs from the first in more than 0.5 percent of "
+            "its pixels or in one line of its draw list"
         ),
     )
     p.add_argument(

@@ -77,6 +77,9 @@ README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBust
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target) has the commands.
 
+After the build, `build.bat` asks "Play now?" when its input is a console and `CI` is not set. No answer in
+10 minutes counts as no.
+
 ### Windows with MinGW
 
 The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
@@ -145,7 +148,7 @@ At each limit it reads the HUD minute through the bridge for at least 40 seconds
 It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
-The HUD rate must stay within 5% of the rate at 60 fps. Each complete five-second interval in
+The HUD rate must stay within 1% of the rate at 60 fps. Each complete five-second interval in
 the log must show 0.99 to 1.01 game seconds per real second. The clock of the sound scripts at
 `[0x3DFDC0]+0x14` must run within 5% of the measured frame rate, or of 60 a second above 60 fps
 ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
@@ -256,7 +259,7 @@ One mode measures and is not part of `all`. It takes the options of
   them run in turns in that one game, so both draw the same frames. The medians of both go to
   `ab-<label>.json`, with a frame from before the measurement and one from after each turn
   (`ab-<label>-frame-<n>.png`) and the game log (`ab-<label>.log`). `--still` fails the run when
-  the draw list of a later frame differs from the first, or more than 2 percent of its pixels
+  the draw list of a later frame differs from the first, or more than 0.5 percent of its pixels
   do. `--draws N` fails it when the scene is more than 1 percent from N draws per frame (2078
   here). A run also fails when the windows of one code do not agree (their medians of `state`
   or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
@@ -339,27 +342,82 @@ the Direct3D 12 start of `household` load a saved family.
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.
 
-### tools/check_linux.sh
+### recomp check
 
-`tools/check_linux.sh [build|speed|household|all]`, on x86-64 Linux with a desktop session.
-Both `household` and `speed` need `uv`.
+`recomp check` of the SDK runs every mode on Linux, and `build` on all three systems. The other modes
+of macOS and Windows are still in the two scripts above, and `recomp check` refuses them with exit
+code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
 
-- `build`: `./build.sh` exits 0 and `out/build/linux-release/SimsBustinOut` is an x86-64 ELF
-  executable built from the XBE in `assets/`. It holds no `sub_` symbol, and its link takes no
-  object file of the translated code (the release link strips the names).
-- `household`: the game starts on an empty hard disk and walks a new game into a loaded household
-  as the macOS check does. The frame that `recomp bridge frame` takes at the first message is a
-  picture, not a black or flat screen (`household.png`). Then A closes the message, and the
-  household runs 1200 frames. A game that stops ends the check at once. The check prints the late
-  frames and has no limit for them, and it has no test of the draw state marks or of the display
-  rows. The walk goes to `household-walk.log` and the game log to `household.log`. The mouse
-  cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says
-  that the desktop does not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
-  ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
-- `all`: `build` and `household`.
+```
+blood run recomp.main -- check build
+blood run recomp.main -- check household
+blood run recomp.main -- check speed
+blood run recomp.main -- check all
+```
 
-`tools/linux_drive.py` runs `household` and `speed`. It takes the start of the game, the walk and
-the picture test from `tools/macos_drive.py`.
+- `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
+  Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
+  of the translated code. On macOS and Windows the rules are those of `build` in the two scripts.
+- `household`, on Linux with a desktop session: the game starts on an empty hard disk and walks a new
+  game into a loaded household. The frame at the first message is a picture, not a black or flat
+  screen (`household.png`). Then A closes the message, and the household runs 1200 frames. The check
+  prints the late frames and has no limit for them, and it has no test of the draw state marks or of
+  the display rows. The panel must open within 10 seconds, and its picture must follow within 15. The
+  mouse cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says that the desktop does not support `xdg_toplevel_icon_v1`, as
+  GNOME on Wayland does not ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
+- `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
+  also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
+  program of an unpacked release package.
+- `camera --pid N`, on Linux: measures a game that already runs, with `XBE_BRIDGE=1` and
+  `XBE_VIRTUAL_PAD=<file>`, and stands in the household. It holds the right stick and reads how far the
+  camera zooms and turns. Then it holds RIGHT in the pause menu for 2 seconds and counts the moves.
+  `--out FILE` writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps: zoom
+  and turn may differ by one frame of the slower run, and the menu by one move. Without `--base` these
+  three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
+- `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
+
+`check --list` prints every mode in the table of this system. On macOS and Windows that includes modes that
+still run only in the two scripts: `recomp check` refuses them with exit code 2.
+
+Each criterion prints a line with the measured value and its limit, such as
+`PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with `VERDICT`. The exit
+code tells what happened:
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | every criterion passed, now or earlier in the ledger |
+| 1 | a criterion failed, or the check stopped at the problem that it prints |
+| 2 | wrong command line, or a mode that is not in `recomp check` yet |
+| 3 | could not be judged: a value is missing, or a compiler or another game ran during a measurement |
+| 4 | nothing ran |
+
+After a 3, remove the cause that the line names and start the mode again.
+
+A wrong program does not start: its row fails, and the rows about the game are `could not judge`. After
+a black picture the visit goes on, so one run names every wrong row.
+
+Each run writes a new folder `out/evidence/<mode>-<date>` with the pictures, the game log `run.log` and
+the measured values `record.json`. `--evidence FOLDER` or `SIMSBO_EVIDENCE_DIR` names another folder.
+`check household --replay FOLDER` judges such a folder again and starts no game. `SIMSBO_SETTINGS` adds
+lines to `settings.toml`, and `SIMSBO_STATES` names another file of states. `check build` refuses
+`SIMSBO_BIN`, because it judges the program that it builds.
+
+#### The ledger of passes
+
+A mode runs once per commit and computer. A pass goes into the ledger `passes.jsonl`, and the next start
+of the mode on that commit prints the old verdict with `(from the ledger, <date>)`, ends with 0 and
+starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes into the ledger.
+
+- Only a pass of a clean checkout counts, with a program that `build.sh` or `build.bat` built from that
+  commit. Run `check build` before the other modes. When a pass does not count, the check says why.
+- A failure and a verdict that could not be judged are not kept, so the mode runs again. After an
+  earlier pass they withdraw it.
+- A commit that changes only documents keeps the passes of the commit before it.
+
+The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
+`%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
+is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
+The two scripts above do not know the lock.
 
 ### tools/game
 
@@ -399,7 +457,7 @@ each pull request, also in one that changes only documents.
 
 A pull request merges into `master` only when `recomp-build/windows` and `recomp-build/linux` are green on its head. [build.yml](../.github/workflows/build.yml) builds both on GitHub, and it builds `master` again after each merge. A pull request that changes only documents skips the builds.
 
-GitHub has no file of the game. The build steps come from the `sdk` submodule, and `recomp xbe stand-in` of the SDK writes a stand-in for `default.xbe` from `config` and `src`. So a green build does not show that a hook sits at the start of a function, or that `xbe_recomp` translates the real game. When you change `src/game`, `config` or the `sdk` submodule, also run the check script of your system on a computer that has the game.
+GitHub has no file of the game. The build steps come from the `sdk` submodule, and `recomp xbe stand-in` of the SDK writes a stand-in for `default.xbe` from `config` and `src`. So a green build does not show that a hook sits at the start of a function, or that `xbe_recomp` translates the real game. When you change `src/game`, `config` or the `sdk` submodule, also run the checks of your system on a computer that has the game.
 
 `gh pr merge --auto --merge <number>` merges the pull request when both are green. Wait for it with `gh pr checks <number> --watch --fail-fast`.
 

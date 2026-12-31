@@ -1,0 +1,130 @@
+namespace game
+
+pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.xbe_sha1", .Xbe),
+            row("build.program_holds_sha1", .Program(.HoldsSha1)),
+            row("build.dll_beside", .Program(.LibraryBeside)),
+        ]
+    },
+    values.Check {
+        mode: .Household
+        rows: [
+            row("household.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("household.intro_fills", .Later("the movie picture is the 1280x720 box, within 30 s (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("household.intro_is_movie", .Later("the judged intro frame is the movie (TITLE_DRAWS)")),
+            row("household.walk_new_game", .Later("each state of NEW_GAME and FIRST_MESSAGE within its seconds (Vulkan)")),
+            row("household.walk_saved_game", .Later("each state of SAVED_GAME and FIRST_MESSAGE within its seconds (Direct3D 12)")),
+            row("household.picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA, COLOURS)")),
+            row("household.settled_frames", .Later("A, the settled frames, then live_dialogue is false (HOUSEHOLD_FRAMES)")),
+            row("household.renderer", .Later("the line of the renderer is in the log and no \"Renderer:\" line is")),
+            row("household.scene_draws_vulkan", .Later("the draws in a capture of the running household (HOUSEHOLD_DRAWS)")),
+            row("household.scene_draws_d3d12", .Later("the draws in a capture of the running household (HOUSEHOLD_DRAWS)")),
+            row("household.scene_picture", .Later("the picture rule on that capture")),
+            row("household.settings_loaded", .Later("the log shows the 5 start values (aspect auto, ultrawide false, hdr on, 250, 600)")),
+            row("household.hdr_no_effect_vulkan", .Later("the log says \"vulkan: hdr = on has no effect\"")),
+            row("household.start_box", .Later("the first household picture fills 1280x720 (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("household.panel_rows", .Later("the panel draws Aspect ratio, Ultrawide, HDR, Paper white, Peak brightness, and the log says the Ultrawide and HDR rows")),
+            row("household.hdr_row_vulkan", .Later("the HDR row says \"HDR is off: the hdr setting needs the Direct3D 12 renderer.\"")),
+            row("household.panel_picture_vulkan", .Later("a capture of the window with the panel exists")),
+            row("household.display_changes", .Later("17 changes, each with the window size and the box (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("household.saved_toml", .Later("7 values after Save in Vulkan, 3 in Direct3D 12, with their types")),
+            row("household.no_trap", .Later("the game is alive and the log has no crash line at the end of the rows")),
+            row("household.frames_log_complete", .Later("the walk log says when play began and the log has late frame lines")),
+            row("household.frames_menus", .Later("the late frames in any 60 (MENUS_LATE_IN_60)")),
+            row("household.frames_loading", .Later("the late frames in any 60 and the longest one (LOADING_LATE_IN_60, LOADING_LONG_MS)")),
+            row("household.frames_play", .Later("the late frames in any 60 and in all, and the longest one (PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS)")),
+            row("household.waits_vulkan", .Later("the waits from the load to the end of the settled frames (WAITS, HOUSEHOLD_FRAMES)")),
+            values.Row { id: "household.hdr_move", judge: .Later("the window can be moved to the HDR display"), may_skip: .Some(.NoHdrDisplay) },
+            row("household.before_panel", .Later("the window picture before the panel opens does not look like the panel")),
+            values.Row { id: "household.hdr_log_lines", judge: .Later("6 steps on an HDR display, each with its swap chain line and white level"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "household.hdr_row_says", judge: .Later("the HDR row says the state after each of the 4 steps with a picture"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "household.hdr_pictures", judge: .Later("4 window pictures show the panel: dark, and the middle in one colour (PANEL_ONE_COLOUR)"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "household.hdr_on_sdr_display", judge: .Later("without an HDR display: 3 steps, white at 80 nits, \"forced on\""), may_skip: .Some(.HasHdrDisplay) },
+            row("household.cursor", .Later("the cursor shows only while the panel is open, in time after each command (CURSOR_S)")),
+            row("household.icon_line", .Later("the log says \"icon: title image 128x128\"")),
+            row("household.window_icons", .Later("the window has a small and a big icon")),
+            row("household.quit_log", .Later("the log has \"Exit (0)\" after the panel command quit")),
+            row("household.quit_code_and_time", .Later("exit code 0, in time (QUIT_S)")),
+        ]
+    },
+    values.Check {
+        mode: .Launcher
+        rows: [
+            row("launcher.skin_files", .Later("launcher/skin.rcss exists, and launcher/ holds only .rcss, .ttf, .otf, .txt")),
+            row("launcher.muted", .Later("the log says XBE_MUTE in the time of the script (LAUNCHER_SCRIPT_S)")),
+            row("launcher.opens", .Later("a start without settings.toml logs \"launcher: open,\"")),
+            row("launcher.script", .Later("all 70 expect lines pass, and \"finished with 0 failures\"")),
+            row("launcher.script_time", .Later("the script ends in time (LAUNCHER_SCRIPT_S)")),
+            row("launcher.rmlui_quiet", .Later("no \"launcher: rmlui:\" line")),
+            row("launcher.pictures_exist", .Later("7 pictures")),
+            row("launcher.disc_look", .Later("the part of the home page that changes without the disc, same size (DISC_LOOK_PART)")),
+            row("launcher.play_line", .Later("a log line ends with \"launcher: PLAY\"")),
+            row("launcher.saved_toml", .Later("9 values in settings.toml after PLAY")),
+            row("launcher.saved_disc", .Later("disc in settings.toml is the assets folder of the stage")),
+            row("launcher.walk_main_menu", .Later("title within 120 s, main_menu within 30 s")),
+            row("launcher.menu_picture", .Later("the picture rule on the main menu")),
+            row("launcher.no_trap", .Later("no crash line during the walk")),
+        ]
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("speed.walk", .Later("each state of NEW_GAME and FIRST_MESSAGE within its seconds")),
+            row("speed.morning", .Later("the first message at 6 AM within 300 s")),
+            row("speed.limits_saved", .Later("after each change settings.toml has that fps_cap and vsync false")),
+            row("speed.hud_rate", .Later("at 7 limits near the rate at 60 fps (HUD_RATE)")),
+            row("speed.game_speed", .Later("at 7 limits each interval, the first one left out (GAME_SPEED)")),
+            row("speed.sound_rate", .Later("at 7 limits near min(fps, 60) (SOUND_RATE)")),
+            row("speed.trip_walk", .Later("each state of TO_TRIP and TO_DESTINATION within its seconds, arrival within 14400 frames")),
+            row("speed.trip_camera", .Later("ticks per second at 60 and at 240 (TRIP_CAMERA_RATE)")),
+            row("speed.arrival_gap", .Later("the gap at the arrival, at 240 only (ARRIVAL_GAP)")),
+        ]
+    },
+    values.Check {
+        mode: .Perf
+        rows: [
+            row("perf.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
+            row("perf.needs_save", .Later("no hard disk with a save: FAIL")),
+            row("perf.walk", .Later("each state of SAVED_GAME and FIRST_MESSAGE")),
+            row("perf.walk_picture", .Later("the picture rule at the message")),
+            row("perf.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            row("perf.min_draws", .Later("the draws in each of the 30 seconds (HOUSEHOLD_DRAWS)")),
+            row("perf.draws_steady", .Later("the draws of the seconds hold still (STILL_DRAWS)")),
+            values.Row { id: "perf.draws_option", judge: .Later("--draws N: the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("perf.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("perf.walk_done_first", .Later("the walk ended before the first measured second")),
+            row("perf.no_capture", .Later("no capture from 1.5 s before the first measured second to the last")),
+            row("perf.end_frame", .Later("the frame after the measurement is a picture, shows the message and has the draws of the household (HOUSEHOLD_DRAWS)")),
+        ]
+    },
+    values.Check {
+        mode: .Ab
+        rows: [
+            row("ab.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
+            row("ab.needs_save", .Later("no hard disk with a save: FAIL")),
+            row("ab.walk", .Later("each state of SAVED_GAME and FIRST_MESSAGE")),
+            row("ab.walk_picture", .Later("the picture rule at the message")),
+            row("ab.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            row("ab.scene_held", .Later("the household, and all seconds hold still (HOUSEHOLD_DRAWS, STILL_DRAWS)")),
+            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("ab.no_capture", .Later("no capture in a measured second (1.5 s before each window)")),
+            row("ab.switch_logged", .Later("the log shows each change of the switches within 10 s")),
+            values.Row { id: "ab.draws_near", judge: .Later("--draws N: the first capture and the median near N (DRAWS_FROM_REFERENCE_WINDOWS_AB)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            values.Row { id: "ab.scaled_medians", judge: .Later("medians of state and draw scaled to N draws"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("ab.last_frame", .Later("the last frame is a picture of the household, by its draw and clear lines (HOUSEHOLD_DRAWS)")),
+            values.Row { id: "ab.still_pixels", judge: .Later("--still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
+            values.Row { id: "ab.still_draw_lines", judge: .Later("--still: 0 changed draw lines"), may_skip: .Some(.OptionNotGiven("--still")) },
+        ]
+    },
+]
+
+pub const CHECKS_ON_WINDOWS_WITH_A_NAMED_RENDERER: Vec<values.Row> = [
+    row("household.named_walk", .Later("the walk of NEW_GAME and FIRST_MESSAGE in the named renderer")),
+    row("household.named_picture", .Later("the picture rule")),
+    row("household.named_scene", .Later("the draws and the picture rule on a capture (HOUSEHOLD_DRAWS)")),
+    row("household.named_renderer", .Later("the line \"D3D11 adapter:\" and no \"Renderer:\" line")),
+]

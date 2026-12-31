@@ -1,0 +1,160 @@
+namespace game
+
+const TO_TITLE: values.Step = .Press { button: .Start, until: "title", again: s(22.0 / 60.0), limit: s(120.0) }
+
+pub const NEW_FAMILY: values.Walk = values.Walk {
+    name: "new_family"
+    counts: true
+    steps: [
+        TO_TITLE,
+        .Press { button: .Start, until: "main_menu", again: s(1.5), limit: s(30.0) },
+        .Press { button: .A, until: "save_select", again: s(1.5), limit: s(30.0) },
+        .Press { button: .A, until: "name_keyboard", again: s(2.5), limit: s(50.0) },
+        .Press { button: .A, until: "cas", again: s(1.5), limit: s(30.0) },
+        .Wait { until: "cas_ready", limit: s(10.0) },
+        .Tap { button: .Right, times: 3 },
+        .Press { button: .A, until: "question", again: s(1.5), limit: s(30.0) },
+        .Mark { name: "load" },
+        .Press { button: .A, until: "household_loaded", again: s(2.5), limit: s(100.0) },
+        .Wait { until: "no_overlay", limit: s(10.0) },
+        .Wait { until: "live_dialogue", limit: s(120.0) },
+        .Delay { time: s(1.0) },
+    ]
+}
+
+pub const SAVED_FAMILY: values.Walk = values.Walk {
+    name: "saved_family"
+    counts: true
+    steps: [
+        TO_TITLE,
+        .Press { button: .Start, until: "main_menu", again: s(1.5), limit: s(30.0) },
+        .Mark { name: "load" },
+        .Press { button: .A, until: "household_loaded", again: s(2.5), limit: s(100.0) },
+        .Wait { until: "no_overlay", limit: s(10.0) },
+        .Wait { until: "live_dialogue", limit: s(120.0) },
+        .Delay { time: s(1.0) },
+    ]
+}
+
+pub const CLOSE_MESSAGE: values.Walk = values.Walk {
+    name: "close_message"
+    steps: [
+        .Mark { name: "closed" },
+        .Tap { button: .A, times: 1 },
+        .HoldNoButton { time: values.Frames { count: 1200 } },
+        .Mark { name: "end" },
+    ]
+}
+
+pub const TO_MORNING: values.Walk = values.Walk {
+    name: "morning"
+    steps: [.CloseMessages { message: "live_dialogue", until: [values.MemoryTest { number: HUD_HOUR, is: .Equal(6) }], limit: s(300.0) }]
+}
+
+const TO_TRIP: values.Walk = values.Walk {
+    name: "trip"
+    steps: [
+        .Press { button: .Start, until: "pause_menu", again: s(2.5), limit: s(30.0) },
+        .Delay { time: s(3.0) },
+        .Tap { button: .Left, times: 1 },
+        .Delay { time: s(1.0) },
+        .Press { button: .A, until: "quit_question", again: s(2.5), limit: s(30.0) },
+        .Delay { time: s(3.0) },
+        .Press { button: .A, until: "main_menu", again: s(30.0), limit: s(120.0) },
+        .Delay { time: s(5.0) },
+        .Tap { button: .Down, times: 1 },
+        .Delay { time: s(1.0) },
+        .Tap { button: .Down, times: 1 },
+        .Delay { time: s(1.0) },
+        .Press { button: .A, until: "free_play_select", again: s(2.5), limit: s(30.0) },
+        .Delay { time: s(3.0) },
+        .Press { button: .A, until: "vehicle_trip", again: s(10.0), limit: s(100.0) },
+    ]
+}
+
+const TO_DESTINATION: values.Walk = values.Walk {
+    name: "destination"
+    steps: [.Press { button: .A, until: "trip_destination", again: s(10.0), limit: s(100.0) }]
+}
+
+const HUD_HOUR: values.GuestNumber = values.GuestNumber { kind: .U16, base: 0x3DCE94, offsets: [0x420] }
+
+pub const SPEED: values.Speed = values.Speed {
+    caps: [
+        cap(60, "60", .FramesPerSecond(60)), cap(30, "30", .FramesPerSecond(30)), cap(120, "120", .FramesPerSecond(120)),
+        cap(144, "144", .FramesPerSecond(144)), cap(240, "240", .FramesPerSecond(240)), cap(1, "display", .OfTheDisplay), cap(0, "unlimited", .NoLimit),
+    ]
+    hud: .Waited { hour: HUD_HOUR, minute: values.GuestNumber { kind: .U16, base: 0x3DCE94, offsets: [0x42A] } }
+    hud_runs: s(40.0)
+    hud_within: s(90.0)
+    hud_stands_still: s(3.0)
+    message: .State("live_dialogue")
+    sound: values.GuestNumber { kind: .U32, base: 0x3DFDC0, offsets: [0x14] }
+    averages: .Medians
+    applied: .SettingsFile
+    trip: .Some(values.Trip {
+        walk: TO_TRIP
+        caps: [60, 240]
+        shot: values.GuestNumber { kind: .U32, base: 0x321810 }
+        shot_from: 66
+        shots: 5
+        shot_within: values.Frames { count: 7200 }
+        destination: TO_DESTINATION
+        arrived: "vehicle_arrived"
+        arrives_within: values.Frames { count: 14400 }
+        braking_distance: values.GuestNumber { kind: .F32, base: 0x309A04 }
+        braking_part_left: values.GuestNumber { kind: .F32, base: 0x321824 }
+    })
+}
+
+const OVERLAY_IS_CLOSED: values.MemoryTest = values.MemoryTest { number: values.GuestNumber { kind: .U32, base: 0x322E8C }, is: .Equal(0) }
+
+pub const CAMERA: values.Camera = values.Camera {
+    caps: []
+    ready: [values.MemoryTest { number: values.GuestNumber { kind: .U32, base: 0x310C54 }, is: .Not(0) }]
+    distance: values.GuestNumber { kind: .F32, base: 0x310C54, offsets: [0x130, 0x3A0] }
+    nearest: values.GuestNumber { kind: .F32, base: 0x308984 }
+    yaw: values.GuestNumber { kind: .F32, base: 0x310C54, offsets: [0x130, 0x3A4] }
+    free: [OVERLAY_IS_CLOSED]
+    target: .None
+    menu_is_open: [values.MemoryTest { number: values.GuestNumber { kind: .U32, base: 0x322E8C }, is: .Not(0) }]
+    menu: .Changes { number: values.GuestNumber { kind: .F32, base: 0x310C28, offsets: [0x328] }, button: .Right }
+    zoom: s(0.12)
+    turn: s(0.5)
+    menu_time: s(2.0)
+    holds: 5
+    neutral: .Frames(values.Frames { count: 4 })
+}
+
+pub const RUN: values.Run = values.Run {
+    stop: values.PerSystem { macos: .Terminate(s(4.0)), linux: .Terminate(s(4.0)), windows: .CloseWindow(s(8.0)) }
+    crash_words: values.PerSystem {
+        macos: r"guest trap|signal \d+|failed to start|could not reserve"
+        linux: r"guest trap|signal \d+|failed to start|could not reserve"
+        windows: "guest trap|unhandled exception|failed to start|could not reserve"
+    }
+    taken_out: values.PerSystem { macos: .Names(SWITCHES), linux: .Names(SWITCHES), windows: .EveryXbeAnd(["SIMSBO_AUTOSTART", "SIMSBO_STEP"]) }
+    shader_cache: values.PerSystem { macos: .OfTheBuild, linux: .OfTheBuild, windows: .OfTheBuild }
+    kept_captures: values.PerSystem { macos: .Last(12), linux: .Last(12), windows: .Last(12) }
+    log: values.PerSystem { macos: .Output("run.log"), linux: .Output("run.log"), windows: .Written("logs/simsbo.log") }
+    icon_lines: values.PerSystem { macos: [ICON], linux: [ICON, NO_ICON_PROTOCOL], windows: [ICON] }
+    pace: values.Pace {
+        connect: s(BRIDGE_S.value)
+        press: values.Frames { count: 8 }
+        gap_after_tap: s(0.25)
+        slice_after_press: values.Frames { count: 60 }
+        slice_in_wait: values.Frames { count: 60 }
+        cuts_last_slice_to_the_limit: true
+    }
+}
+
+const SWITCHES: Vec<str> = [
+    "SIMSBO_AUTOSTART", "SIMSBO_STEP", "XBE_VK_DEBUG", "XBE_VK_DEBUG_DRAW", "XBE_VIRTUAL_PAD", "XBE_VIRTUAL_PAD2",
+    "XBE_NO_STATE_DIRTY", "XBE_NO_DRAW_REUSE", "XBE_STATE_VERIFY",
+]
+const ICON: str = "icon: title image 128x128"
+const NO_ICON_PROTOCOL: str = "icon: none, wayland: cannot set icon; required xdg_toplevel_icon_v1 protocol not supported"
+
+priv fn s(count: f64) -> values.Seconds { values.Seconds { count } }
+
+priv fn cap(setting: u64, label: str, rate: values.CapRate) -> values.Cap { values.Cap { setting, label: label.clone(), rate } }

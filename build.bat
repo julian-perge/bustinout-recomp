@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "ERRORLEVEL="
 set "GAME_EXE=SimsBustinOut"
 set "GAME_TITLE=The Sims: Bustin' Out"
 

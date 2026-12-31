@@ -59,14 +59,14 @@ pub const LATE_FRAME_SPAN: values.Limit = values.Limit {
 pub const WAITS: values.Limit = values.Limit {
     value: 0.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "draws that wait for their pipeline, from the load of the household to the end of its frames, in Vulkan"
 }
 
 pub const HOUSEHOLD_FRAMES: values.Limit = values.Limit {
     value: 1200.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "frames that the household runs after its first message closed"
 }
 
@@ -80,91 +80,91 @@ pub const HOUSEHOLD_DRAWS: values.Limit = values.Limit {
 pub const TITLE_DRAWS: values.Limit = values.Limit {
     value: 25.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "draws in a frame of the movie or the title, on Windows"
 }
 
 pub const LIT_PART: values.Limit = values.Limit {
-    value: 0.5
+    value: 0.6
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part of the pixels of a picture with luma above 24"
 }
 
 pub const MEAN_LUMA: values.Limit = values.Limit {
-    value: 20.0
+    value: 40.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "mean luma of a picture"
 }
 
 pub const COLOURS: values.Limit = values.Limit {
-    value: 1000.0
+    value: 4000.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "colours in a picture"
 }
 
 pub const PANEL_ONE_COLOUR: values.Limit = values.Limit {
     value: 0.6
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Keep 0.60" }
     limits: "part of the middle of the panel picture that has one colour, on Windows"
 }
 
 pub const STILL_PIXELS: values.Limit = values.Limit {
-    value: 0.02
+    value: 0.005
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part of the pixels that differ from the first frame of a scene that holds still"
 }
 
 pub const STILL_DRAWS: values.Limit = values.Limit {
-    value: 0.02
+    value: 0.005
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part by which the draws change in a scene that holds still"
 }
 
 pub const DRAWS_FROM_REFERENCE: values.Limit = values.Limit {
     value: 0.01
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part by which the draws are away from --draws, in perf on Windows and in ab on macOS"
 }
 
 pub const DRAWS_FROM_REFERENCE_WINDOWS_AB: values.Limit = values.Limit {
     value: 0.2
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part by which the draws are away from --draws, in ab on Windows, which scales the medians"
 }
 
 pub const STEADY_MS: values.Limit = values.Limit {
     value: 0.2
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "milliseconds between the medians of two windows on macOS, or STEADY_PART when that is more"
 }
 
 pub const STEADY_PART: values.Limit = values.Limit {
     value: 0.15
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part of the lower median between two windows on macOS, or STEADY_MS when that is more"
 }
 
 pub const DISC_LOOK_PART: values.Limit = values.Limit {
-    value: 0.25
+    value: 0.9
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "part of the home page of the launcher that changes with the disc"
 }
 
 pub const LAUNCHER_SCRIPT_S: values.Limit = values.Limit {
-    value: 240.0
+    value: 120.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "seconds of the launcher script"
 }
 
@@ -175,6 +175,48 @@ pub const CURSOR_S: values.Limit = values.Limit {
     limits: "seconds until the mouse cursor changes"
 }
 
+pub const BRIDGE_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "seconds from the start of the game to the first answer of its bridge"
+}
+
+pub const PANEL_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "seconds until the game takes a command of the settings panel"
+}
+
+pub const PANEL_PICTURE_S: values.Limit = values.Limit {
+    value: 15.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "seconds from the open settings panel to its picture"
+}
+
+pub const CAMERA_FRAMES: values.Limit = values.Limit {
+    value: 1.0
+    direction: .Within
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "frames of the slower run by which the zoom and the turn of the camera differ from the ones at 60 fps"
+}
+
+pub const MENU_MOVES: values.Limit = values.Limit {
+    value: 1.0
+    direction: .Within
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "moves of the pause menu away from the ones at 60 fps"
+}
+
+pub const MENU_HOLD_S: values.Limit = values.Limit {
+    value: 2.1
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
+    limits: "seconds for which RIGHT is held in the pause menu"
+}
+
 pub const QUIT_S: values.Limit = values.Limit {
     value: 8.0
     direction: .AtMost
@@ -183,16 +225,16 @@ pub const QUIT_S: values.Limit = values.Limit {
 }
 
 pub const HUD_RATE: values.Limit = values.Limit {
-    value: 0.05
+    value: 0.01
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Tighten to 1%" }
     limits: "part by which the HUD clock is away from its rate at 60 fps"
 }
 
 pub const GAME_SPEED: values.Limit = values.Limit {
     value: 0.01
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Accept 0.99 to 1.01" }
     limits: "game seconds per second, away from 1"
 }
 
@@ -220,27 +262,62 @@ pub const ARRIVAL_GAP: values.Limit = values.Limit {
 pub const EXECUTABLE_BYTES: values.Limit = values.Limit {
     value: 16000000.0
     direction: .Below
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "bytes of the executable without the code of the game"
 }
 
 pub const MACOS_FLOOR: values.Limit = values.Limit {
     value: 12.0
-    direction: .AtMost
-    accepted: .NotAccepted
+    direction: .Exactly
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "oldest macOS that the executable asks for"
 }
 
 pub const WALKS_ON_MACOS: values.Limit = values.Limit {
     value: 2.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Accept 2, and 1 on Linux" }
     limits: "walks into the household in one round on macOS"
 }
 
 pub const WALKS_ON_WINDOWS: values.Limit = values.Limit {
     value: 2.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Accept 2, and 1 on Linux" }
     limits: "walks into the household in one round on Windows"
+}
+
+pub const WALKS_ON_LINUX: values.Limit = values.Limit {
+    value: 1.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "Accept 2, and 1 on Linux" }
+    limits: "walks into the household in one `check all` on Linux"
+}
+
+pub const BOX_OFFSET_PX: values.Limit = values.Limit {
+    value: 1.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
+    limits: "pixels by which the picture starts after its expected box"
+}
+
+pub const BOX_SMALLER_PX: values.Limit = values.Limit {
+    value: 1.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
+    limits: "pixels by which the picture is smaller than its expected box"
+}
+
+pub const LAUNCHER_COLOURS: values.Limit = values.Limit {
+    value: 1500.0
+    direction: .AtLeast
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "both" }
+    limits: "colours in the picture of a page of the launcher"
+}
+
+pub const CAP_RATE: values.Limit = values.Limit {
+    value: 0.01
+    direction: .Within
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "1% is fine" }
+    limits: "part by which the game is away from the frame limits 30, 60, 120, 144 and 240"
 }

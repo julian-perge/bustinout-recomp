@@ -2,8 +2,15 @@ namespace game
 
 const LIMITS: str = "tools/game/limits.blood"
 const VALUES: str = "tools/game/values.blood"
+const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteria_macos.blood", "tools/game/criteria_windows.blood", "tools/game/walks.blood"]
+const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
+const JUDGE_OF_NO_SCRIPT: str = ".CapRate("
+const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
+const READ_BY_NOTHING: Vec<str> = ["LAUNCHER_COLOURS"]
+
+priv struct Files { limits: str, facts: str, tables: str, scripts: Vec<(str, str)> }
 
 priv fn names(limits: str) -> Vec<str> {
     let out: Vec<str> = []
@@ -15,32 +22,89 @@ priv fn names(limits: str) -> Vec<str> {
     out
 }
 
-priv fn stands_in_a_fact(name: str, facts: str) -> bool {
-    for line in facts.lines() {
-        if !line.trim().starts_with("//") && line.contains(" $name.value)") { return true }
+priv fn is_code(line: str) -> bool { !line.trim().starts_with("//") }
+
+priv fn has_word(line: str, word: str) -> bool {
+    let words = line.clone()
+    for between in ["(", ")", "[", "]", ",", ".", "\""] { words = words.replace(between, " ") }
+    words.split(" ").contains(word)
+}
+
+priv fn Files.has_fact(f: Files, name: str) -> bool { [is_code(line) && line.contains(" $name.value)") for line in f.facts.lines()].contains(true) }
+
+priv fn Files.uses(f: Files, name: str) -> Vec<str> { [line.trim() for line in f.tables.lines() if is_code(line) && has_word(line, name)] }
+
+priv fn Files.only_a_new_judge_reads(f: Files, name: str) -> bool {
+    let uses = f.uses(name)
+    !uses.is_empty() && ![line.contains("$JUDGE_OF_NO_SCRIPT$name)") for line in uses].contains(false)
+}
+
+priv fn Files.counts_walks_that_no_script_counts(f: Files, name: str) -> bool {
+    for line in f.facts.lines() {
+        if !is_code(line) || !line.trim().starts_with("walks_per_round: ") { continue }
+        for (system, script) in f.scripts { if line.contains("$system: .Some($name)") { return f.uses(name).is_empty() && !script.contains(SCRIPT_COUNTS_WALKS) } }
     }
     false
 }
 
-priv fn not_compared(limits: str, facts: str) -> Vec<str> {
-    let names = names(limits)
+priv fn Files.not_compared(f: Files, read_by_nothing: Vec<str>) -> Vec<str> {
+    let names = names(f.limits)
     if names.is_empty() { return ["$LIMITS has no limit"] }
-    ["the limit $name stands in no fact of $VALUES" for name in names if !stands_in_a_fact(name, facts)]
+    let wrong = [
+        "the limit $name stands in no fact of $VALUES" for name in names
+        if !f.has_fact(name) && !f.only_a_new_judge_reads(name) && !f.counts_walks_that_no_script_counts(name) && !read_by_nothing.contains(name)
+    ]
+    for name in read_by_nothing {
+        if !names.contains(name) { wrong.push("READ_BY_NOTHING names $name, which is no limit") }
+        if f.has_fact(name) { wrong.push("READ_BY_NOTHING names $name, which stands in a fact of $VALUES") }
+        for line in f.uses(name) { wrong.push("READ_BY_NOTHING names $name, which a table reads: $line") }
+    }
+    wrong
 }
 
-test "recomp facts compares each limit with a script" {
+test "recomp facts compares each limit with a script, but for a judge that no script has" {
     provide { std.sys.SystemFs } {
-        let wrong = not_compared(std.sys.Fs.read_text(LIMITS)?, std.sys.Fs.read_text(VALUES)?)
-        assert std.text.join(wrong, "\n") == ""
+        let tables = std.text.join([std.sys.Fs.read_text(file)? for file in TABLES], "\n")
+        let scripts = [(system.clone(), if std.sys.Fs.exists(file)? { std.sys.Fs.read_text(file)? } else { "" }) for (system, file) in SCRIPTS]
+        let files = Files { limits: std.sys.Fs.read_text(LIMITS)?, facts: std.sys.Fs.read_text(VALUES)?, tables, scripts }
+        assert std.text.join(files.not_compared(READ_BY_NOTHING), "\n") == ""
     }
 }
+
+priv fn files(name: str, facts: str, tables: str, script: str) -> Files {
+    Files { limits: "pub const $name: values.Limit = 0\n", facts: facts.clone(), tables: tables.clone(), scripts: [("linux", script.clone())] }
+}
+
+priv fn without_a_fact(limits: str, facts: str) -> Vec<str> { Files { limits: limits.clone(), facts: facts.clone(), tables: "", scripts: [] }.not_compared([]) }
 
 test "a limit without a fact is named" {
     let limits = "pub const WAITS: values.Limit = 0\npub const MAX_WAITS: values.Limit = 1\n"
     let both = "        number(A, (\"a\", \"b\"), WAITS.value),\n        number(A, (\"a\", \"b\"), 1.0 - MAX_WAITS.value),\n"
     let missing = "the limit WAITS stands in no fact of $VALUES"
-    assert not_compared(limits, both) == []
-    assert not_compared(limits, both.replace(" WAITS.value", " 0.0")) == [missing.clone()]
-    assert not_compared(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS")) == [missing]
-    assert not_compared("", both) == ["$LIMITS has no limit"]
+    assert without_a_fact(limits, both) == []
+    assert without_a_fact(limits, both.replace(" WAITS.value", " 0.0")) == [missing.clone()]
+    assert without_a_fact(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS")) == [missing]
+    assert without_a_fact("", both) == ["$LIMITS has no limit"]
+}
+
+test "a limit needs no fact only when all that reads it is new" {
+    let hold = "    row(\"camera.menu_hold_time\", .Speed(.MenuHoldTime(HOLD))),\n"
+    let cap = "    row(\"speed.cap_rate\", .Speed(.CapRate(HOLD))),\n"
+    let missing = ["the limit HOLD stands in no fact of $VALUES"]
+    assert files("HOLD", "", cap, "").not_compared([]) == []
+    assert files("HOLD", "", hold, "").not_compared([]) == missing
+    assert files("HOLD", "", "$cap$hold", "").not_compared([]) == missing
+    assert files("HOLD", "", "// $cap", "").not_compared([]) == missing
+    let walks = "    walks_per_round: values.PerSystem { linux: .Some(HOLD) }\n"
+    assert files("HOLD", walks, "", "").not_compared([]) == []
+    assert files("HOLD", walks, "", "if [ \"$$walks\" -gt 2 ]; then").not_compared([]) == missing
+    assert files("HOLD", walks, hold, "").not_compared([]) == missing
+}
+
+test "a limit that nothing reads is no way around a fact" {
+    let hold = "row(\"camera.menu_hold_time\", .Speed(.MenuHoldTime(HOLD))),"
+    assert files("HOLD", "", "", "").not_compared(["HOLD"]) == []
+    assert files("HOLD", "", hold, "").not_compared(["HOLD"]) == ["READ_BY_NOTHING names HOLD, which a table reads: $hold"]
+    assert files("HOLD", "number(A, (\"a\", \"b\"), HOLD.value),", "", "").not_compared(["HOLD"]) == ["READ_BY_NOTHING names HOLD, which stands in a fact of $VALUES"]
+    assert files("HOLD", "", "", "").not_compared(["HOLD", "OLD"]) == ["READ_BY_NOTHING names OLD, which is no limit"]
 }

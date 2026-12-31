@@ -547,6 +547,8 @@ def client() -> Path:
         except FileNotFoundError:
             raise WalkError("blood is not on PATH") from None
         if done.returncode != 0:
+            if os.name == "nt" and "errno 13" in done.stderr:
+                raise WalkError(f"{out} cannot be built, because another check runs it")
             raise WalkError(f"{' '.join(command)} failed: {done.stderr.strip()}")
     return out
 
@@ -817,7 +819,7 @@ def check_rates(
         fps = statistics.median(float(m[2]) for m in samples)
         console_fps = min(fps, 60)
         ok = (
-            0.95 * baseline <= rate <= 1.05 * baseline
+            0.99 * baseline <= rate <= 1.01 * baseline
             and all(0.99 <= s <= 1.01 for s in speeds)
             # https://github.com/julian-perge/bustinout-recomp/issues/176
             and 0.95 * console_fps <= sound <= 1.05 * console_fps
