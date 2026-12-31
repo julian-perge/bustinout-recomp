@@ -71,8 +71,9 @@ workload and "C++ CMake tools for Windows"):
 
 `build.bat` takes the clang of Visual Studio, else the first `clang++` on `PATH` for `x86_64-pc-windows-msvc`.
 It names the compiler, or offers to install one, configures the `release` preset, then recompiles the XBE and builds
-`SimsBustinOut.exe` into `out/build/release`. `release.bat` packs that exe with the
-README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into `SimsBustinOut.zip`.
+`SimsBustinOut.exe` into `out/build/release`. `blood run recomp.main -- release pack windows` packs
+that exe with the README, the SDK's `THIRD_PARTY.txt`, the `compiler` folder and an empty `assets/`
+folder into `SimsBustinOut.zip`.
 
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target) has the commands.
@@ -92,8 +93,8 @@ pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
 
 In that shell `build.sh` takes the `mingw-release` preset and builds `SimsBustinOut.exe` into
 `out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
-the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
-`SimsBustinOut-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+the C++ runtime statically and imports only DLLs of Windows. `blood run recomp.main -- release pack mingw`
+packs `SimsBustinOut-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
 `assets/` folder and the `compiler` folder, without `SimsBustinOut.dll`. The compiler folder
 holds `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB
 unpacked, most of it libLLVM), and the first start builds the game code with them. The zip needs
@@ -112,8 +113,8 @@ Vulkan and SDL3, no Wine:
 `build.sh` takes the `linux-release` preset and builds `SimsBustinOut` into
 `out/build/linux-release`. Pass a preset name to override it, for example
 `./build.sh linux-debug`. You need clang, cmake and ninja on `PATH`, plus SDL3 and the Vulkan
-headers and loader of your distribution. `./release.sh` packs the binary with the README, the
-SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only `PUT_YOUR_GAME_HERE.txt` into
+headers and loader of your distribution. `blood run recomp.main -- release pack linux` packs the binary
+with the README, the SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only `PUT_YOUR_GAME_HERE.txt` into
 `SimsBustinOut-linux-x64.tar.zst`.
 The build also makes `SimsBustinOut.so`, the game's translated code. The tarball leaves it out
 and carries the `compiler` folder, with `clang` and `ld.lld` of LLVM's Linux release, and the
@@ -131,8 +132,8 @@ brew install cmake ninja vulkan-loader vulkan-headers molten-vk
 On macOS `build.sh` takes the `macos-release` preset and builds `SimsBustinOut` and
 `SimsBustinOut.dylib` into `out/build/macos-release`. clang comes from the Xcode command line
 tools. CMake downloads and builds SDL3 and glslang itself, and links both statically. Start the
-game with `./out/build/macos-release/SimsBustinOut`. `./release.sh macos <tag>` packs
-`SimsBustinOut-<tag>-macos-arm64.zip`: the app with its own compiler and MoltenVK, without the
+game with `./out/build/macos-release/SimsBustinOut`.
+`blood run recomp.main -- release pack macos --tag <tag>` packs `SimsBustinOut-<tag>-macos-arm64.zip`: the app with its own compiler and MoltenVK, without the
 library. The first run builds that compiler, which takes about 10 minutes.
 [macos.md](macos.md) has the details.
 
@@ -168,22 +169,22 @@ most 0.025 units, the limit of the game's own code at 60 fps
 ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). Julian accepted that limit, and the 5% of the
 two rates above, on 2026-12-29. Without the fix the distance was 0.298 at 220 fps in one run on the Mac.
 
-### tools/check_macos.sh
+### The modes on macOS
 
-`tools/check_macos.sh [build|speed|household|pad|firststart|interrupt|update|tools|package|all]`.
-Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
+`blood run recomp.main -- check [build|speed|household|pad|firststart|interrupt|update|tools|package|ab|all]`.
+[recomp check](#recomp-check) has the exit codes, the evidence and the ledger.
+Every mode but `build` starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
 sets `skip_launcher = true` in `settings.toml` instead, which keeps the ready page of the
-first-start build. `SIMSBO_BIN` names another program for `household`, `speed` and `pad`, such as the one
-in the app of a release.
+first-start build. `--package FOLDER` or `SIMSBO_BIN` takes another program, such as the one in the app
+of a release.
 
 The modes that reach a household (`household`, `speed`, `package` and `ab`) walk there the same way.
-`tools/household_walk.py` presses buttons through the game's bridge (`XBE_BRIDGE=1`,
-`recomp bridge` of the SDK) until a named state of `tools/states.toml` holds, so no press lasts a
-set time. START skips the intro movies, and the walk waits for the first message of the
-household. `ab` loads the family that `household` saved, the other modes make one. Each walk
-writes its bridge calls to `<name>-walk.log` in the evidence folder, and a FAIL line names the
-state that did not match.
+They press buttons through the game's bridge (`XBE_BRIDGE=1`) until a named state of
+`tools/states.toml` holds, so no press lasts a set time. START skips the intro movies, and the walk
+waits for the first message of the household. `ab` loads the family that `household` saved, the other
+modes make one. `record.json` in the evidence folder holds the bridge calls of each walk, and a FAIL
+line names the step and the state that did not match.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
@@ -212,17 +213,17 @@ state that did not match.
     ([XboxXBERecomp#88](https://github.com/julian-perge/XboxXBERecomp/issues/88)).
   - The shader cache can be cold or warm: the limits are the same, and the check prints how many
     shaders the run compiled.
-  - `household-frames.txt` lists every late frame of the run with the part of the run it fell
-    in. [performance.md](performance.md#the-frame-rule-of-household) has the rule and the
-    measurements behind the numbers.
+  - The check prints the late frames of each part of the run.
+    [performance.md](performance.md#the-frame-rule-of-household) has the rule and the measurements
+    behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
     rows of the F1 panel are changed. After each change the picture in the window has the place
     and size that the settings give it (`display/`). The panel has no HDR row and names
     `fps_cap = 1` as RecompLauncher does, and Save writes the rows to `settings.toml`.
-    `display/02-panel.png` shows the panel with its Quit game button.
+    `panel.png` shows the panel with its Quit game button.
   - Mouse cursor: the `cursor` field of `recomp bridge status` is false while the panel is closed, true
-    while it is open and false after it closes. The calls go to `household-cursor.log`.
+    while it is open and false after it closes.
   - Icon: the log has the line `icon: title image 128x128`.
   - Exit: the panel command `quit` ends the game within 8 seconds, with exit code 0 and the log line
     `Exit (0)` ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what the
@@ -239,34 +240,29 @@ state that did not match.
   release is unpacked over the game. The game compiles one file again for a new build of the
   executable, and every file for a changed header.
 - `tools`: with Apple's developer tools and Homebrew hidden from it, the app of
-  `./release.sh macos` builds the game code with its own compiler and starts the game with its own
-  MoltenVK.
-- `package`: `release.py check` accepts the zip of `./release.sh macos`. Unpacked, the app opens its
-  launcher, where a script clicks through the pages. After PLAY it builds the game code and reaches a
-  loaded household. The second PLAY builds nothing, and the signature of the app is still valid.
+  `recomp release pack macos` builds the game code with its own compiler and starts the game with its
+  own MoltenVK.
+- `package`: `recomp release check` accepts the zip of `recomp release pack macos`. Unpacked, the app
+  opens its launcher, where a script clicks through the pages. After PLAY it builds the game code and
+  reaches a loaded household. The second PLAY builds nothing, and the signature of the app is still
+  valid.
+- `all`: `build`, `household`, `pad`, `firststart`, `interrupt`, `update`, `tools` and `package`. The
+  round fails when it walked into the household more than 2 times: a new criterion that needs a
+  household goes into `household`.
 
-- `all`: the modes above in this order. Each walk into the household adds a line to
-  `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household
-  more than 2 times: a new criterion that needs a household goes into `household`.
+One more mode measures and is not part of `all`. `check ab --help` lists its options, and
+`--evidence FOLDER` names its folder.
 
-One mode measures and is not part of `all`. It takes the options of
-`tools/macos_drive.py ab --help`, and `--label NAME` names its evidence files.
-
-- `ab`: the game starts on a copy of the save that `household` left in `out/check/household`
-  (`$SIMSBO_SAVE_DIR` names another stage folder), goes into the saved household and waits for
-  its first message, which stops the scene. Then the code from before the two speed-ups of
+- `ab`: the game starts on a copy of the save that `household` left, goes into the saved household and
+  waits for its first message, which stops the scene. Then the code from before the two speed-ups of
   [XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
-  them run in turns in that one game, so both draw the same frames. The medians of both go to
-  `ab-<label>.json`, with a frame from before the measurement and one from after each turn
-  (`ab-<label>-frame-<n>.png`) and the game log (`ab-<label>.log`). `--still` fails the run when
+  them run in turns in that one game, so both draw the same frames. The evidence has a frame from
+  before the measurement, one from after each turn and the game log. `--still` fails the run when
   the draw list of a later frame differs from the first, or more than 0.5 percent of its pixels
   do. `--draws N` fails it when the scene is more than 1 percent from N draws per frame (2078
   here). A run also fails when the windows of one code do not agree (their medians of `state`
   or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
   numbers.
-
-`tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
-of focus.
 
 ### tools/check_windows.sh
 
@@ -344,8 +340,8 @@ work.
 
 ### recomp check
 
-`recomp check` of the SDK runs every mode on Linux, and `build` on all three systems. The other modes
-of macOS and Windows are still in the two scripts above, and `recomp check` refuses them with exit
+`recomp check` of the SDK runs every mode on Linux and macOS, and `build` on all three systems. The
+other modes of Windows are still in the script above, and `recomp check` refuses them with exit
 code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
 
 ```
@@ -357,7 +353,8 @@ blood run recomp.main -- check all
 
 - `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
-  of the translated code. On macOS and Windows the rules are those of `build` in the two scripts.
+  of the translated code. [The modes on macOS](#the-modes-on-macos) has the rules of macOS, and on Windows
+  they are those of `build` in the script.
 - `household`, on Linux with a desktop session: the game starts on an empty hard disk and walks a new
   game into a loaded household. The frame at the first message is a picture, not a black or flat
   screen (`household.png`). Then A closes the message, and the household runs 1200 frames. The check
@@ -376,8 +373,8 @@ blood run recomp.main -- check all
   three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
 
-`check --list` prints every mode in the table of this system. On macOS and Windows that includes modes that
-still run only in the two scripts: `recomp check` refuses them with exit code 2.
+`check --list` prints every mode in the table of this system. On Windows that includes modes that
+still run only in the script: `recomp check` refuses them with exit code 2.
 
 Each criterion prints a line with the measured value and its limit, such as
 `PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with `VERDICT`. The exit
@@ -417,7 +414,7 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
 is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
-The two scripts above do not know the lock.
+The Windows script above does not know the lock.
 
 ### tools/game
 
@@ -440,9 +437,8 @@ tools in the root of this repository with Blood 0.0.28:
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. Then it runs two tests, which start no game. `tools/test_household_walk.py` tests
-the frame rule of `household`, and `tools/test_release_macos.py` tests the release tool. The script
-needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
+of each script. Then it runs `tools/test_household_walk.py`, which tests the frame rule of `household`
+and starts no game. The script needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
 script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
 ### recomp docs
@@ -463,9 +459,9 @@ GitHub has no file of the game. The build steps come from the `sdk` submodule, a
 
 ## Release
 
-`uv run tools/release/release.py publish <tag> --windows-zip <zip>` checks, packs and publishes a
+`blood run recomp.main -- release publish <tag> --windows-zip <zip>` checks, packs and publishes a
 release of this fork. No package carries translated game code: each executable builds it from
-the player's disc at the first start. The script checks each package against the lists in
+the player's disc at the first start. The tool checks each package against the lists in
 `tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
 files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
 16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc

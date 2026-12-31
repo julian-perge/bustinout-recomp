@@ -1,39 +1,39 @@
 # Releases
 
-`release.py` checks, packages and publishes a release of this fork: the macOS zip, the Linux
-tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out, and `--only`
-makes a release of one system. Run it with no argument for its usage text, which lists every option
-and every refusal.
+`recomp release` of the SDK checks, packages and publishes a release of this fork: the macOS zip, the
+Linux tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the macOS zip out, and `--only`
+makes a release of one system. `blood run recomp.main -- release --help` lists its four commands, and
+each of them has a `--help` with its options.
 
-The script needs `uv`, `git`, `gh` and `assets/default.xbe`. `package`, and a `publish` that
+The tool needs Blood 0.0.28, `git`, `gh` and `assets/default.xbe`. `build`, and a `publish` that
 builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
 the Windows zip on Linux only. The Linux tarball builds on a Linux x64 machine itself, and
-elsewhere in a podman container. `check` runs on macOS, on Linux and in the MSYS2 UCRT64
-shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the executables.
+elsewhere in a podman container. `check` runs on macOS, on Linux and on Windows. On Linux and Windows
+it needs `llvm-objdump` to read the executables.
 
 ## One release
 
 1. Merge the work into `master`. Check out `master` at `origin/master`, with no changes in the
    work tree.
 2. Build the Windows zip on Linux or in WSL, and copy `SimsBustinOut.zip` to the Mac.
-   `release.bat` on a Windows PC makes the same zip.
+   `release pack windows` on a Windows PC packs the build of `build.bat` into a zip with the same names.
 
    ```
    cmake --preset windows-cross && cmake --build --preset windows-cross
-   ./release.sh windows
+   blood run recomp.main -- release pack windows
    ```
 
 3. See what the release does, with no tag and no release. This run builds and checks the three
    packages, and prints the gh commands of the last step:
 
    ```
-   uv run tools/release/release.py publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip --dry-run
+   blood run recomp.main -- release publish v0.1.0-jp.2 --windows-zip SimsBustinOut.zip --dry-run
    ```
 
 4. Publish. The packages of step 3 are in `out/dist/v0.1.0-jp.2/`, so this run builds nothing:
 
    ```
-   uv run tools/release/release.py publish v0.1.0-jp.2
+   blood run recomp.main -- release publish v0.1.0-jp.2
    ```
 
    The text of the release is `docs/release-notes.md`. `publish` pushes no tag. It makes a draft
@@ -44,21 +44,20 @@ shell of a Windows PC. On Linux and Windows it needs `llvm-objdump` to read the 
 
 5. Send or update [the listing](#the-listing-on-recomplauncher).
 
-Step 3 starts the game several times for `tools/check_macos.sh all`, and it builds the Linux
-tarball in an emulated amd64 container, which is the slow part. To skip the emulation, build the
-tarball in the same image on a Linux x64 machine
-([the commands](#on-another-linux-than-ubuntu-2204)), and pass it with
-`--linux-tar SimsBustinOut-linux-x64.tar.zst`.
+Step 3 runs the modes of `recomp check` that have not passed on this commit, and always `tools`,
+`package` and `firststart`. It builds the Linux tarball in an emulated amd64 container, which is the slow
+part. To skip the emulation, build the tarball on a Linux x64 machine with Ubuntu 22.04
+(`release build <tag> --only linux`), and pass it with `--linux-tar <file>`.
 
 ## A release on Linux
 
-With `--no-macos`, `package` and `publish` run on a Linux x64 machine. They build the Linux
+With `--no-macos`, `build` and `publish` run on a Linux x64 machine. They build the Linux
 tarball and the Windows zip there, so that machine needs the tools of `Containerfile.linux` and of
 `sdk/tools/windows-cross/Containerfile`, on Ubuntu 22.04 (see the floor below). The self-hosted
 runner of the release workflow is such a machine. A release from there has no macOS zip:
 
 ```
-uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --dry-run
+blood run recomp.main -- release publish v0.1.0-jp.2 --no-macos --dry-run
 ```
 
 The release workflow builds the two packages at the same time, in one job each, with
@@ -66,14 +65,14 @@ The release workflow builds the two packages at the same time, in one job each, 
 nothing:
 
 ```
-uv run tools/release/release.py package v0.1.0-jp.2 --only linux
-uv run tools/release/release.py package v0.1.0-jp.2 --only windows
-uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos --draft \
+blood run recomp.main -- release build v0.1.0-jp.2 --only linux
+blood run recomp.main -- release build v0.1.0-jp.2 --only windows
+blood run recomp.main -- release publish v0.1.0-jp.2 --no-macos --draft \
     --linux-tar SimsBustinOut-v0.1.0-jp.2-linux-x64.tar.zst \
     --windows-zip SimsBustinOut-v0.1.0-jp.2-windows-x64.zip
 ```
 
-`--macos-zip` takes a zip that `./release.sh macos <tag>` made on a Mac after `tools/check_macos.sh all`
+`--macos-zip` takes a zip that `release pack macos --tag <tag>` made on a Mac after `recomp check all`
 passed there, so a release made on Linux can carry the macOS zip too.
 
 `publish --only linux` or `--only windows` makes a release of that one system. It holds the package
@@ -81,51 +80,46 @@ and a `SHA256SUMS.txt` for it alone.
 
 ### On another Linux than Ubuntu 22.04
 
-Build both packages in their images with podman, and give the files to `publish`. A tarball built
-outside its image can ask for a newer glibc than the floor below, and then `check` refuses it.
+`release build` compiles the Linux tarball with the libraries of that machine. Such a tarball can ask for
+a newer glibc than the floor below, and then `check` refuses it. Build the tarball on Ubuntu 22.04, or on
+a Mac: there `release build` uses the image of `Containerfile.linux`. The volume `recomp-llvm` keeps the
+compiler that the SDK downloads, so the next run does not download 1.2 GB again.
+
+The Windows zip builds in its image on any Linux, and `release pack windows` packs that build:
 
 ```
-podman build --platform linux/amd64 -t localhost/recomp-release-linux:2 \
-    -f tools/release/Containerfile.linux tools/release
-podman run --rm -v "$PWD:$PWD" -w "$PWD" -v recomp-llvm:/root/.cache/xbe-recomp \
-    localhost/recomp-release-linux:2 bash -c \
-    'cmake --preset linux-release --fresh && cmake --build --preset linux-release && ./release.sh'
-
 podman build -t xbe-windows-cross sdk/tools/windows-cross
 podman run --rm -v "$PWD":/work xbe-windows-cross \
-    sh -c 'cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows'
-
-uv run tools/release/release.py publish v0.1.0-jp.2 --no-macos \
-    --linux-tar SimsBustinOut-linux-x64.tar.zst --windows-zip SimsBustinOut.zip --dry-run
+    sh -c 'cmake --preset windows-cross && cmake --build --preset windows-cross'
+blood run recomp.main -- release pack windows
 ```
 
 When `assets` or `sdk` is a link to a folder outside the repo, mount that folder too, for example
-with `-v "$(realpath assets):$(realpath assets):ro"`. The volume `recomp-llvm` keeps the compiler
-that the SDK downloads, so the next run does not download 1.2 GB again.
+with `-v "$(realpath assets):$(realpath assets):ro"`.
 
 ## RecompLauncher
 
 The Linux, the Windows and the macOS package each hold a `recomplauncher.json` beside the program.
 RecompLauncher reads it to set the game up, to show the settings and to back up the saves.
-`release.sh` and `release.bat` copy it from `recomplauncher-linux.json`,
+`release pack` copies it from `recomplauncher-linux.json`,
 `recomplauncher-windows.json` and `recomplauncher-macos.json`. The settings that work on Windows
 only are in the Windows file only.
 
-- `check` runs `blood run recomp.main -- launcher check-file` on these packages, so it needs Blood.
-  `sdk/tools/launcher/README.md` lists its rules. It also refuses an executable that does not hold an option of `start.args` or
+- `check` holds these packages to the rules of `recomp launcher check-file`.
+  `sdk/tools/launcher/README.md` lists them. It also refuses an executable that does not hold an option of `start.args` or
   `prepare.args`, such as one from before the setup step.
 - Keep the number and the order of the `saves` entries after a release. The launcher restores a
   backup by the position of each entry.
-- The launcher chooses the file of a release by its name. `package` therefore names the files
+- The launcher chooses the file of a release by its name. `build` therefore names the files
   `SimsBustinOut-<tag>-windows-x64.zip`, `SimsBustinOut-<tag>-linux-x64.tar.zst` and
   `SimsBustinOut-<tag>-macos-arm64.zip`.
 
 ## The macOS zip
 
 The zip holds `SimsBustinOut.app`, `recomplauncher.json` and `README.md`. The app needs no Homebrew
-and no developer tools on the player's Mac. It carries its own compiler and MoltenVK, and
-`sdk/tools/macos/package_app.py` packs it. The compiler is built from LLVM's source on the first run
-of `./release.sh macos`, which takes about 10 minutes, and is kept in `~/.cache/xbe-recomp`.
+and no developer tools on the player's Mac. It carries its own compiler and MoltenVK. The compiler is
+built from LLVM's source on the first run of `release pack macos`, which takes about 10 minutes, and is
+kept in `~/.cache/xbe-recomp`.
 
 The app has an ad hoc signature, because this project has no Apple Developer ID. RecompLauncher
 starts such an app without a question. After a download with a browser, macOS asks the player to
@@ -192,9 +186,9 @@ with MinGW and nothing from Visual Studio, and it needs no Visual C++ runtime. N
 it, because RecompLauncher could give it to a player in place of the Windows zip:
 
 ```
-./build.sh             # the mingw-release preset in the UCRT64 shell
-./release.sh mingw     # SimsBustinOut-win64-mingw.zip
-uv run tools/release/release.py check SimsBustinOut-win64-mingw.zip
+./build.sh                                      # the mingw-release preset in the UCRT64 shell
+blood run recomp.main -- release pack mingw     # SimsBustinOut-win64-mingw.zip
+blood run recomp.main -- release check SimsBustinOut-win64-mingw.zip
 ```
 
 `check` compares the zip with `mingw-files.txt` and `mingw-imports.txt`.
@@ -234,14 +228,15 @@ The packages of both games that this image built on 2026-12-04 asked for these v
 | `compiler/xbe_recomp` | `GLIBC_2.34` | `GLIBCXX_3.4.29`, `CXXABI_1.3.11` |
 
 To move the floor, change these together: the base image of `Containerfile.linux`, the tag of
-`IMAGE` and `LINUX_FLOOR` and `LINUX_FLOOR_VERSIONS` in `release.py`, and this section.
+`IMAGE` in `tools/blood/host/release_build.blood` of the SDK, the versions in
+`tools/blood/core/release.blood` there, and this section.
 
 ## Other commands
 
-- `package <tag>` builds and checks like step 3, on any branch and with changes in the work
+- `build <tag>` builds and checks like step 3, on any branch and with changes in the work
   tree. `publish` builds again unless the packages were made from the commit
   that it releases.
-- `package <tag> --only linux` or `--only windows` builds and checks that one package into
+- `build <tag> --only linux` or `--only windows` builds and checks that one package into
   `out/dist/<tag>/`, with a `SHA256SUMS.txt` for it alone.
 - `check <package>...` checks packages that exist.
 - `check --record <package>...` writes the lists below from the packages. Use it when a file, a

@@ -40,7 +40,7 @@ settings.toml
 .local
 __pycache__/
 
-# Release artifacts: built by release.sh / release.bat, attached to a GitHub
+# Release artifacts: built by recomp release pack, attached to a GitHub
 # release, never committed. An 11 MB tarball slipped into a commit once.
 /SimsBustinOut-linux-x64.tar.zst
 /SimsBustinOut-win64.zip
