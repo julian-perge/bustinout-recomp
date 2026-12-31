@@ -11,14 +11,14 @@
 
 ## Tool
 
-`tools/xiso_extract.py` - a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
+`blood run recomp.main -- disc`, an XDVDFS reader with subcommands `info`, `list`, and `extract`.
 
 ## Reproduce
 
 ```
-uv run tools/xiso_extract.py info "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xiso_extract.py list "Sims, The - Bustin' Out (USA).xiso.iso"
-uv run tools/xiso_extract.py extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
+blood run recomp.main -- disc info "Sims, The - Bustin' Out (USA).xiso.iso"
+blood run recomp.main -- disc list "Sims, The - Bustin' Out (USA).xiso.iso"
+blood run recomp.main -- disc extract "Sims, The - Bustin' Out (USA).xiso.iso" assets
 ```
 
 ## Volume geometry

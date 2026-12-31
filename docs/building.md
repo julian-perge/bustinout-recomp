@@ -41,8 +41,8 @@ You supply the game: the USA Xbox release, in one of two shapes:
 1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/bustinout-recomp`.
 2. Extract your disc image:
    ```
-   uv run tools/xiso_extract.py info    "<your>.iso"
-   uv run tools/xiso_extract.py extract "<your>.iso" assets
+   blood run recomp.main -- disc info    "<your>.iso"
+   blood run recomp.main -- disc extract "<your>.iso" assets
    ```
 3. Check that the XBE is one of the two above:
    ```

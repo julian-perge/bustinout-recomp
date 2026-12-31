@@ -84,8 +84,8 @@ Paths: `<iso>` is `Sims, The - Bustin' Out (USA).iso` in the reference clone. `<
 
 ```
 shasum <iso>
-uv run tools/xiso_extract.py info <iso>
-uv run tools/xiso_extract.py extract <iso> <scratch>/extract --only default.xbe --force
+blood run recomp.main -- disc info <iso>
+blood run recomp.main -- disc extract <iso> <scratch>/extract --only default.xbe --force
 shasum <scratch>/extract/default.xbe assets/default.xbe
 ```
 
@@ -187,7 +187,7 @@ Evidence: `xbe-recomp-count.txt`.
 - Places that state the pinned SHA-1: `README.md`, `.recomp.json`, `docs/status.md`, `docs/iso-extract.md`, `docs/xbe-analysis.md`, `docs/boot-crash.md`. They describe the patched image. For the owner's XBE the value is `cd46fd3bf40471823076ca795fec9b1feda4f984`, and the function count is 27,491.
 - Update 2026-12-05: `README.md` no longer states a hash. `docs/building.md` lists both images.
 - The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
-- A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `tools/xiso_extract.py` gets the retail hash. Both are the same game release.
+- A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `recomp disc extract` gets the retail hash. Both are the same game release.
 - Update 2026-12-25: `kGame.releases` in `src/common/game_info.cpp` lists the pinned hash, so a build from the owner's XBE also accepts the pinned XBE. `recomp facts --check` checks both hashes.
 
 ## Evidence files
