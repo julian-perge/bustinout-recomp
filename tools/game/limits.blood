@@ -178,42 +178,42 @@ pub const CURSOR_S: values.Limit = values.Limit {
 pub const BRIDGE_S: values.Limit = values.Limit {
     value: 120.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "seconds from the start of the game to the first answer of its bridge"
 }
 
 pub const PANEL_S: values.Limit = values.Limit {
     value: 10.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "seconds until the game takes a command of the settings panel"
 }
 
 pub const PANEL_PICTURE_S: values.Limit = values.Limit {
     value: 15.0
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "seconds from the open settings panel to its picture"
 }
 
 pub const CAMERA_FRAMES: values.Limit = values.Limit {
     value: 1.0
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "frames of the slower run by which the zoom and the turn of the camera differ from the ones at 60 fps"
 }
 
 pub const MENU_MOVES: values.Limit = values.Limit {
     value: 1.0
     direction: .Within
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "moves of the pause menu away from the ones at 60 fps"
 }
 
 pub const MENU_HOLD_S: values.Limit = values.Limit {
     value: 2.1
     direction: .AtMost
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/197", text: "Julian answered \"yes, keep\" to the table of these numbers on 2026-12-31. They come back to him when the checks of Linux, macOS and Windows all run with recomp check, with the values of all three computers." }
     limits: "seconds for which RIGHT is held in the pause menu"
 }
 
