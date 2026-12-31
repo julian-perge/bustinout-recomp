@@ -39,11 +39,20 @@ priv fn start_that_does_not(start: str) -> values.Visit {
     values.Visit { start: start.clone(), settings: "", switches: [], code: .OfTheStartBefore, acts: [.WaitForLine(STARTS_ON_WINDOWS), .Build(.LookAtFiles(AT_THE_END))] }
 }
 
+const ASKS_ON_WINDOWS: values.LogLine = values.LogLine { pattern: "^Game code: ready, the window asks whether to start the game$$", after: .Some("^Game code: compiling ") }
+const WAITS_FOR_A_ON_WINDOWS: values.Judge = .All([.Logged(ASKS_ON_WINDOWS), .NotLogged { pattern: STARTS_ON_WINDOWS.pattern, before: .Some(PRESSED_A) }])
+
 const FIRST_START_ON_WINDOWS: values.Visit = values.Visit {
-    settings: DEFAULT_SETTINGS
-    switches: []
+    settings: "${DEFAULT_SETTINGS}skip_launcher = true\n"
+    switches: [("XBE_VIRTUAL_PAD", "vpad.txt")]
     code: .Compiler
-    acts: BUILDS_AND_STARTS
+    acts: [
+        .Build(.WatchWindows { when: IN_THE_BUILD, until: BUILT_ON_WINDOWS }),
+        .MustHold(["firststart.waits_for_a"]),
+        .Pad(.Press { button: "a", time: values.Seconds { count: 0.3 } }),
+        .WaitForLine(values.LogLine { after: .Some(PRESSED_A), ..STARTS_ON_WINDOWS }),
+        .Build(.LookAtFiles(AT_THE_END)),
+    ]
 }
 
 const LATER_STARTS_ON_WINDOWS: Vec<values.Visit> = [

@@ -216,6 +216,7 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
             row("firststart.prerequisites", .StageWithoutLibrary),
             row("firststart.builds", .All([.Logged(COMPILES_ON_WINDOWS), .Logged(BUILT_ON_WINDOWS), .Logged(STARTS_ON_WINDOWS)])),
             row("firststart.window", WINDOW_OF_THE_BUILD),
+            row("firststart.waits_for_a", WAITS_FOR_A_ON_WINDOWS),
             row("firststart.files", .All([.Files { when: AT_THE_END, facts: [.HasLibrary, .HasStamp, .NoHalfWrittenFile] }, .CompiledEach(AT_THE_END)])),
             in_start("again", row("firststart.again_builds_nothing", .All([BUILDS_NOTHING, objects("first", .Same), library("first", .Same)]))),
             in_start("program", row("firststart.program_only_links", .All([.Compiles(.Exactly(0)), .Logged(BUILT_ON_WINDOWS), WINDOW_OF_THE_BUILD, objects("again", .Same), library("again", .NewerWithANewStamp)]))),
