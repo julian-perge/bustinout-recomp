@@ -9,6 +9,7 @@ const RETAIL: str = "cd46fd3bf40471823076ca795fec9b1feda4f984"
 const PATCHED: str = "6feea04a12fb134253abe2b5662da634d0048232"
 const ENV_PREFIX: str = "SIMSBO_"
 const CAP_OF_THE_DISPLAY: str = "Your display's rate"
+const ASSETS_NOTE: str = "Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)\nin this folder: either the extracted disc files (including default.xbe) or the\ndisc image itself as a .iso. The game ships no data of its own.\n"
 
 const FRAMES: str = "tools/household_walk.py"
 const CAMERA_CHECK: str = "tools/camera_check.py"
@@ -41,6 +42,7 @@ pub const GAME: values.Game = values.Game {
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
         STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
     ]
+    release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
         text("tools/check_macos.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),

@@ -22,6 +22,8 @@ compiler/include/freestanding/cstdint
 compiler/include/freestanding/cstring
 compiler/include/freestanding/limits
 compiler/include/freestanding/type_traits
+compiler/libLLVM.dll
+compiler/libclang-cpp.dll
 compiler/lld-link.exe
 compiler/msvcp140.dll
 compiler/vcruntime140.dll
