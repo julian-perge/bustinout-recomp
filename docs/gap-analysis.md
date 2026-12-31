@@ -187,10 +187,3 @@ targets to `[functions]` (julian-perge/XboxXBERecomp#8). Rebuild after it.
   frame capture, with no kernel message (the boot command line has
   `nowatchdog`). No run without the layer has ever frozen. Do not set
   `XBE_VK_DEBUG=1` here; the warning is also beside that variable in `README.md`.
-- **`tools/bringup_loop.sh` can report a false pass.** With `SIMSBO_AUTOSTART`
-  the blind Start/Up/A cycle never finishes Create-a-Sim name entry (it was
-  still typing a name at 89 s), so a trap point past name entry - as `0x66980`
-  was - is never reached unattended, and the loop reports "no missing entry
-  point, error lines: 0" having proven nothing about it (`docs/playtest.md` section 2
-  D1). The loop only proves something when the drive is known to pass the trap
-  point; the same caveat is in the script's own header.
