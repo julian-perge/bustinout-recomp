@@ -117,6 +117,7 @@ pub const CAMERA: values.Camera = values.Camera {
     yaw: values.GuestNumber { kind: .F32, base: 0x310C54, offsets: [0x130, 0x3A4] }
     free: [OVERLAY_IS_CLOSED]
     target: .None
+    menu_is_open: [values.MemoryTest { number: values.GuestNumber { kind: .U32, base: 0x322E8C }, is: .Not(0) }]
     menu: .Changes { number: values.GuestNumber { kind: .F32, base: 0x310C28, offsets: [0x328] }, button: .Right }
     zoom: s(0.12)
     turn: s(0.5)
