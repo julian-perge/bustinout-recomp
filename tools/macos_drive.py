@@ -340,6 +340,8 @@ class Game:
             env["XBE_LAUNCHER_SHOTS"] = str(self.stage)
             command += ["--launcher-script", str(script)]
         env.update(extra_env)
+        if "XBE_BRIDGE" in env:
+            household_walk.build_client_before_the_game()
         self.logf = self.log.open("wb")
         self.proc = subprocess.Popen(
             command, cwd=self.data, env=env, stdout=self.logf, stderr=subprocess.STDOUT

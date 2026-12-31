@@ -385,6 +385,8 @@ class Game:
         else:
             env["XBE_LAUNCHER_SHOTS"] = str(launcher_shots or self.stage)
         env.update(extra_env)
+        if "XBE_BRIDGE" in env:
+            household_walk.build_client_before_the_game()
         # The owner can be away: keep the display awake so the game keeps presenting.
         kernel32().SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():

@@ -550,6 +550,13 @@ def client() -> Path:
     return out
 
 
+def build_client_before_the_game() -> None:
+    try:
+        client()
+    except WalkError as failure:
+        raise SystemExit(f"FAIL: {failure}") from None
+
+
 class Bridge:
     """recomp bridge for one game process. Every call and its reply go to log.
 
