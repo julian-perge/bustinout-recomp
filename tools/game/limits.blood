@@ -185,21 +185,21 @@ pub const CURSOR_S: values.Limit = values.Limit {
 pub const BRIDGE_S: values.Limit = values.Limit {
     value: 60.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 120 s. On the Windows PC 11 starts passed with 0.10 to 0.17 s, and a first start after a clean build took 9.25 s once." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201#issuecomment-8264262927", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 120 s. On the Windows PC 11 starts passed with 0.10 to 0.17 s, and a first start after a clean build took 9.25 s once. The Linux runs had at most 0.00 s, and the runs of the Mac 0.00 to 0.84 s." }
     limits: "seconds from the start of the game to the first answer of its bridge"
 }
 
 pub const PANEL_S: values.Limit = values.Limit {
     value: 5.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 10 s. 29 runs passed on the Windows PC with at most 0.31 s." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201#issuecomment-8264262927", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 10 s. 29 runs passed on the Windows PC with at most 0.31 s. The Linux runs had at most 0.30 s, and the runs of the Mac 0.10 to 0.53 s." }
     limits: "seconds until the game takes a command of the settings panel"
 }
 
 pub const PANEL_PICTURE_S: values.Limit = values.Limit {
     value: 10.0
     direction: .AtMost
-    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 15 s. 28 runs passed on the Windows PC with 0.78 to 1.51 s." }
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/bustinout-recomp/pull/201#issuecomment-8264262927", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. Before: at most 15 s. 28 runs passed on the Windows PC with 0.78 to 1.51 s. The Linux runs had at most 4.01 s, and the runs of the Mac 4.02 to 4.24 s." }
     limits: "seconds from the open settings panel to its picture"
 }
 
