@@ -432,13 +432,6 @@ tools in the root of this repository with Blood 0.0.28:
   and a line `Accepted: <place>, <date>` in its message.
 - `blood test` runs the tests of the tools.
 
-### tools/check_python.sh
-
-Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
-`ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. The script needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
-script has a PEP 723 header and runs with `uv run tools/<script>.py`.
-
 ### recomp docs
 
 `blood run recomp.main -- docs` checks each link of `README.md`, `docs/` and `tools/`: the file
