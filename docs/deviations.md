@@ -93,7 +93,8 @@ The time of the last 5 units is computed from the code and not measured: 0.85 s 
 [camera section](frame-rate.md#the-camera-zoom-and-the-menu-repeat-2026-12-26) has the
 measurements of the zoom. The section on the
 [console's rate](frame-rate.md#code-that-counts-frames-2026-12-29) explains the last eight rows.
-[ultrawide.md](ultrawide.md) explains the aspect.
+[picture-rect.md](picture-rect.md#43-and-169) explains the aspect, and [ultrawide.md](ultrawide.md) the
+hook on it.
 
 ## Changes to library code inside the XBE
 

@@ -152,9 +152,9 @@ gaps:
 - macOS draws no point sprites.
 
 [docs/performance.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/performance.md)
-has the measured frame rates.
-[docs/status.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/status.md)
-is the record of the first bring-up.
+has the measured frame rates, and
+[docs/sdk.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/sdk.md#what-stands-in-for-the-console)
+says what differs from a real Xbox.
 
 ## Controls
 
@@ -272,7 +272,7 @@ The files below are in the repository:
 ```
 assets/        your disc image or the files extracted from it (never committed)
 config/        game.toml, the recompiler config: XDK function names, hooks, switches
-docs/          build, platform and SDK notes, and the research write-ups
+docs/          build, platform and SDK notes, and how the game works
 sdk/           the XboxXBERecomp SDK, a submodule
 src/common/    host code: game info, the F1 panel, keyboard and mouse input
 src/game/      hooks and overrides for recompiled functions, the cheats
@@ -287,30 +287,15 @@ generated/     the recompiler's output (never committed)
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Merge a pull request into `master`: `recomp-build/windows` and `recomp-build/linux` must be green | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
 | Make a release with `blood run recomp.main -- release` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |
-| Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/sdk.md) |
+| Know the SDK: the forks, the pinned commit, what stands in for the console, the names of the functions | [docs/sdk.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/sdk.md) |
 | Know one platform: packages, limits, what was tested | [docs/windows.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows.md), [docs/linux.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/linux.md), [docs/macos.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/macos.md) |
 | See the measurements | [docs/performance.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/performance.md) |
 | See the toolchain versions and the Windows cross build | [docs/toolchain.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/toolchain.md) |
 
-Research write-ups. The ones marked "history" at their top were made on the old SDK base:
+How the game works, and what the port changes in it:
 
-- The disc and the XBE: [iso-extract](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/iso-extract.md),
-  [xbe-analysis](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/xbe-analysis.md),
-  [xbe-redump](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/xbe-redump.md),
-  [kernel-coverage](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/kernel-coverage.md),
-  [gap-analysis](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/gap-analysis.md),
-  [d3d-gap-functions](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/d3d-gap-functions.md)
-- Bring-up: [status](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/status.md),
-  [playtest](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/playtest.md),
-  [boot-crash](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/boot-crash.md),
-  [black-scene](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/black-scene.md),
-  [code-review](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/code-review.md),
-  [windows-target](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/windows-target.md)
+- The XBE: [xbe-redump](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/xbe-redump.md)
 - The picture: [picture-rect](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/picture-rect.md),
-  [movie-quad](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/movie-quad.md),
-  [movie-draw](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/movie-draw.md),
-  [guest-projection](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/guest-projection.md),
-  [widescreen-flag](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/widescreen-flag.md),
   [ultrawide](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/ultrawide.md)
 - The game: [frame-rate](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/frame-rate.md),
   [cheats](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/cheats.md),

@@ -108,7 +108,7 @@ constexpr uint32_t kPadManager = 0x35D3F0u;
 constexpr uint32_t kEnterCode = 0x72010u;
 constexpr hle::Map kEnterAbi = hle::Make({hle::ecx, hle::stack});
 
-// R9: the latch is on a different page from the options object, so it is validated on its own.
+// The latch is on a different page from the options object, so it is validated on its own.
 // Unreadable counts as set: the game never takes codes without having read it clear.
 bool LatchClear() { return GuestPtr(kLatch, 1) && *static_cast<const uint8_t*>(kernel::HostPtr(kLatch)) == 0; }
 
@@ -143,7 +143,7 @@ std::atomic<uint32_t> g_toggle{0};
 void EnterPending(X86Context& ctx) {
     const uint32_t pending = g_toggle.exchange(0, std::memory_order_relaxed);
     if (!pending) return;
-    // R9: every address is validated before it is read; the recogniser's address comes from the
+    // Every address is validated before it is read; the recogniser's address comes from the
     // guest's ecx, so its +0x1E4 field is checked as the pointer it is
     const bool latch_clear = LatchClear();                                                       // 0x122CB
     const bool pads = GuestPtr(kPadManager, 4) && kernel::R32(kPadManager) != 0;                 // 0x122DE
