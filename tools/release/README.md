@@ -15,6 +15,12 @@ it needs `llvm-objdump` to read the executables.
 
 1. Merge the work into `master`. Check out `master` at `origin/master`, with no changes in the
    work tree.
+
+   Then run `blood run recomp.main -- check speed` on this commit, once on each system whose package is
+   in the release. `build` and `publish` refuse a version without these passes, and they do not start
+   `speed` themselves. They read the ledger of the computer that makes the release. For each other
+   computer, copy its `passes.jsonl` to this one and add `--passes <file>` to the commands of steps 3
+   and 4. The refusal names the missing system and where the file is.
 2. Build the Windows zip on Linux or in WSL, and copy `SimsBustinOut.zip` to the Mac.
    `release pack windows` on a Windows PC packs the build of `build.bat` into a zip with the same names.
 
