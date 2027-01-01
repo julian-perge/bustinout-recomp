@@ -1,0 +1,11 @@
+[[file]]
+file = "docs/images/mac-confirm.png"
+why = "a dialog of macOS that asks whether to open SimsBustinOut, for the README"
+
+[[file]]
+file = "docs/images/mac-not-opened.png"
+why = "a dialog of macOS that says that SimsBustinOut was not opened, for the README"
+
+[[file]]
+file = "docs/images/mac-open-anyway.png"
+why = "the System Settings of macOS with Open Anyway, for the README"
