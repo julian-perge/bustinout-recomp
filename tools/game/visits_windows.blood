@@ -1,0 +1,103 @@
+namespace game
+
+const VULKAN: str = "vulkan"
+const DIRECT3D_12: str = "d3d12"
+
+const PROGRAM_ON_WINDOWS: values.Judge = .All([.Program(.HoldsSha1), .Program(.LibraryBeside)])
+const MUTED: values.Judge = .Logged(values.LogLine { pattern: "XBE_MUTE", within: .Some(MUTED_S) })
+const BOX: values.BoxRule = values.BoxRule { offset: BOX_OFFSET_PX, smaller: BOX_SMALLER_PX }
+
+const WINDOW_720: str = "display_mode = \"windowed\"\nwidth = 1280\nheight = 720\n"
+const WINDOW_960: str = "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\n"
+const AT_60: str = "fps_cap = 60\nvsync = true\n"
+const DISPLAY_KEYS: str = "aspect_ratio = \"auto\"\nultrawide = false\nhdr = \"on\"\nhdr_paper_white = 250\nhdr_peak = 600\n"
+const LOADED_KEYS: Vec<str> = ["aspect_ratio = 'auto'", "ultrawide = false", "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+const SAVED_KEYS: str = "aspect_ratio = 'auto'\nultrawide = false\nwidth = 1280\nheight = 960\nhdr = 'on'\nhdr_paper_white = 250\nhdr_peak = 600\n"
+const SAVED_HDR_KEYS: str = "hdr = 'on'\nhdr_paper_white = 300\nhdr_peak = 800\n"
+
+const ROWS_OF_THE_DISPLAY: Vec<str> = ["Aspect ratio", "Ultrawide", "HDR", "Paper white", "Peak brightness"]
+
+const DISPLAY_ON_WINDOWS: values.Display = values.Display {
+    at_start: [setting("aspect_ratio", "auto"), setting("ultrawide", "0"), setting("width", "1280"), setting("height", "720")]
+    opens_with: ["open"]
+    panel_picture: "panel"
+    changes: [
+        setting("aspect_ratio", "4:3"), setting("aspect_ratio", "16:10"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "32:9"), setting("ultrawide", "1"),
+        setting("aspect_ratio", "auto"), setting("resolution", "1680x720"), setting("ultrawide", "0"), setting("aspect_ratio", "4:3"), setting("aspect_ratio", "21:9"),
+        setting("resolution", "1280x960"), setting("aspect_ratio", "auto"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "4:3"), setting("aspect_ratio", "auto"),
+        setting("display_mode", "Borderless"), setting("display_mode", "Windowed"),
+    ]
+    saved_as: "display"
+}
+
+const HDR_ON_WINDOWS: values.Hdr = values.Hdr { before: "20-household", on_hdr_display: values.HDR_ON_AN_HDR_DISPLAY, on_sdr_display: values.HDR_ON_AN_SDR_DISPLAY, saved_as: "hdr" }
+
+const SAVED_FAMILY_THEN_ROWS: values.Walk = values.Walk { steps: then_mark(SAVED_FAMILY.steps, "rows"), ..SAVED_FAMILY }
+
+priv fn then_mark(steps: Vec<values.Step>, name: str) -> Vec<values.Step> {
+    let out = steps.clone()
+    out.push(.Mark(name.clone()))
+    out
+}
+
+const BORDERS_WITH_ROWS: values.FrameBorders = values.FrameBorders { rows_from: .Some("rows"), ..FRAME_BORDERS }
+
+const SWITCHES_OF_THE_HOUSEHOLD: Vec<(str, str)> = [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("SIMSBO_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
+
+const HOUSEHOLD_IN_VULKAN: values.Visit = values.Visit {
+    start: VULKAN
+    renderer: .Always(.Vulkan)
+    settings: "$WINDOW_720$DISPLAY_KEYS$AT_60"
+    switches: SWITCHES_OF_THE_HOUSEHOLD
+    acts: [
+        .KeepOnTop(true),
+        .WaitForBox { picture: "00-intro", limits: [TITLE_DRAWS], rule: BOX },
+        .MustHold(["household.settings_loaded", "household.intro_fills", "household.intro_in_time", "household.intro_is_movie"]),
+        .PauseCaptures(true),
+        .Walk(NEW_FAMILY),
+        .Frame("household"),
+        .Walk(CLOSE_MESSAGE),
+        .AskState { name: "after_the_message", state: "live_dialogue" },
+        .KeepOnTop(false),
+        .Capture("household-scene"),
+        .PauseCaptures(false),
+        .DisplayRows(DISPLAY_ON_WINDOWS),
+    ]
+}
+
+const HOUSEHOLD_IN_DIRECT3D_12: values.Visit = values.Visit {
+    start: DIRECT3D_12
+    renderer: .Always(.Direct3D12)
+    settings: "$WINDOW_720$DISPLAY_KEYS$AT_60"
+    switches: SWITCHES_OF_THE_HOUSEHOLD
+    hard_disk_of: .Some(.Household)
+    acts: [
+        .PauseCaptures(true),
+        .MoveToHdrDisplay,
+        .MustHold(["household.settings_loaded", "household.hdr_move"]),
+        .Walk(SAVED_FAMILY_THEN_ROWS),
+        .Frame("household"),
+        .HdrRows(HDR_ON_WINDOWS),
+        .Walk(CLOSE_MESSAGE),
+        .AskState { name: "after_the_message", state: "live_dialogue" },
+        .PauseCaptures(false),
+        .Capture("household-scene"),
+        .Cursor,
+        .LookAtIcons,
+        .Quit,
+    ]
+}
+
+const HOUSEHOLD_IN_A_NAMED_RENDERER: values.Visit = values.Visit {
+    renderer: .OfTheOption
+    settings: "$WINDOW_960$AT_60"
+    switches: [("XBE_BRIDGE", "1")]
+    acts: [.Walk(NEW_FAMILY), .Frame("household"), .Capture("household-scene")]
+}
+
+const SPEED_ON_WINDOWS: values.Visit = values.Visit {
+    renderer: .Always(.Direct3D12)
+    settings: "${WINDOW_960}fps_cap = 60\nvsync = false\n"
+    switches: [("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("SIMSBO_PANEL", "panel.txt")]
+    acts: [.PauseCaptures(true), .Walk(NEW_FAMILY), .Walk(TO_MORNING), .Frame("speed-start"), .Measure(SPEED)]
+}

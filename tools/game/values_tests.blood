@@ -7,6 +7,7 @@ const TABLE_BESIDE_A_SCRIPT: str = "tools/game/criteria_windows.blood"
 const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
+const NOT_IN_THE_SCRIPT: Vec<str> = [".ShowsPanel { picture: \"20-household\", one_colour: "]
 const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
 const READ_BY_NOTHING: Vec<str> = ["LAUNCHER_COLOURS"]
 
@@ -36,6 +37,9 @@ priv fn uses(table: str, name: str) -> Vec<str> { [line.trim() for line in table
 
 priv fn Files.has_row(f: Files, name: str) -> bool { !uses(f.tables, name).is_empty() }
 
+/// Julian gave the row of Windows a number of its own, and the script still has the one of the opposite.
+priv fn Files.is_new_on_windows(f: Files, name: str) -> bool { [f.table_beside_a_script.contains("$row$name") for row in NOT_IN_THE_SCRIPT].contains(true) }
+
 priv fn Files.counts_walks_that_no_script_counts(f: Files, name: str) -> bool {
     for line in f.facts.lines() {
         if !is_code(line) || !line.trim().starts_with("walks_per_round: ") { continue }
@@ -49,7 +53,7 @@ priv fn Files.read_by_no_check(f: Files, read_by_nothing: Vec<str>) -> Vec<str> 
     if names.is_empty() { return ["$LIMITS has no limit"] }
     let wrong = [
         "the limit $name stands in no fact of $VALUES and in no table of a system without a script" for name in names
-        if !f.has_fact(name) && !f.has_row(name) && !f.counts_walks_that_no_script_counts(name) && !read_by_nothing.contains(name)
+        if !f.has_fact(name) && !f.has_row(name) && !f.is_new_on_windows(name) &&!f.counts_walks_that_no_script_counts(name) && !read_by_nothing.contains(name)
     ]
     for name in read_by_nothing {
         if !names.contains(name) { wrong.push("READ_BY_NOTHING names $name, which is no limit") }

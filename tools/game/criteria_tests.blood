@@ -35,5 +35,64 @@ test "the tables have every row of the old checks, speed.cap_rate on Linux and m
     for id in ["speed.cap_rate", "household.panel_picture_in_time", "camera.zoom"] { assert ids(CHECKS_ON_LINUX).contains(id) }
     assert ids(CHECKS_ON_MACOS).len() == 168
     for id in ["speed.cap_rate", "tools.compiler", "tools.moltenvk", "package.compiler", "package.moltenvk"] { assert ids(CHECKS_ON_MACOS).contains(id) }
-    assert ids(CHECKS_ON_WINDOWS).len() == 89
+    assert ids(CHECKS_ON_WINDOWS).len() == 145
+}
+
+test "each row of Windows has a judge" {
+    for check in CHECKS_ON_WINDOWS {
+        let rows = check.rows.clone()
+        if check.with_a_named_renderer() is .Some(named) { rows.append_cloned(named.rows) }
+        for row in rows { for judge in row.leaves() { assert !(judge is .Later { .. }) } }
+    }
+}
+
+priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {
+    let out: Vec<(str, values.Visit)> = []
+    for check in checks {
+        for visit in check.visits() { out.push(("${check.mode.name()} ${visit.start}", visit.clone())) }
+        if check.with_a_named_renderer() is .Some(named) { for visit in named.visits() { out.push(("${check.mode.name()} --renderer", visit.clone())) } }
+    }
+    out
+}
+
+priv fn waits_for_paused_captures(visit: values.Visit) -> bool {
+    let is_paused = false
+    for act in visit.acts {
+        match act {
+            .PauseCaptures(paused) => is_paused = paused,
+            .Capture(_) | .MeasureSeconds { .. } | .Turns(_) | .UncappedTurns(_) => is_paused = true,
+            .WaitForBox { .. } | .DisplayRows(_) | .WaitForDraws { .. } | .PanelPicture(_) | .NewestCapture(_) => if is_paused { return true },
+            _ => {}
+        }
+    }
+    false
+}
+
+test "on Windows no act waits for captures that an act before it has paused" {
+    let all = visits(CHECKS_ON_WINDOWS)
+    assert all.len() > 10
+    assert [name.clone() for (name, visit) in all if waits_for_paused_captures(visit)] == []
+}
+
+test "on Windows no start leaves the question of the first-start window unanswered" {
+    let asks = [visit.clone() for (_, visit) in visits(CHECKS_ON_WINDOWS) if visit.code is .Compiler && visit.settings.contains("skip_launcher")]
+    assert asks.len() == 1
+    for visit in asks { assert [act is .Pad(.Press { .. }) for act in visit.acts].contains(true) }
+}
+
+const TABLES_WITH_STATES: Vec<str> = ["walks", "visits_macos", "visits_windows", "criteria_linux", "criteria_macos", "criteria_windows"]
+
+priv fn names_behind(key: str, text: str) -> Vec<str> { [part[..part.find("\"") ?? 0].clone() for part in text.split("$key: \"")[1..]] }
+
+test "tools/states.toml has each state that a walk or an act names" {
+    provide { std.sys.SystemFs } {
+        let states = std.sys.Fs.read_text("tools/states.toml")?.lines()
+        let named: Set<str> = Set.new()
+        for table in TABLES_WITH_STATES {
+            let text = std.sys.Fs.read_text("tools/game/$table.blood")?
+            for key in ["until", "state", "message", "arrived"] { for name in names_behind(key, text) { let _ = named.insert(name.clone()) } }
+        }
+        assert named.contains("title") && named.contains("vehicle_arrived") && named.contains("live_dialogue")
+        assert [name.clone() for name in named.items_view() if !states.contains("[$name]")] == []
+    }
 }

@@ -33,13 +33,16 @@ pub const GAME: values.Game = values.Game {
     limits: [
         BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS, CAP_RATE, WALKS_ON_LINUX,
         PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS, LOADING_LATE_IN_60, LOADING_LONG_MS, MENUS_LATE_IN_60, FRAMES_NOT_JUDGED,
-        LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
+        LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR, CLOSED_PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, MUTED_S, INTRO_S, HDR_LINE_S, FIRST_START_S,CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
         HUD_STANDS_STILL_S, TRIP_SHOT_FROM, TRIP_SHOT_FRAMES, OTHER_XBE_LOOK_S, STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
+        WALK_TITLE_S, WALK_MAIN_MENU_S, WALK_SAVE_SELECT_S, WALK_NAME_KEYBOARD_S, WALK_CAS_S, WALK_CAS_READY_S, WALK_QUESTION_S, WALK_HOUSEHOLD_S,
+        WALK_NO_OVERLAY_S, WALK_MESSAGE_S, WALK_MORNING_S, WALK_PAUSE_MENU_S, WALK_QUIT_QUESTION_S, WALK_BACK_TO_THE_MENU_S, WALK_FREE_PLAY_S, WALK_VEHICLE_S,
+        WALK_DESTINATION_S, TRIP_ARRIVAL_FRAMES, HUD_RUNS_WITHIN_S, CLOSED_WINDOW_S,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
@@ -88,6 +91,14 @@ pub const GAME: values.Game = values.Game {
         number(FRAMES, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(FRAMES, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
         number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
+        number(WINDOWS, ("self.sent += len(commands)\n        end = time.monotonic() + ", "\n"), PANEL_S.value),
+        number(WINDOWS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(WINDOWS, ("            return None\n        end = time.monotonic() + ", "\n"), PANEL_ROWS_S.value),
+        number(WINDOWS, ("            end = time.time() + (", " if launcher_script is None else"), MUTED_S.value),
+        number(WINDOWS, ("            end = time.time() + ", "\n            while not any(SWITCH_RE.search(line)"), SWITCHED_S.value),
+        number("sdk/tools/check_first_start_windows.py", ("def start(stage, name, timeout=", "):"), FIRST_START_S.value),
+        number(WINDOWS, ("    got = None\n    end = time.monotonic() + ", "\n"), INTRO_S.value),
+        number(WINDOWS, ("def wait_line(game: Game, pattern: str, since: int, timeout: float = ", ") -> re.Match"), HDR_LINE_S.value),
         number(CAMERA_CHECK, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
         text(CAMERA_CHECK, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
         text(CAMERA_CHECK, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),

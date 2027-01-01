@@ -399,7 +399,7 @@ class Game:
             )
             self.started = time.time()
             say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
-            end = time.time() + (60 if launcher_script is None else LAUNCHER_SCRIPT_SECONDS)
+            end = time.time() + (30 if launcher_script is None else LAUNCHER_SCRIPT_SECONDS)
             while time.time() < end and self.alive() and "XBE_MUTE" not in self.text():
                 time.sleep(0.2)
             if "XBE_MUTE" not in self.text():
@@ -1388,7 +1388,7 @@ class Panel:
             except OSError:
                 time.sleep(0.02)
         self.sent += len(commands)
-        end = time.monotonic() + 10
+        end = time.monotonic() + 5
         while time.monotonic() < end:
             if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
                 return True
@@ -1399,7 +1399,7 @@ class Panel:
         mark = len(self.game.lines())
         if not self.send("open"):
             return None
-        end = time.monotonic() + 5
+        end = time.monotonic() + 1
         while time.monotonic() < end:
             text = "\n".join(self.game.lines()[mark:])
             if rows := re.search(r"overlay: the settings panel draws the rows (.*)", text):
@@ -1409,7 +1409,7 @@ class Panel:
         return None
 
 
-def fresh_present(game: Game, timeout: float = 15) -> Path | None:
+def fresh_present(game: Game, timeout: float = 10) -> Path | None:
     seen = set(game.captures())
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.alive():
@@ -1447,7 +1447,7 @@ def measure(
     return False
 
 
-def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.Match[str] | None:
+def wait_line(game: Game, pattern: str, since: int, timeout: float = 5) -> re.Match[str] | None:
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.alive():
         if m := re.search(pattern, "\n".join(game.lines()[since:])):
