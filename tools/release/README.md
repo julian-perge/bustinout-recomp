@@ -5,7 +5,7 @@ Linux tarball, the Windows zip and `SHA256SUMS.txt`. `--no-macos` leaves the mac
 makes a release of one system. `blood run recomp.main -- release --help` lists its four commands, and
 each of them has a `--help` with its options.
 
-The tool needs Blood 0.0.28, `git`, `gh` and `assets/default.xbe`. `build`, and a `publish` that
+The tool needs Blood 0.0.29, `git`, `gh` and `assets/default.xbe`. `build`, and a `publish` that
 builds, build each package that is not given as a file. The macOS zip builds on a Mac only, and
 the Windows zip on Linux only. The Linux tarball builds on a Linux x64 machine itself, and
 elsewhere in a podman container. `check` runs on macOS, on Linux and on Windows. On Linux and Windows
