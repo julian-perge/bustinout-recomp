@@ -203,8 +203,8 @@ by `g_dt * 60`. The rest of `sub_00015510` only tests the sign of that value.
 The menus need no wrapper. `sub_000FD570` repeats a held direction by the engine's clock (vfunc+0x10 of `[0x35D1A0]`),
 after 1.2 s and then each 0.16 s, at the first frame after that time.
 
-`tools/camera_check.py` measures all three in a running household, and on Linux
-[`recomp check camera`](building.md#recomp-check) does too. macOS, without a window, the mean of 5 holds:
+On Linux [`recomp check camera`](building.md#recomp-check) measures all three in a running household, and
+`recomp check speed` does on each system. macOS, without a window, the mean of 5 holds:
 
 | Build | Frames per second | Zoom in 0.12 s | Turn in 0.5 s | Menu moves in 2 s |
 | --- | --- | --- | --- | --- |

@@ -1,0 +1,56 @@
+namespace game
+
+const SWITCHES_OF_A_MEASURE: Vec<(str, str)> = [("XBE_BRIDGE", "1"), ("XBE_PERF", "1")]
+
+const PERF_ON_WINDOWS: values.Visit = values.Visit {
+    renderer: .OfTheOption
+    settings: DEFAULT_SETTINGS
+    switches: SWITCHES_OF_A_MEASURE
+    hard_disk_of: .Some(.Household)
+    acts: [.MustHold(["perf.rate_loaded", "perf.uncapped_loaded"]), .Walk(SAVED_FAMILY), .Frame("walk"), .PauseCaptures(true), .MeasureSeconds { stretch: values.Stretch { settle: 5, seconds: 30 }, picture: "end" }]
+}
+
+const AB_ON_WINDOWS: values.Visit = values.Visit {
+    renderer: .OfTheOption
+    settings: DEFAULT_SETTINGS
+    switches: SWITCHES_OF_A_MEASURE
+    hard_disk_of: .Some(.Household)
+    acts: [.MustHold(["ab.rate_loaded", "ab.uncapped_loaded"]), .Walk(SAVED_FAMILY), .Frame("walk"), .Capture("frame 0"), .Turns(values.Turns { switches: ["no_state_dirty", "no_draw_reuse"], seconds: 15, windows: 2, only_in_vulkan: ["no_draw_reuse"] })]
+}
+
+const COMPILES_ON_WINDOWS: values.LogLine = values.LogLine { pattern: r"^Game code: compiling \d+ files", within: .Some(FIRST_START_S) }
+const BUILT_ON_WINDOWS: values.LogLine = values.LogLine { pattern: "^Game code: ready", after: .Some("^Game code: compiling "), within: .Some(FIRST_START_S) }
+const STARTS_ON_WINDOWS: values.LogLine = values.LogLine { pattern: "^(Vulkan device|D3D12 adapter|D3D11 adapter): ", within: .Some(FIRST_START_S) }
+const BUILDS_NOTHING: values.Judge = .All([.Logged(STARTS_ON_WINDOWS), .NotLogged { pattern: "^Game code: building", before: .None }])
+const AT_THE_END: str = "at the end"
+const STARTS_OF_THE_FIRST_START: Vec<str> = ["first", "again", "program", "header", "both", "new time", "no compiler"]
+const HEADER_OF_THE_COMPILER: Vec<str> = ["include/cpu/x86_ops.h"]
+
+const WINDOW_OF_THE_BUILD: values.Judge = .WindowOfClass { when: IN_THE_BUILD, ends_in: "GameCode" }
+const BUILDS_AND_STARTS: Vec<values.Act> = [.Build(.WatchWindows { when: IN_THE_BUILD, until: BUILT_ON_WINDOWS }), .WaitForLine(STARTS_ON_WINDOWS), .Build(.LookAtFiles(AT_THE_END))]
+
+priv fn library(start: str, is: values.LibrarySince) -> values.Judge { .LibrarySince { when: AT_THE_END, start: start.clone(), is } }
+
+priv fn objects(start: str, is: values.ObjectsSince) -> values.Judge { .ObjectsSince { when: AT_THE_END, start: start.clone(), is: is.clone() } }
+
+priv fn start_that_builds(start: str) -> values.Visit { values.Visit { start: start.clone(), settings: "", switches: [], code: .OfTheStartBefore, acts: BUILDS_AND_STARTS } }
+
+priv fn start_that_does_not(start: str) -> values.Visit {
+    values.Visit { start: start.clone(), settings: "", switches: [], code: .OfTheStartBefore, acts: [.WaitForLine(STARTS_ON_WINDOWS), .Build(.LookAtFiles(AT_THE_END))] }
+}
+
+const FIRST_START_ON_WINDOWS: values.Visit = values.Visit {
+    settings: "${DEFAULT_SETTINGS}skip_launcher = true\n"
+    switches: []
+    code: .Compiler
+    acts: BUILDS_AND_STARTS
+}
+
+const LATER_STARTS_ON_WINDOWS: Vec<values.Visit> = [
+    start_that_does_not("again"),
+    values.Visit { has_changed_program: true, ..start_that_builds("program") },
+    values.Visit { changed: HEADER_OF_THE_COMPILER, ..start_that_builds("header") },
+    values.Visit { has_changed_program: true, changed: HEADER_OF_THE_COMPILER, ..start_that_builds("both") },
+    values.Visit { has_new_program_time: true, ..start_that_does_not("new time") },
+    values.Visit { lacks_compiler: true, ..start_that_does_not("no compiler") },
+]

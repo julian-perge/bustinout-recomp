@@ -193,7 +193,7 @@ The Urbz ([urbz-recomp#70](https://github.com/julian-perge/urbz-recomp/issues/70
 ([metal-arms-pc-port#80](https://github.com/julian-perge/metal-arms-pc-port/issues/80)) get the
 same table later.
 
-In the Direct3D 12 start of `tools/check_windows.sh household` the HDR rows run before A closes the
+In the Direct3D 12 start of `recomp check household` on Windows the HDR rows run before A closes the
 first message and do not count, and there is no rule for waits: a draw waits for each pipeline that
 no earlier run made.
 

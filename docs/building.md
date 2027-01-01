@@ -264,24 +264,29 @@ One more mode measures and is not part of `all`. `check ab --help` lists its opt
   or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
   numbers.
 
-### tools/check_windows.sh
+### The modes on Windows
 
-`tools/check_windows.sh [build|speed|household [vulkan|d3d12|d3d11]|launcher|perf|ab|all]`, from MSYS2 or
-Git Bash after `build.bat`. The modes walk into a household as the macOS ones do; `perf`, `ab` and
-the Direct3D 12 start of `household` load a saved family.
+`blood run recomp.main -- check [build|household|launcher|speed|perf|ab|firststart|all]`, from any shell
+after `build.bat`. [recomp check](#recomp-check) has the exit codes, the evidence and the ledger. The modes
+walk into a household as the macOS ones do; `perf`, `ab` and the Direct3D 12 start of `household` load a
+saved family. A check mutes the output device of Windows while its game runs, and puts the old state
+back.
+
+A failed start that compiled shaders starts once more by itself. The verdict then has the number of
+shaders and the result of the second start, and the first start decides the exit code.
 
 - `build`: `out/build/release/SimsBustinOut.exe` exists, was made from `assets/default.xbe` and
   has its game code DLL beside it.
 - `household`: two starts of the game carry every criterion that needs a household, each in a
   1280x720 window. In each the frame that `recomp bridge frame` takes at the first message is not
-  black (`household-<renderer>.png`), and the log shows that the game draws with that renderer.
+  black, and the log shows that the game draws with that renderer.
   A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
   scene behind the open message. The frame captures are paused during the walk and those frames.
   - Scene: in each start, one frame capture after the 1200 frames must pass the same test as on
-    macOS, at least 1800 draws and a picture (`household-scene-<renderer>.png`).
+    macOS, at least 1800 draws and a picture.
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
-    which saves the family in `out/check/household/vulkan`. The Aspect ratio, Ultrawide,
+    which saves the family. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
     picture must have the place and size that the settings give it. What the Ultrawide row says
     decides what a shape wider than 16:9 must show.
@@ -295,10 +300,8 @@ the Direct3D 12 start of `household` load a saved family.
   - Frames on time in Direct3D 12: the limits of the other starts
     ([#97](https://github.com/julian-perge/bustinout-recomp/issues/97)), where the HDR rows do not
     count. There is no rule for the waits: a draw waits for each pipeline that no earlier run made.
-    The check prints how many shaders the run compiled. With a cold shader cache the compiles make late frames:
-    the check fails and says that the cache was cold. Run the mode again then.
-  - `household-frames-<renderer>.txt` lists every late frame of a start, and a log with no late
-    frame line or a walk log that does not say when play began fails.
+    With a cold shader cache the compiles make late frames, and the check then makes its second start.
+  - A log with no late frame line or a walk that does not say when play began cannot be judged.
     [performance.md](performance.md#the-load-of-the-first-household-on-windows)
     has the measurements.
   - Mouse cursor, icon and exit, at the end of the Direct3D 12 start: Windows must show the mouse
@@ -306,13 +309,10 @@ the Direct3D 12 start of `household` load a saved family.
     the middle of the window for some seconds and then puts it back, so do not move the mouse then.
     The log must have the line `icon: title image 128x128`, and the window must have a small and a
     big icon. The panel command `quit` must end the game as on macOS.
-  - In each renderer Save must write the rows to `settings.toml`. The pictures of the rows go to
-    `display/` in the evidence folder, the walks to `household-walk-<renderer>.log` and the game
-    logs to `household-<renderer>.log`.
-- `household <renderer>`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
+  - In each renderer Save must write the rows to `settings.toml`.
+- `household --renderer NAME`: one new game walk in that renderer (`vulkan`, `d3d12` or `d3d11`),
   with the same picture test, the scene test on a frame capture behind the open message, and no
-  list of late frames. The family is saved in
-  `out/check/household-<renderer>`.
+  list of late frames.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
   preset and expects the values it sets, changes the two settings of the Controls page and the
@@ -320,29 +320,30 @@ the Direct3D 12 start of `household` load a saved family.
   loading picture must come from the disc, the home page must change when the disc is taken away,
   and `launcher/` must hold style sheets, fonts and their licence texts only. After PLAY the `settings.toml` must
   hold what the launcher showed, and the game must reach the main menu through its bridge, where
-  the frame is not black (`launcher-menu.png`). It does not walk into a household, so it does not
-  prove that a household loads after PLAY. The pictures of the launcher go to the evidence
-  folder as `launcher-*.png`.
-- `perf <renderer> <label>`: the game starts on a copy of the save of the Vulkan start of
-  `household` (`$SIMSBO_SAVE_DIR` names another stage folder), goes into the household and
-  waits behind its first message. The check reads the `perf:` lines of the log and writes their
-  median, lowest and highest value to `perf-<label>.json`.
-- `ab <renderer> <label>`: the same start. Two versions of the draw code then run in turns in
+  the frame is not black. It does not walk into a household, so it does not
+  prove that a household loads after PLAY.
+- `speed`: the measurements at the top of this section.
+- `perf --renderer NAME --label NAME`: the game starts on a copy of the save of the Vulkan start of
+  `household`, goes into the household and waits behind its first message. The check reads the `perf:`
+  lines of the log and prints their median, lowest and highest value.
+- `ab --renderer NAME --label NAME`: the same start. Two versions of the draw code then run in turns in
   that one game, so both draw the same frames. Some starts land on a frame with 1975 draws where
   the others have about 2078. `--draws 2078` keeps such a run and also gives its medians scaled
   to 2078 draws, and it fails a run more than 20 percent away from 2078.
-- `all`: `build`, `household` and `launcher`. Each walk into the household adds a line to
-  `out/check/walks.txt` (`SIMSBO_WALKS`), and the round fails when it walked into the household
+- `firststart`: the game builds its code at the first start, starts the next time without a build, and
+  builds again after a changed program or a changed header, but not after a new time of the program.
+  Without its compiler folder it starts only when nothing has to be built. It builds the game code
+  three times.
+- `all`: `build`, `household` and `launcher`. The round fails when it walked into the household
   more than 2 times: a new criterion that needs a household goes into `household`.
 
-The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
-work.
+`check perf --help` and `check ab --help` list the other options. `recomp round` of the SDK runs the modes
+of both games in one round.
 
 ### recomp check
 
-`recomp check` of the SDK runs every mode on Linux and macOS, and `build` on all three systems. The
-other modes of Windows are still in the script above, and `recomp check` refuses them with exit
-code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
+`recomp check` of the SDK runs every mode on Linux, macOS and Windows. Commit first, and start a mode in
+the root of this repository with Blood 0.0.28:
 
 ```
 blood run recomp.main -- check build
@@ -353,8 +354,8 @@ blood run recomp.main -- check all
 
 - `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
-  of the translated code. [The modes on macOS](#the-modes-on-macos) has the rules of macOS, and on Windows
-  they are those of `build` in the script.
+  of the translated code. [The modes on macOS](#the-modes-on-macos) and
+  [the modes on Windows](#the-modes-on-windows) have the rules of the other two.
 - `household`, on Linux with a desktop session: the game starts on an empty hard disk and walks a new
   game into a loaded household. The frame at the first message is a picture, not a black or flat
   screen (`household.png`). Then A closes the message, and the household runs 1200 frames. The check
@@ -373,8 +374,7 @@ blood run recomp.main -- check all
   three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
 
-`check --list` prints every mode in the table of this system. On Windows that includes modes that
-still run only in the script: `recomp check` refuses them with exit code 2.
+`check --list` prints every mode in the table of this system.
 
 Each criterion prints a line with the measured value and its limit, such as
 `PASS SimsBustinOut household.quit_time: 0.50 s (at most 8 s)`. The last line starts with `VERDICT`. The exit
@@ -384,7 +384,7 @@ code tells what happened:
 | --- | --- |
 | 0 | every criterion passed, now or earlier in the ledger |
 | 1 | a criterion failed, or the check stopped at the problem that it prints |
-| 2 | wrong command line, or a mode that is not in `recomp check` yet |
+| 2 | wrong command line |
 | 3 | could not be judged: a value is missing, or a compiler or another game ran during a measurement |
 | 4 | nothing ran |
 
@@ -414,7 +414,6 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
 is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
-The Windows script above does not know the lock.
 
 ### tools/game
 
@@ -437,8 +436,7 @@ tools in the root of this repository with Blood 0.0.28:
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. Then it runs `tools/test_household_walk.py`, which tests the frame rule of `household`
-and starts no game. The script needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
+of each script. The script needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each
 script has a PEP 723 header and runs with `uv run tools/<script>.py`.
 
 ### recomp docs

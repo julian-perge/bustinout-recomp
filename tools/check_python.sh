@@ -16,5 +16,4 @@ uvx pylint --disable=all --enable=redefined-outer-name $scripts || fail "pylint 
 for script in $scripts; do
     uv run --quiet "$script" --help >/dev/null || fail "uv run $script --help"
 done
-uv run --quiet tools/test_household_walk.py || fail "uv run tools/test_household_walk.py"
-echo "PASS: ruff, ty and pylint report nothing, each script starts with uv run, and the test passes"
+echo "PASS: ruff, ty and pylint report nothing, and each script starts with uv run"

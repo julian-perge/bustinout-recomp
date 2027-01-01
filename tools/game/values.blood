@@ -11,10 +11,6 @@ const ENV_PREFIX: str = "SIMSBO_"
 const CAP_OF_THE_DISPLAY: str = "Your display's rate"
 const ASSETS_NOTE: str = "Put your own legally acquired copy of The Sims: Bustin' Out (original Xbox, USA)\nin this folder: either the extracted disc files (including default.xbe) or the\ndisc image itself as a .iso. The game ships no data of its own.\n"
 
-const FRAMES: str = "tools/household_walk.py"
-const CAMERA_CHECK: str = "tools/camera_check.py"
-const WINDOWS: str = "tools/windows_drive.py"
-
 pub const GAME: values.Game = values.Game {
     program: PROGRAM
     title: TITLE
@@ -33,18 +29,20 @@ pub const GAME: values.Game = values.Game {
     limits: [
         BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS, CAP_RATE, WALKS_ON_LINUX,
         PLAY_LATE_IN_60, PLAY_LATE, PLAY_LONG_MS, LOADING_LATE_IN_60, LOADING_LONG_MS, MENUS_LATE_IN_60, FRAMES_NOT_JUDGED,
-        LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR,
+        LATE_FRAME_SPAN, WAITS, HOUSEHOLD_FRAMES, HOUSEHOLD_DRAWS, TITLE_DRAWS, LIT_PART, MEAN_LUMA, COLOURS, PANEL_ONE_COLOUR, CLOSED_PANEL_ONE_COLOUR,
         STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART, DISC_LOOK_PART,
         LAUNCHER_SCRIPT_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, TRIP_CAMERA_RATE, ARRIVAL_GAP, EXECUTABLE_BYTES,
-        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
+        MACOS_FLOOR, WALKS_ON_MACOS, WALKS_ON_WINDOWS, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, MUTED_S, INTRO_S, HDR_LINE_S, FIRST_START_S,CAMERA_FRAMES, MENU_MOVES, MENU_HOLD_S,
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_PLUGGED_S, PAD_READ_S, PAD_TAKEN_S, PAD_STATE_S, PAD_PRESSES,
         HUD_STANDS_STILL_S, TRIP_SHOT_FROM, TRIP_SHOT_FRAMES, OTHER_XBE_LOOK_S, STICK_AT_REST, STICK_FULL, STICK_HALF_LEAST, STICK_HALF_MOST, TRIGGER_HALF_LEAST, TRIGGER_HALF_MOST,
+        WALK_TITLE_S, WALK_MAIN_MENU_S, WALK_SAVE_SELECT_S, WALK_NAME_KEYBOARD_S, WALK_CAS_S, WALK_CAS_READY_S, WALK_QUESTION_S, WALK_HOUSEHOLD_S,
+        WALK_NO_OVERLAY_S, WALK_MESSAGE_S, WALK_MORNING_S, WALK_PAUSE_MENU_S, WALK_QUIT_QUESTION_S, WALK_BACK_TO_THE_MENU_S, WALK_FREE_PLAY_S, WALK_VEHICLE_S,
+        WALK_DESTINATION_S, TRIP_ARRIVAL_FRAMES, HUD_RUNS_WITHIN_S, CLOSED_WINDOW_S,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
-        text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the unmodified retail XBE"), RETAIL),
         text("docs/building.md", ("- SHA-1 `", "`: the same XBE with one changed byte"), PATCHED),
         text("docs/xbe-redump.md", ("| Owner's XBE, from the redump ISO | `", "`"), RETAIL),
@@ -71,62 +69,9 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
-        text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
-        text("tools/check_windows.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
-        number(FRAMES, ("Part.PLAY: PartLimits(stutter=", ","), PLAY_LATE_IN_60.value),
-        number(FRAMES, ("Part.PLAY: PartLimits(stutter=5, total=", ","), PLAY_LATE.value),
-        number(FRAMES, ("Part.PLAY: PartLimits(stutter=5, total=6, long_ms=", ","), PLAY_LONG_MS.value),
-        number(FRAMES, ("Part.LOADING: PartLimits(stutter=", ","), LOADING_LATE_IN_60.value),
-        number(FRAMES, ("Part.LOADING: PartLimits(stutter=5, total=math.inf, long_ms=", ","), LOADING_LONG_MS.value),
-        number(FRAMES, ("Part.MENUS: PartLimits(stutter=", ","), MENUS_LATE_IN_60.value),
-        number(FRAMES, ("\nSTART_FRAMES = ", "\n"), FRAMES_NOT_JUDGED.value),
-        number(FRAMES, ("\nSTUTTER_SPAN = ", "\n"), LATE_FRAME_SPAN.value),
-        number(FRAMES, ("\nWAITS = ", "\n"), WAITS.value),
-        text(FRAMES, ("if (waits := counts[1]) > ", ":"), "WAITS"),
-        number(FRAMES, ("\nSETTLED_FRAMES = ", "\n"), HOUSEHOLD_FRAMES.value),
-        number(FRAMES, ("\nHOUSE_MIN_DRAWS = ", "\n"), HOUSEHOLD_DRAWS.value),
-        number(FRAMES, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
-        number(FRAMES, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
-        number(FRAMES, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
-        number(CAMERA_CHECK, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
-        text(CAMERA_CHECK, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
-        text(CAMERA_CHECK, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),
-        number(CAMERA_CHECK, ("\nMENU_HOLD_MAX_S = ", "\n"), MENU_HOLD_S.value),
-        text(CAMERA_CHECK, ("if held > ", ":"), "MENU_HOLD_MAX_S"),
-        number(CAMERA_CHECK, ("now.menu_moves, base.menu_moves, ", "),"), MENU_MOVES.value),
-        number(FRAMES, ("ok = (\n            ", " * baseline <= rate"), 1.0 - HUD_RATE.value),
-        number(FRAMES, (" * baseline <= rate <= ", " * baseline"), 1.0 + HUD_RATE.value),
-        number(FRAMES, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
-        number(FRAMES, (" <= s <= ", " for s in speeds)"), 1.0 + GAME_SPEED.value),
-        number(FRAMES, ("and ", " * console_fps <= sound"), 1.0 - SOUND_RATE.value),
-        number(FRAMES, (" * console_fps <= sound <= ", " * console_fps"), 1.0 + SOUND_RATE.value),
-        number(FRAMES, ("ok = ", " * 60 <= rate"), 1.0 - TRIP_CAMERA_RATE.value),
-        number(FRAMES, (" * 60 <= rate <= ", " * 60"), 1.0 + TRIP_CAMERA_RATE.value),
-        number(FRAMES, ("ok = 0 <= gap <= ", "\n"), ARRIVAL_GAP.value),
-        number(FRAMES, ("if now - changed > ", " and not"), HUD_STANDS_STILL_S.value),
-        number(FRAMES, ("{SHOT_HOLD}>=", "\", \"--frames\""), TRIP_SHOT_FROM.value),
-        number(FRAMES, ("{SHOT_HOLD}>=66\", \"--frames\", \"", "\"):"), TRIP_SHOT_FRAMES.value),
-        number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
-        number(WINDOWS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA.value),
-        number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
-        number(WINDOWS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
-        number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
-        number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
-        number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
-        number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
-        values.Place { times: 2, ..number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value) },
-        number(WINDOWS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
-        number(WINDOWS, ("\nDRAWS_MAX_OFF = ", "\n"), DRAWS_FROM_REFERENCE_WINDOWS_AB.value),
-        number(WINDOWS, ("\nMIN_DISC_LOOK_SHARE = ", "\n"), DISC_LOOK_PART.value),
-        number(WINDOWS, ("\nLAUNCHER_SCRIPT_SECONDS = ", "\n"), LAUNCHER_SCRIPT_S.value),
-        number("tools/check_windows.sh", ("[ \"$$walks\" -gt ", " ]"), WALKS_ON_WINDOWS.value),
     ]
 }
 
 priv fn text(file: str, around: (str, str), value: str) -> values.Place {
     values.Place { file: file.clone(), before: around.0.clone(), fact: .Text(value.clone()), after: around.1.clone() }
-}
-
-priv fn number(file: str, around: (str, str), value: f64) -> values.Place {
-    values.Place { file: file.clone(), before: around.0.clone(), fact: .Number(value), after: around.1.clone() }
 }

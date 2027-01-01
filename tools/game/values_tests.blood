@@ -2,15 +2,15 @@ namespace game
 
 const LIMITS: str = "tools/game/limits.blood"
 const VALUES: str = "tools/game/values.blood"
-const TABLES: Vec<str> = ["tools/game/criteria_linux.blood", "tools/game/criteria_macos.blood", "tools/game/visits_macos.blood", "tools/game/walks.blood"]
-const TABLE_BESIDE_A_SCRIPT: str = "tools/game/criteria_windows.blood"
-const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
+const TABLES: Vec<str> = [
+    "tools/game/criteria_linux.blood", "tools/game/criteria_macos.blood", "tools/game/criteria_windows.blood",
+    "tools/game/visits_macos.blood", "tools/game/visits_windows.blood", "tools/game/measures_windows.blood", "tools/game/launcher_windows.blood",
+    "tools/game/walks.blood",
+]
+const WALKS: str = "walks_per_round: "
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
-const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
 const READ_BY_NOTHING: Vec<str> = ["LAUNCHER_COLOURS"]
-
-priv struct Files { limits: str, facts: str, tables: str, table_beside_a_script: str = "", scripts: Vec<(str, str)> }
 
 priv fn names(limits: str) -> Vec<str> {
     let out: Vec<str> = []
@@ -22,86 +22,49 @@ priv fn names(limits: str) -> Vec<str> {
     out
 }
 
-priv fn is_code(line: str) -> bool { !line.trim().starts_with("//") }
-
 priv fn has_word(line: str, word: str) -> bool {
     let words = line.clone()
     for between in ["(", ")", "[", "]", ",", ".", "\""] { words = words.replace(between, " ") }
     words.split(" ").contains(word)
 }
 
-priv fn Files.has_fact(f: Files, name: str) -> bool { [is_code(line) && line.contains(" $name.value)") for line in f.facts.lines()].contains(true) }
+priv fn uses(tables: str, name: str) -> Vec<str> { [line.trim() for line in tables.lines() if !line.trim().starts_with("//") && has_word(line, name)] }
 
-priv fn uses(table: str, name: str) -> Vec<str> { [line.trim() for line in table.lines() if is_code(line) && has_word(line, name)] }
-
-priv fn Files.has_row(f: Files, name: str) -> bool { !uses(f.tables, name).is_empty() }
-
-priv fn Files.counts_walks_that_no_script_counts(f: Files, name: str) -> bool {
-    for line in f.facts.lines() {
-        if !is_code(line) || !line.trim().starts_with("walks_per_round: ") { continue }
-        for (system, script) in f.scripts { if line.contains("$system: .Some($name)") { return !script.contains(SCRIPT_COUNTS_WALKS) } }
-    }
-    false
-}
-
-priv fn Files.read_by_no_check(f: Files, read_by_nothing: Vec<str>) -> Vec<str> {
-    let names = names(f.limits)
+/// `tables` has the rows and visits of every system, and the walks that a round may take.
+priv fn read_by_no_check(limits: str, tables: str, read_by_nothing: Vec<str>) -> Vec<str> {
+    let names = names(limits)
     if names.is_empty() { return ["$LIMITS has no limit"] }
-    let wrong = [
-        "the limit $name stands in no fact of $VALUES and in no table of a system without a script" for name in names
-        if !f.has_fact(name) && !f.has_row(name) && !f.counts_walks_that_no_script_counts(name) && !read_by_nothing.contains(name)
-    ]
+    let wrong = ["no table reads the limit $name" for name in names if uses(tables, name).is_empty() && !read_by_nothing.contains(name)]
     for name in read_by_nothing {
         if !names.contains(name) { wrong.push("READ_BY_NOTHING names $name, which is no limit") }
-        if f.has_fact(name) { wrong.push("READ_BY_NOTHING names $name, which stands in a fact of $VALUES") }
-        for line in uses("${f.tables}\n${f.table_beside_a_script}", name) { wrong.push("READ_BY_NOTHING names $name, which a table reads: $line") }
+        for line in uses(tables, name) { wrong.push("READ_BY_NOTHING names $name, which a table reads: $line") }
     }
     wrong
 }
 
-test "each limit stands in the fact of a script, or in a table of a system that has no script any more" {
+test "a table reads each limit" {
     provide { std.sys.SystemFs } {
-        let tables = std.text.join([std.sys.Fs.read_text(file)? for file in TABLES], "\n")
-        let scripts = [(system.clone(), if std.sys.Fs.exists(file)? { std.sys.Fs.read_text(file)? } else { "" }) for (system, file) in SCRIPTS]
-        let files = Files { limits: std.sys.Fs.read_text(LIMITS)?, facts: std.sys.Fs.read_text(VALUES)?, tables, table_beside_a_script: std.sys.Fs.read_text(TABLE_BESIDE_A_SCRIPT)?, scripts }
-        assert std.text.join(files.read_by_no_check(READ_BY_NOTHING), "\n") == ""
+        let tables = [std.sys.Fs.read_text(file)? for file in TABLES]
+        for line in std.sys.Fs.read_text(VALUES)?.lines() { if line.trim().starts_with(WALKS) { tables.push(line.clone()) } }
+        assert tables.len() == TABLES.len() + 1
+        assert std.text.join(read_by_no_check(std.sys.Fs.read_text(LIMITS)?, std.text.join(tables, "\n"), READ_BY_NOTHING), "\n") == ""
     }
 }
 
-priv fn files(name: str, facts: str, tables: str, script: str) -> Files {
-    Files { limits: "pub const $name: values.Limit = 0\n", facts: facts.clone(), tables: tables.clone(), scripts: [("macos", script.clone())] }
-}
-
-priv fn without_a_fact(limits: str, facts: str) -> Vec<str> { Files { limits: limits.clone(), facts: facts.clone(), tables: "", scripts: [] }.read_by_no_check([]) }
-
-priv fn missing(name: str) -> str { "the limit $name stands in no fact of $VALUES and in no table of a system without a script" }
-
-test "a limit that no fact and no table names is named" {
-    let limits = "pub const WAITS: values.Limit = 0\npub const MAX_WAITS: values.Limit = 1\n"
-    let both = "        number(A, (\"a\", \"b\"), WAITS.value),\n        number(A, (\"a\", \"b\"), 1.0 - MAX_WAITS.value),\n"
-    assert without_a_fact(limits, both) == []
-    assert without_a_fact(limits, both.replace(" WAITS.value", " 0.0")) == [missing("WAITS")]
-    assert without_a_fact(limits, both.replace("        number(A, (\"a\", \"b\"), WAITS", "        // number(A, (\"a\", \"b\"), WAITS")) == [missing("WAITS")]
-    assert without_a_fact("", both) == ["$LIMITS has no limit"]
-}
-
-test "a row takes the place of a fact only when its system has no script any more" {
+test "a limit that no table reads is named" {
+    let limits = "pub const HOLD: values.Limit = 0\npub const MAX_HOLD: values.Limit = 1\n"
     let hold = "    row(\"camera.menu_hold_time\", .Speed(.MenuHoldTime(HOLD))),\n"
-    assert files("HOLD", "", hold, "").read_by_no_check([]) == []
-    assert files("HOLD", "", "// $hold", "").read_by_no_check([]) == [missing("HOLD")]
-    assert files("HOLD", "", "", "").read_by_no_check([]) == [missing("HOLD")]
-    assert Files { table_beside_a_script: hold, ..files("HOLD", "", "", "") }.read_by_no_check([]) == [missing("HOLD")]
-    let walks = "    walks_per_round: values.PerSystem { macos: .Some(HOLD) }\n"
-    assert files("HOLD", walks, "", "").read_by_no_check([]) == []
-    assert files("HOLD", walks, "", "if [ \"$$walks\" -gt 2 ]; then").read_by_no_check([]) == [missing("HOLD")]
+    let both = "$hold    walks_per_round: values.PerSystem { macos: .Some(MAX_HOLD) }\n"
+    assert read_by_no_check(limits, both, []) == []
+    assert read_by_no_check(limits, both.replace("    row", "    // row"), []) == ["no table reads the limit HOLD"]
+    assert read_by_no_check(limits, hold, []) == ["no table reads the limit MAX_HOLD"]
+    assert read_by_no_check("", both, []) == ["$LIMITS has no limit"]
 }
 
-test "a limit that nothing reads is no way around a fact" {
+test "the list of limits that nothing reads names only such limits" {
+    let limits = "pub const HOLD: values.Limit = 0\n"
     let hold = "row(\"camera.menu_hold_time\", .Speed(.MenuHoldTime(HOLD))),"
-    let read = ["READ_BY_NOTHING names HOLD, which a table reads: $hold"]
-    assert files("HOLD", "", "", "").read_by_no_check(["HOLD"]) == []
-    assert files("HOLD", "", hold, "").read_by_no_check(["HOLD"]) == read
-    assert Files { table_beside_a_script: hold, ..files("HOLD", "", "", "") }.read_by_no_check(["HOLD"]) == read
-    assert files("HOLD", "number(A, (\"a\", \"b\"), HOLD.value),", "", "").read_by_no_check(["HOLD"]) == ["READ_BY_NOTHING names HOLD, which stands in a fact of $VALUES"]
-    assert files("HOLD", "", "", "").read_by_no_check(["HOLD", "OLD"]) == ["READ_BY_NOTHING names OLD, which is no limit"]
+    assert read_by_no_check(limits, "", ["HOLD"]) == []
+    assert read_by_no_check(limits, hold, ["HOLD"]) == ["READ_BY_NOTHING names HOLD, which a table reads: $hold"]
+    assert read_by_no_check(limits, "", ["HOLD", "OLD"]) == ["READ_BY_NOTHING names OLD, which is no limit"]
 }
