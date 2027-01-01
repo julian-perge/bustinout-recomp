@@ -13,7 +13,7 @@ D3DDevice_BeginPush = 0x24D5C0
 # D3DDevice_BlockOnFence: len 0xF/retn 4 exact, body is push 4/push arg/call D3D_BlockOnTime, in the Release/BlockUntilVerticalBlank cluster
 D3DDevice_BlockOnFence = 0x2453C0
 
-# D3DDevice_BlockUntilVerticalBlank: proven in docs/xbe-analysis.md (0x24 bytes, waits on device+0x1DBC event, clears device+0x1DC0, plain retn), matching 5849 len 0x24/k [0x1DBC,0x1DC0]
+# D3DDevice_BlockUntilVerticalBlank: read in the code (0x24 bytes, waits on device+0x1DBC event, clears device+0x1DC0, plain retn), matching 5849 len 0x24/k [0x1DBC,0x1DC0]
 D3DDevice_BlockUntilVerticalBlank = 0x245490
 
 # D3DDevice_CreatePixelShader: len 0x48/retn 8 exact, allocates 0xFC bytes, returns 0x8007000E (its sole k) on failure, copies 0x3C dwords of shader def from arg0 and stores the record to *arg1
@@ -37,10 +37,10 @@ D3DDevice_EndPush = 0x24D0C0
 # D3DDevice_FlushVertexCache: len 0x27/retn 0 exact, writes the single push pair (0x41710, 0) via MakeSpace — 0x41710 is its sole 5849 k — found in an int3-padded gap at 0x2476F0 that IDA had not split out
 D3DDevice_FlushVertexCache = 0x2476F0
 
-# D3DDevice_GetBackBuffer2: proven in docs/xbe-analysis.md (index -1 -> [device+0x1A18], 0 -> [device+0x1A14], AddRefs via the 0x37-len refcount helper), len 0x43/retn 4
+# D3DDevice_GetBackBuffer2: read in the code (index -1 -> [device+0x1A18], 0 -> [device+0x1A14], AddRefs via the 0x37-len refcount helper), len 0x43/retn 4
 D3DDevice_GetBackBuffer2 = 0x2463E0
 
-# D3DDevice_GetDepthStencilSurface2: proven in docs/xbe-analysis.md (returns [device+0x1A08] AddRef'd), len 0x1E/plain retn matching 5849 k [0x1A08]
+# D3DDevice_GetDepthStencilSurface2: read in the code (returns [device+0x1A08] AddRef'd), len 0x1E/plain retn matching 5849 k [0x1A08]
 D3DDevice_GetDepthStencilSurface2 = 0x246B20
 
 # D3DDevice_GetRenderTarget2: len 0x1A/retn 0 exact, returns [device+0x1A04] (its k) AddRef'd via the 0x37-len helper, null-checked; immediately precedes GetDepthStencilSurface2 as in the sibling order
@@ -64,7 +64,7 @@ D3DDevice_SetFlickerFilter = 0x245620
 # D3DDevice_SetMaterial: IDA len 0x30/retn 4 exact, copies 0x11 dwords from its arg to device+0xF00 and or's D3D_DirtyFlags with 0x9000 — its exact 5849 k [0xF00,0x9000] (the +0xF44 twin is the second material slot's setter)
 D3DDevice_SetMaterial = 0x2451D0
 
-# D3DDevice_SetPalette: proven in docs/xbe-analysis.md and the task brief (stores [device+stage*4+0xF98], pushes (stage<<6)+0x41B20), len 0x8D/retn 8, between SetTexture and SetIndices
+# D3DDevice_SetPalette: read in the code (stores [device+stage*4+0xF98], pushes (stage<<6)+0x41B20), len 0x8D/retn 8, between SetTexture and SetIndices
 D3DDevice_SetPalette = 0x2473A0
 
 # D3DDevice_SetRenderStateNotInline: len 0x5D/retn 8 exact, bounds 0x5C/0x88 from its k, dispatches through the encode tables and calls D3DDevice_SetRenderState_Simple (0x27-len first callee)
@@ -136,13 +136,13 @@ D3DDevice_SetRenderState_VertexBlend = 0x24A340
 # D3DDevice_SetRenderState_YuvEnable: len 0x2B/retn 4 exact, its callees are MakeSpace (0xF) and the 0x59-len state helper as in 5849; first setter after StencilFail in sibling link order
 D3DDevice_SetRenderState_YuvEnable = 0x24B050
 
-# D3DDevice_SetScreenSpaceOffset: proven in docs/xbe-analysis.md (stores x/y at device+0xEF8/0xEFC, its k), len 0x49/retn 8 matching 5849
+# D3DDevice_SetScreenSpaceOffset: read in the code (stores x/y at device+0xEF8/0xEFC, its k), len 0x49/retn 8 matching 5849
 D3DDevice_SetScreenSpaceOffset = 0x2480F0
 
 # D3DDevice_SetSoftDisplayFilter: len 0x51/retn 4 exact, calls the miniport at [device+0x1C28] with command 0x0E and caches a booleanised value; second of the flicker/soft pair (SetFlickerFilter precedes it)
 D3DDevice_SetSoftDisplayFilter = 0x245670
 
-# D3DDevice_SetTextureStageStateNotInline: proven in docs/xbe-analysis.md (table[stage*32+type] at 0x2644B0), len 0xEC/retn 0xC matching 5849 exactly, after ColorKeyColor in sibling link order
+# D3DDevice_SetTextureStageStateNotInline: read in the code (table[stage*32+type] at 0x2644B0), len 0xEC/retn 0xC matching 5849 exactly, after ColorKeyColor in sibling link order
 D3DDevice_SetTextureStageStateNotInline = 0x24A5A0
 
 # D3DDevice_SetTextureState_BorderColor: len 0x3D/retn 8 exact, writes token (stage<<6)+0x41B24 (its k) with its value arg and caches it in the stage table; between BumpEnv and ColorKeyColor in sibling link order

@@ -12,7 +12,7 @@ own launcher.
 | `width`, `height` | Display (Resolution) | the output size in pixels. `0` is the size of the desktop (default) |
 | `fps_cap` | Display | the most frames in a second. `0` is unlimited, `1` is the display's refresh rate, default `60` |
 | `vsync` | Display | `true` (default), `false` |
-| `aspect_ratio` | Display | `auto` (default), `4:3`, `16:9`, `16:10`, `21:9`, `32:9`. The game draws a 16:9 picture, or a 4:3 picture for `4:3`, and black bars fill what the picture does not |
+| `aspect_ratio` | Display | `auto` (default), `4:3`, `16:9`, `16:10`, `21:9`, `32:9`. The game draws a 16:9 picture, or a 4:3 one for `4:3` and for `auto` on a window or display narrower than 3:2. Black bars fill what the picture does not |
 | `ultrawide` | Display | locked in this game: it does not draw a wider view yet |
 | `hdr`, `hdr_paper_white`, `hdr_peak` | Display | Windows only: [windows.md](windows.md#hdr) |
 | `render_percent` | Graphics | the render scale, in percent of the output height: 25 to 400, default `100` |
@@ -24,7 +24,7 @@ own launcher.
 | `mouse_camera` | Controls | the speed of the mouse camera in percent: 25 to 300, default `100`. No preset sets it |
 | `skip_launcher` | Launcher | `true` starts straight into the game. Hold Shift, or Back on a controller, while the game starts to see the launcher again |
 | `disc` | home page (Change) | the path of the chosen disc image or disc folder |
-| `join_ip` | none | the address of a system link host outside the LAN (empty by default) |
+| `join_ip` | none | nothing in this game, which has no system link. The SDK writes the key for games that have it |
 
 ## Presets
 

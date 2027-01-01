@@ -13,6 +13,7 @@ How to build the port from source, check it and change it. The player steps are 
 | Built | 2003-11-13 |
 | XDK | 5558 (XAPILIB, XBOXKRNL, LIBCPMT, LIBCMT, D3D8, XGRAPHC, DSOUND, XMV) |
 | Kernel imports | 160 |
+| Files | 60, with 2,104,138,128 bytes |
 
 `config/game.toml` is written for this XBE. Another region or revision needs its own analysis.
 
@@ -36,7 +37,9 @@ You supply the game: the USA Xbox release, in one of two shapes:
 
 > **Warning:** a folder that holds only `default.xbe` does **not** work. The build needs
 > `assets/default.xbe` to hash and recompile it, and the game needs its data files. With the XBE
-> alone the game has nothing to load and reports a dirty or damaged disc.
+> alone the game has nothing to load and reports a dirty or damaged disc. A disc image beside it does not
+> help: a start without a chosen disc takes `default.xbe` in `assets/` before an image there (`FindGame` in
+> `sdk/runtime/app/game_files.cpp`).
 
 1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/bustinout-recomp`.
 2. Extract your disc image:
@@ -142,6 +145,10 @@ library. The first run builds that compiler, which takes about 10 minutes.
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
+A limit stands only in [tools/game/limits.blood](../tools/game/limits.blood), with who accepted it. This
+page gives the name of a limit in capitals, such as `QUIT_S`, and not its number. A check prints the number
+beside each value that it measured.
+
 Run `speed` separately on macOS, Windows or Linux. A release needs its pass on each system
 ([tools/release/README.md](../tools/release/README.md#one-release)). It walks a new game at 60 fps with V-Sync
 off. The clock jumps when the dream ends ([#164](https://github.com/julian-perge/bustinout-recomp/issues/164)),
@@ -150,23 +157,23 @@ At each limit it reads the HUD minute through the bridge for at least 40 seconds
 It closes messages with A and skips the paused time.
 The HUD reads the minute at `[0x3DCE94]+0x42A`. `DrawHUD` calls `sub_000C0420`, which passes
 index 5 to `sub_001E9680` for the minute at offset `0x420 + 2 * 5`.
-The HUD rate must stay within 1% of the rate at 60 fps. Each complete five-second interval in
-the log must show 0.99 to 1.01 game seconds per real second. The clock of the sound scripts at
-`[0x3DFDC0]+0x14` must run within 5% of the measured frame rate, or of 60 a second above 60 fps
-([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
+The HUD rate must stay near the rate at 60 fps (`HUD_RATE`). Each complete five-second interval in
+the log must show one game second per real second (`GAME_SPEED`). The clock of the sound scripts at
+`[0x3DFDC0]+0x14` must run at the measured frame rate, or at 60 a second above 60 fps (`SOUND_RATE`,
+[#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the median of
 5 windows of about 1 second. A missing reading fails the check.
 
 After the last limit the check quits from the pause menu to the main menu and starts Free Play, in the
 same process. Free Play begins with a vehicle trip, and the bus drives while the menu "Places to Go" is
 open. At the limits 60 and 240 the check waits for a new shot of the camera. It then reads the number at
 `[0x321810]` two times, about 0.7 seconds apart. That number starts at 72 and must fall by 60 a second
-within 5% ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the
+(`TRIP_CAMERA_RATE`, [#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). The check takes the
 median of 5 shots. A trip that does not start fails the check.
 
 At the limit 240 the check then chooses the first place, enters its house and waits until the vehicle
 arrives. The game keeps the distance at which the braking began at `[0x309A04]`, and the part of it that
 is left at `[0x321824]`. Their product is the distance that the vehicle jumps at the end. It must be at
-most 0.025 units, the limit of the game's own code at 60 fps
+most `ARRIVAL_GAP`, the limit of the game's own code at 60 fps
 ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). Julian accepted that limit, and the 5% of the
 two rates above, on 2026-12-29. Without the fix the distance was 0.298 at 220 fps in one run on the Mac.
 
@@ -189,34 +196,30 @@ line names the step and the state that did not match.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
-  is built for macOS 12.
+  is built for the oldest macOS of `MACOS_FLOOR`.
 - `household`: one start of the game carries every criterion that needs a household. The game
   starts in a 1280x720 window with `XBE_PERF=1`, `XBE_STATE_VERIFY=1`, `SIMSBO_PANEL` and
   `XBE_CAPTURE_PRESENT=1` and its frame captures paused. `$SIMSBO_SETTINGS` does not apply.
   - The walk goes from the title of a new game to a loaded household. The frame that
     `recomp bridge frame` takes at the first message is a picture, not a black or flat screen
-    (`household.png`). Then A closes the message, and the household runs 1200 frames.
-  - Scene: one frame capture of the running household after those 1200 frames has at least 1800
+    (`household.png`). Then A closes the message, and the household runs `HOUSEHOLD_FRAMES` frames.
+  - Scene: one frame capture of the running household after those frames has at least `HOUSEHOLD_DRAWS`
     draws (a complete scene has about 2080) and is a picture, not a black or flat screen
     (`household-scene.png`). The check counts the draws in `frame.txt`, because the count in the
     `perf:` lines also has the draws that the renderer dropped.
-  - Frames on time: the game logs each late frame. 5 late frames in any 60 fail, in the menus, on
-    the loading screen and in play. Play lasts from the end of the loading screen to the end of the
-    1200 frames, and 6 late frames in all or one of 66.7 ms or more fail there too. On the loading
-    screen one late frame fails only from 1000 ms. A `WARN` line does not fail the check: it names
-    any other late frame in play, and one of 66.7 ms or more in the menus or on the loading screen.
+  - Frames on time: the game logs each late frame, and the check counts them in the menus, on the
+    loading screen and in play. [The frame rule](performance.md#the-frame-rule-of-household) says what
+    fails, what gives a `WARN` line, and which measurements are behind the numbers.
     A log with no late frame line fails (an SDK older than `05fb35f`), and so does a walk log that
     does not say when play began.
   - No waits: a wait is a draw whose pipeline the render thread built or waited for. The log has
-    0 waits from the A that loads the household to the end of the 1200 frames. A log with no count
+    none from the A that loads the household to the end of those frames. A log with no count
     of waits fails (an SDK older than `18ca66d`). A draw whose own pipeline is not built yet is a
     stand-in draw, and the check prints how many there were
     ([XboxXBERecomp#88](https://github.com/julian-perge/XboxXBERecomp/issues/88)).
   - The shader cache can be cold or warm: the limits are the same, and the check prints how many
     shaders the run compiled.
   - The check prints the late frames of each part of the run.
-    [performance.md](performance.md#the-frame-rule-of-household) has the rule and the measurements
-    behind the numbers.
   - Draw state marks: the log names no change of draw state that no mark covered.
   - Display rows: the frame captures start again, and the aspect ratio, ultrawide and resolution
     rows of the F1 panel are changed. After each change the picture in the window has the place
@@ -226,7 +229,7 @@ line names the step and the state that did not match.
   - Mouse cursor: the `cursor` field of `recomp bridge status` is false while the panel is closed, true
     while it is open and false after it closes.
   - Icon: the log has the line `icon: title image 128x128`.
-  - Exit: the panel command `quit` ends the game within 8 seconds, with exit code 0 and the log line
+  - Exit: the panel command `quit` ends the game within `QUIT_S` seconds, with exit code 0 and the log line
     `Exit (0)` ([#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what the
     Quit button does after its question. The check does not click the button.
 - `pad`: 35 states of an SDL gamepad (each button, each stick direction, each trigger) arrive in
@@ -248,8 +251,8 @@ line names the step and the state that did not match.
   reaches a loaded household. The second PLAY builds nothing, and the signature of the app is still
   valid.
 - `all`: `build`, `household`, `pad`, `firststart`, `interrupt`, `update`, `tools` and `package`. The
-  round fails when it walked into the household more than 2 times: a new criterion that needs a
-  household goes into `household`.
+  round fails when it walked into the household more than `WALKS_ON_MACOS` times: a new criterion that
+  needs a household goes into `household`.
 
 One more mode measures and is not part of `all`. `check ab --help` lists its options, and
 `--evidence FOLDER` names its folder.
@@ -259,11 +262,11 @@ One more mode measures and is not part of `all`. `check ab --help` lists its opt
   [XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
   them run in turns in that one game, so both draw the same frames. The evidence has a frame from
   before the measurement, one from after each turn and the game log. `--still` fails the run when
-  the draw list of a later frame differs from the first, or more than 0.5 percent of its pixels
-  do. `--draws N` fails it when the scene is more than 1 percent from N draws per frame (2078
-  here). A run also fails when the windows of one code do not agree (their medians of `state`
-  or `draw` differ by more than 0.2 ms and 15 percent): other work on the machine was in the
-  numbers.
+  the draw list of a later frame differs from the first, or more of its pixels do than
+  `STILL_PIXELS` allows. `--draws N` fails it when the scene is too far from N draws per frame
+  (`DRAWS_FROM_REFERENCE`, N is 2078 here). A run also fails when the windows of one code do not agree
+  (their medians of `state` or `draw` differ by more than `STEADY_MS` and `STEADY_PART`): other work on
+  the machine was in the numbers.
 
 ### The modes on Windows
 
@@ -281,11 +284,11 @@ shaders and the result of the second start, and the first start decides the exit
 - `household`: two starts of the game carry every criterion that needs a household, each in a
   1280x720 window. In each the frame that `recomp bridge frame` takes at the first message is not
   black, and the log shows that the game draws with that renderer.
-  A closes the message, and the household runs 1200 frames: in Vulkan before the rows are changed,
+  A closes the message, and the household runs `HOUSEHOLD_FRAMES` frames: in Vulkan before the rows are changed,
   in Direct3D 12 after it, because the panel is see-through and its pictures there need the still
   scene behind the open message. The frame captures are paused during the walk and those frames.
-  - Scene: in each start, one frame capture after the 1200 frames must pass the same test as on
-    macOS, at least 1800 draws and a picture.
+  - Scene: in each start, one frame capture after those frames must pass the same test as on
+    macOS, at least `HOUSEHOLD_DRAWS` draws and a picture.
   - Vulkan: the intro movie must fill the window, and a new game is walked into the household,
     which saves the family. The Aspect ratio, Ultrawide,
     Resolution and Display mode rows of the F1 panel are changed. After each change the presented
@@ -330,13 +333,13 @@ shaders and the result of the second start, and the first start decides the exit
 - `ab --renderer NAME --label NAME`: the same start. Two versions of the draw code then run in turns in
   that one game, so both draw the same frames. Some starts land on a frame with 1975 draws where
   the others have about 2078. `--draws 2078` keeps such a run and also gives its medians scaled
-  to 2078 draws, and it fails a run more than 20 percent away from 2078.
+  to 2078 draws, and it fails a run too far from 2078 (`DRAWS_FROM_REFERENCE_WINDOWS_AB`).
 - `firststart`: the game builds its code at the first start, starts the next time without a build, and
   builds again after a changed program or a changed header, but not after a new time of the program.
   Without its compiler folder it starts only when nothing has to be built. It builds the game code
   three times.
 - `all`: `build`, `household` and `launcher`. The round fails when it walked into the household
-  more than 2 times: a new criterion that needs a household goes into `household`.
+  more than `WALKS_ON_WINDOWS` times: a new criterion that needs a household goes into `household`.
 
 `check perf --help` and `check ab --help` list the other options. `recomp round` of the SDK runs the modes
 of both games in one round.
@@ -359,21 +362,21 @@ blood run recomp.main -- check all
   [the modes on Windows](#the-modes-on-windows) have the rules of the other two.
 - `household`, on Linux with a desktop session: the game starts on an empty hard disk and walks a new
   game into a loaded household. The frame at the first message is a picture, not a black or flat
-  screen (`household.png`). Then A closes the message, and the household runs 1200 frames. The check
-  prints the late frames and has no limit for them, and it has no test of the draw state marks or of
-  the display rows. The panel must open within 10 seconds, and its picture must follow within 15. The
-  mouse cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says that the desktop does not support `xdg_toplevel_icon_v1`, as
+  screen (`household.png`). Then A closes the message, and the household runs `HOUSEHOLD_FRAMES` frames.
+  The check prints the late frames and has no limit for them, and it has no test of the draw state marks or
+  of the display rows. The panel must open within `PANEL_S` seconds, and its picture must follow within
+  `PANEL_PICTURE_S`. The mouse cursor, the icon and the exit are checked as on macOS. The icon also passes when the log says that the desktop does not support `xdg_toplevel_icon_v1`, as
   GNOME on Wayland does not ([#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
-  also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
+  also keep each of the frame limits 30, 60, 120, 144 and 240 (`CAP_RATE`). `--package FOLDER` takes the
   program of an unpacked release package.
 - `camera --pid N`, on Linux: measures a game that already runs, with `XBE_BRIDGE=1` and
   `XBE_VIRTUAL_PAD=<file>`, and stands in the household. It holds the right stick and reads how far the
-  camera zooms and turns. Then it holds RIGHT in the pause menu for 2 seconds and counts the moves.
+  camera zooms and turns. Then it holds RIGHT in the pause menu for `MENU_HOLD_S` seconds and counts the moves.
   `--out FILE` writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps: zoom
-  and turn may differ by one frame of the slower run, and the menu by one move. Without `--base` these
+  and turn may differ by `CAMERA_FRAMES` frames of the slower run, and the menu by `MENU_MOVES` moves. Without `--base` these
   three rows are `not run`. It is no part of `all`, and it writes no record and no line in the ledger.
-- `all`: `build` and `household` on Linux. It walks into the household at most 1 time.
+- `all`: `build` and `household` on Linux. It walks into the household at most `WALKS_ON_LINUX` times.
 
 `check --list` prints every mode in the table of this system.
 
@@ -456,7 +459,7 @@ release of this fork. No package carries translated game code: each executable b
 the player's disc at the first start. The tool checks each package against the lists in
 `tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
 files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
-16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
+`EXECUTABLE_BYTES`. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
 floor and the MinGW zip.
 
 ## Work on the port

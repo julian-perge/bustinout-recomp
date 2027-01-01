@@ -18,7 +18,7 @@ All other 3,211,263 bytes are equal.
 No address in `config/game.toml`, `config/found-*.toml`, `src/` or `docs/` points into the changed instruction.
 Every address in `config/game.toml` holds for the owner's XBE.
 
-Both files have 3,211,264 bytes, the same header values and the same 13 sections (`recomp xbe info`, tables in `docs/xbe-analysis.md`).
+Both files have 3,211,264 bytes, the same header values and the same 13 sections (`recomp xbe info` prints them).
 
 ## What is proven, what is a guess, what is unknown
 
@@ -37,7 +37,7 @@ Guess, with evidence:
 
 Unknown:
 
-- Whether the other 59 files of upstream's image equal the files of the redump ISO. The file count (60), the total file bytes (2,104,138,128) and the volume filetime (`0x01C3AE716A7FE550`) are equal (`docs/iso-extract.md`, check 1). Upstream recorded no hashes for these files.
+- Whether the other 59 files of upstream's image equal the files of the redump ISO. The file count (60), the total file bytes (2,104,138,128) and the volume filetime (`0x01C3AE716A7FE550`) are equal (`d8ae145:docs/iso-extract.md`, check 1). Upstream recorded no hashes for these files.
 - Whether a real Xbox DVD drive's answer can be reproduced for the media check. The check needs a block of disc control data with a Microsoft signature, and a redump ISO does not hold it. See "Effect of the changed byte".
 
 ## Effect of the changed byte
@@ -144,7 +144,7 @@ The 4 hand-added lines, checked in the owner's XBE. Ghidra confirmed every fact 
 
 | Value | Fact in the owner's XBE | Result |
 | --- | --- | --- |
-| `0x66980` | `cc cc cc cc` at `0x6697C`. Body starts with `sub esp, 0xc` and ends with `ret` at `0x66E86`, then `cc`. `mov [edi+0x60], 0x66980` at `0x696A1` is the only place that holds the address. `call eax` at `0x13F8A5`, then `add esp, 0x10`. These are the facts of `docs/playtest.md` D1. | holds |
+| `0x66980` | `cc cc cc cc` at `0x6697C`. Body starts with `sub esp, 0xc` and ends with `ret` at `0x66E86`, then `cc`. `mov [edi+0x60], 0x66980` at `0x696A1` is the only place that holds the address. `call eax` at `0x13F8A5`, then `add esp, 0x10`. The recompiler finds this function by itself since 2026-12-02, so the line is no longer in the config. | holds |
 | `0x2283CD` | Decodes as a function start: `cmp dword ptr [esp+4], 0`, then indirect calls through `[0x30D5C4]` and `[0x30D5C8]`. Preliminary (not confirmed in Ghidra): the Ghidra listing holds no instruction and no function at `0x2283CD`, and a read-only session cannot disassemble there. Ghidra confirmed the bytes (`83 7c 24 04 00 74 0d a1 c4 d5 30 00 ...`). The address is stored at one place, `0x222576` (confirmed in Ghidra by a byte search). | holds; the decode rests on capstone only |
 | `DSound_StreamVtable = 0x2F9038` | The table holds `0x28CDBC`, `0x28CE03`, `0x28CE51`, `0x28CF50`, `0x28CFA1`, `0x28CEB8`, `0x28CF05`. These are slots 0 to 6 of `config/found-dsound.toml`. `mov [esi], 0x2F9038` at `0x2904A6` and at `0x28CD8A`. | holds |
 | `DSound_StreamVtable2 = 0x2F9028` | Slot 0 is `0x231947`, which is `sub ecx, 4` and a jump. `mov [edi], 0x2F9028` at `0x28CD90` and at `0x29049F`. These are the facts of `config/found-data.toml`. | holds |
@@ -155,7 +155,7 @@ Evidence: `xbe-symbols-fresh.txt`, `xbe-game-toml.diff`, `xbe-hand-entries.txt`.
 
 ### 5. Byte and instruction claims in upstream source, config and docs: 126 of 127 hold
 
-A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Ghidra gave the same result for 125 of the 127 claims: 124 that hold and the 1 that fails (evidence: `xbe-ghidra-verify.md`, `xbe-ghidra-claims-raw.txt`). The 2 other claims are `mov dword ptr [0x2644a4], eax` at `0x247449` and `cmp dword ptr [esp+4], 0` at `0x2283CD`. Ghidra confirmed their bytes, but its listing holds no instruction at these addresses. So these 2 decodes stay preliminary (capstone only).
+A script read 127 claims from `src/common/game_info.cpp`, `src/game/hooks.cpp`, `src/game/cheats.cpp`, `config/found-data.toml`, `config/found-dsound.toml`, `d8ae145:docs/playtest.md` and `config/game.toml`. For each claim it decoded the instruction or read the value at the cited address in the owner's XBE. Ghidra gave the same result for 125 of the 127 claims: 124 that hold and the 1 that fails (evidence: `xbe-ghidra-verify.md`, `xbe-ghidra-claims-raw.txt`). The 2 other claims are `mov dword ptr [0x2644a4], eax` at `0x247449` and `cmp dword ptr [esp+4], 0` at `0x2283CD`. Ghidra confirmed their bytes, but its listing holds no instruction at these addresses. So these 2 decodes stay preliminary (capstone only).
 
 - 126 claims hold. Examples: `dword_2E88D4 = 0x3ACCCCCD`, read at `0xCAEEA`. `dword_2E88D8 = 0x3B124925`, read at `0xCAF02`. The mode set at `0x1294AE` and `0x12953E` writes 640 and 480. `sub_00123430` calls `sub_001232F0` at `0x1234A7`.
 - 1 claim fails: line 71 of upstream's `src/game/hooks.cpp` (line 87 after the media-check hook was added) says "push edx at 0x123453". The owner's XBE has `lea edx, [esi+0x10]` at `0x123453` and `push edx` at `0x123456`. The pinned image has the same bytes at this place (check 3). So the comment gives the address of the wrong instruction. It is not a difference between the images.
@@ -172,7 +172,7 @@ xbe_recomp config/game.toml --xdk <macos-port>/sdk/xdk     (in a scratch folder,
 
 | Input | Functions | Instructions |
 | --- | --- | --- |
-| Upstream's stated numbers (`README.md`, `docs/status.md`) | 27,492 | 894,565 |
+| Upstream's stated numbers (`d8ae145:docs/status.md`) | 27,492 | 894,565 |
 | Patched copy, SHA-1 `6feea04a...` | 27,492 | 894,565 |
 | Owner's XBE, SHA-1 `cd46fd3b...` | 27,491 | 894,559 |
 | `<macos-port>/generated/game` | 27,491 | 894,559 |
@@ -184,8 +184,7 @@ Evidence: `xbe-recomp-count.txt`.
 
 ## What this means for the repo
 
-- Places that state the pinned SHA-1: `README.md`, `.recomp.json`, `docs/status.md`, `docs/iso-extract.md`, `docs/xbe-analysis.md`, `docs/boot-crash.md`. They describe the patched image. For the owner's XBE the value is `cd46fd3bf40471823076ca795fec9b1feda4f984`, and the function count is 27,491.
-- Update 2026-12-05: `README.md` no longer states a hash. `docs/building.md` lists both images.
+- `docs/building.md` lists both images. `tools/game/values.blood` names each place that repeats a hash.
 - The build has no fixed hash. `sdk/cmake/XbeRecomp.cmake` hashes `assets/default.xbe` at configure time and compiles the value into the executable as `kImageSha1`. A build from the owner's XBE expects the owner's XBE.
 - A user who makes an image with extract-xiso gets the pinned hash, unless the user gives `-m`. A user who extracts from a redump ISO with `recomp disc extract` gets the retail hash. Both are the same game release.
 - Update 2026-12-25: `kGame.releases` in `src/common/game_info.cpp` lists the pinned hash, so a build from the owner's XBE also accepts the pinned XBE. `recomp facts --check` checks both hashes.

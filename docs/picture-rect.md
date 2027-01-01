@@ -1,120 +1,56 @@
-# Picture rectangle: 640x448 at top offset 16, inside a 640x480 back buffer
+# The picture of the game
 
-> **History.** This file is research from 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
-> (branch `bustinout-port`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
-> switches and numbers below are from the old base and can be wrong for the current one.
-> [sdk.md](sdk.md) has the differences.
+How the game sizes its picture, its 2D elements and its 3D view. Read this before you change
+`src/common/game_info.cpp`, a hook on the picture, or the renderer. [ultrawide.md](ultrawide.md) is about a
+view wider than 16:9. The addresses are those of `default.xbe`. They were compared with the instructions
+in the recompiled code on 2027-01-01.
 
-Conclusion: `app::kGame.picture_top = 16`, `picture_height = 448` in
-`src/common/game_info.cpp`. The title draws a 640x448 picture centred in the
-640x480 back buffer it asks Direct3D for, so the presented rows are 16..463
-and the 16 black rows above and below are dropped.
+## The picture is smaller than the frame
 
-This has **not been verified on screen**: the port has not been run yet. All
-evidence below is static, from `out/game.exe` (guest addresses map 1:1).
+`sub_001293C0` chooses a video mode. It asks Direct3D for a frame, and keeps a second, smaller size for
+the picture in it:
 
-## 1. The UI reciprocals (picture size)
+| Mode (`+0x270`) | Frame | Picture | The picture starts at |
+| --- | --- | --- | --- |
+| 0, standard | 640x480 (`0x1294AE`, `0x12953E`) | 640x448 (`0x1294BE`, `0x129548`) | (0, 16) |
+| 1, 480p | 720x480 | 680x448 | (20, 16) |
+| 2, 720p | 1280x720 | 1200x660 | (40, 30) |
 
-A whole-image scan for the plausible reciprocal float constants found exactly
-one adjacent pair (`.rdata`):
+A television hid the 32 lines without a picture. `picture_top = 16` and `picture_height = 448` in
+`src/common/game_info.cpp` cut them off. Both numbers are for mode 0. Mode 2 needs the 720p flag of the
+console, which the SDK never sets (`VideoFlags` in `sdk/runtime/kernel/xboxkrnl.cpp`).
 
-| Address | Bytes | Float | Meaning |
-|---|---|---|---|
-| `0x2E88D4` (`dword_2E88D4`) | `CD CC CC 3A` (`0x3ACCCCCD`) | 0.0015625 | 1/640 |
-| `0x2E88D8` (`dword_2E88D8`) | `25 49 12 3B` (`0x3B124925`) | 0.0022321429 | 1/448 |
+## 2D elements
 
-Neither `1/480` (`0x3B088889`), `2/480`, `-2/480`, `1/416`, `1/432`, nor
-`1/440` appears anywhere in the image; `2/448`/`-2/448` do not appear either
-(the UI normalises by multiplication with `1/h`, not by a 2/h clip-space
-scale). The only other size pair in `.rdata` is the inverse pair at
-`0x2E6558`/`0x2E655C`: 640.0 (`0x44200000`) and 448.0 (`0x43E00000`).
+The menus, the HUD, the text and the keyboard for the name are drawn in a space of 640 by 448. The game
+multiplies with 1/640 at `0x2E88D4` and 1/448 at `0x2E88D8`, for example at `0xCAEEA` and `0xCAF02`. The
+vertex constants c121 to c124 then place the result in the frame. They do not use the aspect of the
+picture, so a wider 3D view does not move a 2D element by itself.
 
-Xrefs (IDA, `out/game.exe`):
+## Positions count double
 
-- `dword_2E88D4` (1/640): 20 reads, including the tiny helper at `0xC92E4`
-  (`fmul dword_2E88D4` at `0xC92E4`, function `0xC92E0`), `sub_C9650` at
-  `0xC96C4`, `sub_CAE80` at `0xCAEEA`, and `sub_1B9F80` at `0x1BA747`.
-- `dword_2E88D8` (1/448): 18 reads, at the matching sites: helper `0xC92F0`
-  (`fmul` at `0xC92F4`), `sub_C9650` at `0xC96E1`, `sub_CAE80` at `0xCAF02`.
+In the modes 0 and 1 the game asks for a frame with four samples in each pixel (`MultiSampleType` 0x2222,
+`sub_00128BD0`), and its vertex programs give positions in those samples: twice the pixels in each
+direction (`0x128C07`). The SDK keeps the frame at its asked size and divides the positions by the same 2
+(`SetMultiSampleType` in `sdk/runtime/xdk/d3d8.cpp`). A renderer that leaves this out shows the top left
+quarter of the picture at twice its size.
 
-In `sub_CAE80` (the large 2D/UI draw routine, 2000+ instructions) the pair is
-used exactly as a pixel-to-normalised scale on the same coordinate set:
+The intro movie takes the same path as a 2D element. It is one rectangle with a texture of 640x448, drawn
+at `0x173407`.
 
-```asm
-0xCAEEA  movss xmm2, dword_2E88D4        ; 1/640
-0xCAEF2  movss xmm0, [esi+108h]
-0xCAEFA  subss xmm0, [esi+100h]          ; x extent
-0xCAF02  movss xmm3, dword_2E88D8        ; 1/448
-0xCAF15  mulss xmm0, xmm2                ; x extent * 1/640
-0xCAF2D  mulss xmm0, xmm3                ; y coord  * 1/448 (from [esi+104h])
-```
+## 4:3 and 16:9
 
-`sub_C9650` adds the same constants as half-texel-style offsets at
-`0xC96C4`/`0xC96E1`. So the UI's own coordinate space is 640 wide by 448 tall.
+The game has one switch for a wide picture, and the setting of the console decides it:
 
-## 2. The mode set (back-buffer size vs picture size)
+1. `sub_0022AC85` asks the kernel for the video flags (`ExQueryNonVolatileSetting`, index 8). The SDK
+   answers "wide" for each `aspect_ratio` but `4:3`, and for `auto` when the output is 3:2 or wider
+   (`Widescreen` in `sdk/runtime/app/settings.cpp`).
+2. `sub_001293C0` keeps the answer at `+0x274` (`0x12945B`). It does so once, so a change of the setting is
+   complete after a restart.
+3. `sub_001287C0` returns 16:9 when the byte is set, and the width of the frame divided by its height when
+   it is not.
+4. `sub_00130BC0` divides the horizontal part of the projection by that aspect (`0x130C5D`). The vertical
+   part stays the same, so 16:9 shows more of the world at the sides.
 
-`sub_1293C0` builds the presentation parameters and calls the device-create
-wrapper `sub_173EC0` (call at `0x129579`, parameters passed from `esi+0x244`).
-For the default (non-HDTV) mode the instructions are:
-
-```asm
-0x1294AE  mov dword ptr [eax], 280h      ; params+0x00 = 640  (eax = esi+0x244)
-0x12953E  mov dword ptr [esi+248h], 1E0h ; params+0x04 = 480  (shared fall-through)
-0x1294BE  mov dword ptr [esi+8], 280h    ; object+0x8 = 640   (separate picture width)
-0x129548  mov dword ptr [esi+0Ch], 1C0h  ; object+0xC = 448   (separate picture height)
-```
-
-So in the same breath the title asks for a **640x480 back buffer** and stores
-a distinct **640x448 picture size** on the renderer object. The other modes
-show the same pattern of a picture smaller than the buffer on both axes,
-which only makes sense centred:
-
-- mode 1 (`0x129509` branch): buffer 720x480 (`0x129517`, `0x12953E`),
-  picture 680x448 (`0x129527`, `0x129548`) - 40 spare columns, 32 spare rows.
-- mode 2 / HDTV (`0x1294C7` branch): buffer 1280x720 (`0x1294DF`, `0x1294E5`),
-  picture 1200x660 (`0x1294F9`, `0x129500`) - 80 spare columns, 60 spare rows.
-
-## 3. Viewport cross-check
-
-`D3DDevice_SetViewport` is XDK function `0x246B40` (it stores X/Y/Width/
-Height/MinZ/MaxZ at device+`0xEE0` onward: `0x246CF0`, `0x246D04`,
-`0x246CE8`, `0x246CFE`; see `sdk/xdk/5558/layout.toml`, `CDevice_Viewport =
-0xEE0`). Its only callers in the image are D3D-library-internal:
-`0x2490DE` (in `sub_2490C0`, the render-target save/restore path) and
-`0x24AE08`. **No game (`.text`) code calls `SetViewport`, and no game
-instruction stores a literal viewport of {0, 16, 640, 448}** - so the
-viewport evidence neither confirms a literal Y=16 nor contradicts the crop:
-the title never redefines the viewport away from the library default, and
-the 448-row extent comes from its own UI/picture size, not from a viewport.
-
-`D3DDevice_SetRenderTarget` (`0x246040`) is called by game code (e.g.
-`0x1751E5` in `sub_1751D0`), but with surface pointers, not sizes; it carries
-no height evidence either way.
-
-Verdict on agreement: the UI reciprocals (448) and the mode set (480 buffer,
-448 picture) agree that the picture is 448 of 480 rows. The viewport path is
-silent - there is no explicit viewport instruction to agree or disagree.
-
-## 4. Top offset
-
-No guest instruction examined stores a literal 16 as a picture/viewport Y.
-The 16 is arithmetic, from the two proven numbers: (480 - 448) / 2 = 16.
-Centring (rather than top-aligning) is supported by the mode table above:
-in modes 1 and 2 the picture is smaller than the buffer in **width** as
-well, where a top/left-aligned picture would leave all the spare space on
-one side; the engine keeps one centred picture rectangle per mode. The
-default mode's spare width is 0, so only the vertical centring (16 rows) is
-observable there.
-
-## 5. What is set, and the risk
-
-`src/common/game_info.cpp`: `.picture_top = 16`, `.picture_height = 448`,
-with a comment citing `0xCAEEA`, `0xCAF02`, `0x1294AE`, `0x12953E`,
-`0x1294BE`, `0x129548`.
-
-Residual risk, stated plainly: if the title in fact drew from row 0 and left
-the spare 32 rows at the bottom, this crop would cut 16 real rows off the
-bottom. The centred reading is the one consistent with the multi-mode
-picture/buffer table, but only a first on-screen run can settle it - and
-that run has not happened yet.
+The frame has 640x480 pixels in both shapes. The SDK stretches it to 16:9 when it shows it, as a television
+did, so the HUD is wider in 16:9 than in 4:3.

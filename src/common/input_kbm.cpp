@@ -217,7 +217,7 @@ bool Collect(State& state) {
 
 #else
 
-// D11: mouse state stored from the latest mouse event by WatchMouse (below), read by
+// Mouse state stored from the latest mouse event by WatchMouse (below), read by
 // guest polling threads here. SDL_GetMouseState is main-thread-only, so Collect
 // never calls it; these atomics are the whole cross-thread surface, exactly as
 // the Windows path's g_mouse_* atomics above.
@@ -266,7 +266,7 @@ bool Collect(State& state) {
     state.Set(Key::LeftTrigger, down(SDL_SCANCODE_Z));
     state.Set(Key::RightTrigger, down(SDL_SCANCODE_C));
 
-    // D11: the event watch's stored state, not SDL_GetMouseState on this guest thread
+    // The event watch's stored state, not SDL_GetMouseState on this guest thread
     const float x = g_mouse_x.load(std::memory_order_relaxed);
     const float y = g_mouse_y.load(std::memory_order_relaxed);
     state.rmb = g_mouse_rmb.load(std::memory_order_relaxed);

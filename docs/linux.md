@@ -49,6 +49,5 @@ On 2026-12-25, on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650:
 Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
 long play sessions.
 
-On the old SDK base the Linux build was played into a loaded household on a PC with an AMD GPU
-(2026-10-19). [status.md](status.md) and [playtest.md](playtest.md) are that record. No
-controller was ever plugged into that machine.
+On 2026-10-19, with the SDK that the port used first, the Linux build was played into a loaded household on
+a PC with an AMD GPU. That is no evidence for the renderer of now.

@@ -163,6 +163,12 @@ Two wrappers, both gated by the same switch:
   `0x1234AC`, and the getter's byte cmp at `0x1233F0`, whose sole call site (`0x1651C8`) is
   outside the tick and sees the restored value.
 
+  **The byte can stay set.** The hook restores it in the line after the call. A C++ exception of the game that
+  is caught outside the tick leaves the hook without that line, because the SDK then unwinds the host stack
+  (`X86Resume` in `sdk/runtime/cpu/dispatch.cpp`). Each later tick saves and restores the 1, and the getter at
+  `0x1233F0` returns the number of ticks of 1 ms instead of 1. No run has shown that the game does this. Look
+  here when something that asks the getter runs too fast after an exception.
+
 The same file also replaces **`D3DDevice_InsertCallback` at `0x24D030`**, which the SDK
 does not implement: on the console it writes a callback token (token word `0x00081D8C`
 written at `0x24D04B`) into the push buffer for the GPU interrupt handler to run, and

@@ -39,7 +39,7 @@ bool StepPad(int port, input::Pad& pad) {
     static const char* path = std::getenv("SIMSBO_STEP");
     if (!path || !path[0] || port != 0) return false;
     using namespace std::chrono;
-    // R10: the pad hook runs outside input::g_lock and the title may poll from more than one guest
+    // The pad hook runs outside input::g_lock and the title may poll from more than one guest
     // thread; the token and its two timestamps change together, so every poll holds this lock
     static std::mutex lock;
     std::lock_guard<std::mutex> guard(lock);
@@ -210,7 +210,7 @@ const app::GameInfo app::kGame = {
     // 1/640 (dword_2E88D4, 0x3ACCCCCD, used at 0xCAEEA) and y by 1/448 (dword_2E88D8, 0x3B124925,
     // used at 0xCAF02) in sub_CAE80, and the mode set at 0x1294AE/0x12953E asks for a 640x480 back
     // buffer while storing the separate 640x448 picture size at 0x1294BE/0x129548. Centred, the
-    // picture starts at row (480 - 448) / 2 = 16. See docs/picture-rect.md. Not yet run on screen.
+    // picture starts at row (480 - 448) / 2 = 16. See docs/picture-rect.md.
     .picture_top = 16,
     .picture_height = 448,
     // the same disc image after extract-xiso, which changes one byte of the media check

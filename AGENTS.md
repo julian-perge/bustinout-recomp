@@ -9,16 +9,14 @@ with "Nothing" in the second column is a judgment call: read it before you write
 
 | Rule | What enforces it |
 |---|---|
-| A round of checks walks into the household at most 2 times on macOS and Windows, and 1 time on Linux. A new criterion that needs a household goes into the `household` mode, not into a mode with its own walk. | `blood run recomp.main -- check all` counts the walks, and fails over 2 on macOS and Windows and over 1 on Linux. The walks of a second start after a cold one stand beside the count. |
-| A mode runs once per commit and computer. | `recomp check` prints the pass from its ledger and starts no game. Only `--again "<reason>"` runs the mode again, and the reason goes into the ledger. |
-| Every walk skips the intro. | `TO_TITLE` is the first step of `NEW_FAMILY` and of `SAVED_FAMILY` in `tools/game/walks.blood`. |
-| A frame time check counts late frames one by one. It has no allowance in seconds. | The rows `household.frames_*` of `tools/game/criteria_macos.blood` and, for both starts of `household`, of `tools/game/criteria_windows.blood`. Both take their limits from `tools/game/limits.blood`. |
-| A limit of a check is the number that the owner accepted, with the quote, its date and its place in `tools/game/limits.blood`. A run outside the limit is a finding for an issue. Do not widen the limit to pass. | `recomp rules` fails on a changed limit without a new quote that the commit message names. `recomp facts` holds the checks equal to the limits. A person decides in the review whether the quote is true. |
+| A new criterion that needs a household goes into a mode that walks there already. | `recomp check all` counts the walks of the round, and fails over the limits `WALKS_ON_*` of `tools/game/limits.blood`. |
+| A new walk begins like the others, with the step that skips the intro. | Nothing. The step is `TO_TITLE` in `tools/game/walks.blood`. |
+| A frame time check counts late frames, and has no allowance in seconds. | Its limits count frames. [docs/performance.md](docs/performance.md#the-frame-rule-of-household) has the reason. |
+| You cannot change a limit of a check or take out a criterion. Report the measured value and ask the owner. The commit message names the answer: `Accepted: <place>, <date>`, and `: <id>` behind it for a criterion. | `recomp rules` fails without that line, and for a limit without a new quote in `tools/game/limits.blood`. A person decides in the review whether the quote is true. |
+| A name, the SHA-1 of the XBE and a limit are written once, in `tools/game`. A document gives the name of a limit and not its number. | `recomp facts --check` fails on each place of the list `places` that says something else. A new copy is on no list: nothing. |
+| A higher frame rate changes no speed ([docs/deviations.md](docs/deviations.md#the-rules)). Run `recomp check speed` after a change in `src/game`, because it is no part of `all`. | `recomp release build` and `recomp release publish` refuse a version without its pass on each system of the release. |
 | Prove a change with 1 run of its mode on each system that the change can affect, and with 2 runs when a walk or `tools/states.toml` changes. The pull request says why the other systems are not affected. No tables of 10 runs, unless the owner asks for them in that task. | Nothing. |
 | Before a stall is put down to the game's own code, name the function ([symbols.txt](https://github.com/julian-perge/bustin-out-recomp/blob/main/config/symbols.txt) of the decompilation has the names) and time it per call. | Nothing. |
-| A criterion leaves a table of `tools/game` only when the owner accepted that. | `recomp rules` fails on a removed or renamed row without a line `Accepted: <place>, <date>: <id>` in the commit message. |
-| Each function that `src/game` replaces has a row in `docs/deviations.md`. | `recomp docs` fails without it, also on GitHub. |
-| A document names only commands, modes, switches and files that are there. A section with old text starts with `> **History.**`. | `recomp rules` fails on the line. |
 
 When the owner corrects a mistake, fix it and add its rule here. Enforce the rule in a script when
 that is possible, and drop the rule once the mistake cannot happen.

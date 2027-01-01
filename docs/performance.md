@@ -265,7 +265,7 @@ rest.
 M2 Pro with macOS 27.2.1: the household drew 1850 to 2000 draws per frame at 60.0 fps, which is
 the default frame cap (the `perf:` lines of the run's log). Without two changes for macOS
 (consecutive draws share one render pass, and a kernel signal wakes only the threads that wait
-for that object) the household ran at 12.7 fps ([toolchain.md](toolchain.md#macos-target)).
+for that object) the household ran at 12.7 fps.
 
 Sound: a 41.8 s capture of the release build's output through SDL's disk audio driver holds
 33.5 s of stereo sound in three blocks, at 0.3 to 3.2 s, 10.2 to 20.5 s and 21.4 to 41.8 s. The
@@ -276,8 +276,7 @@ third block has no run of zero samples longer than 1 ms. Nobody has confirmed au
 
 PC with an AMD GPU (RADV), 2026-10-19:
 
-- The loaded household drew 2176 draws per frame with 0 skipped and 0 dropped draws
-  ([black-scene.md](black-scene.md), [status.md](status.md), [playtest.md](playtest.md)).
+- The loaded household drew 2176 draws per frame with 0 skipped and 0 dropped draws.
 - Game speed: 1.000 game seconds per real second at a frame cap of 60, at 144 and with no cap.
   With the frame-step fix off (`SIMSBO_NO_STEP=1`) the game ran at 1.112, 2.400 and about 23.3
   times real time ([frame-rate.md](frame-rate.md)).

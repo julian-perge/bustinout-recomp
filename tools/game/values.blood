@@ -51,10 +51,17 @@ pub const GAME: values.Game = values.Game {
         text("docs/xbe-redump.md", ("has 3,211,264 bytes and SHA-1 `", "`"), RETAIL),
         text("docs/xbe-redump.md", ("SHA-1 before: `", "`"), RETAIL),
         text("docs/xbe-redump.md", ("SHA-1 after: `", "`"), PATCHED),
-        text("docs/boot-crash.md", ("(XDK 5558, sha1 `", "`"), PATCHED),
-        text("docs/iso-extract.md", ("3,211,264 bytes, sha1 `", "`"), PATCHED),
-        text("docs/status.md", ("3,211,264 bytes, sha1 `", "`"), PATCHED),
-        text("docs/xbe-analysis.md", ("3,211,264 bytes, sha1 `", "`"), PATCHED),
+        limit("README.md", ("or Debian 12 | macOS ", " or newer |"), MACOS_FLOOR),
+        limit("docs/macos.md", ("The app declares macOS ", " as its minimum"), MACOS_FLOOR),
+        limit("docs/performance.md", ("up to the first A on the question | ", " late frames in any 60 |"), MENUS_LATE_IN_60),
+        limit("docs/performance.md", ("from there to `no_overlay` | ", " late frames in any 60, or"), LOADING_LATE_IN_60),
+        limit("docs/performance.md", ("late frames in any 60, or a frame of ", " ms or more |"), LOADING_LONG_MS),
+        limit("docs/performance.md", ("to the end of the ", " frames | "), HOUSEHOLD_FRAMES),
+        limit("docs/performance.md", ("frames | ", " late frames in any 60, 6 in"), PLAY_LATE_IN_60),
+        limit("docs/performance.md", ("late frames in any 60, ", " in the whole part"), PLAY_LATE),
+        limit("docs/performance.md", ("in the whole part, or a frame of ", " ms or more |"), PLAY_LONG_MS),
+        limit("docs/performance.md", ("- The first ", " frames of the process."), FRAMES_NOT_JUDGED),
+        limit("docs/performance.md", ("household has fewer than\n", " draws."), HOUSEHOLD_DRAWS),
         text("src/common/game_info.cpp", (".releases = {{\"default.xbe\", \"", "\"}}"), PATCHED),
         text("src/common/game_info.cpp", ("    .title = L\"", "\""), TITLE),
         text("src/common/game_info.cpp", ("    .name = L\"", "\""), PROGRAM),
@@ -70,6 +77,10 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
     ]
+}
+
+priv fn limit(file: str, around: (str, str), value: values.Limit) -> values.Place {
+    values.Place { file: file.clone(), before: around.0.clone(), fact: .Number(value.value), after: around.1.clone() }
 }
 
 priv fn text(file: str, around: (str, str), value: str) -> values.Place {
