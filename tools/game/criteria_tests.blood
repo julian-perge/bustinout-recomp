@@ -35,7 +35,7 @@ test "the tables have every row of the old checks, speed.cap_rate on Linux and m
     for id in ["speed.cap_rate", "household.panel_picture_in_time", "camera.zoom"] { assert ids(CHECKS_ON_LINUX).contains(id) }
     assert ids(CHECKS_ON_MACOS).len() == 168
     for id in ["speed.cap_rate", "tools.compiler", "tools.moltenvk", "package.compiler", "package.moltenvk"] { assert ids(CHECKS_ON_MACOS).contains(id) }
-    assert ids(CHECKS_ON_WINDOWS).len() == 144
+    assert ids(CHECKS_ON_WINDOWS).len() == 145
 }
 
 test "each row of Windows has a judge" {
@@ -44,6 +44,21 @@ test "each row of Windows has a judge" {
         if check.with_a_named_renderer() is .Some(named) { rows.append_cloned(named.rows) }
         for row in rows { for judge in row.leaves() { assert !(judge is .Later { .. }) } }
     }
+}
+
+priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {
+    let out: Vec<(str, values.Visit)> = []
+    for check in checks {
+        for visit in check.visits() { out.push(("${check.mode.name()} ${visit.start}", visit.clone())) }
+        if check.with_a_named_renderer() is .Some(named) { for visit in named.visits() { out.push(("${check.mode.name()} --renderer", visit.clone())) } }
+    }
+    out
+}
+
+test "on Windows no start leaves the question of the first-start window unanswered" {
+    let asks = [visit.clone() for (_, visit) in visits(CHECKS_ON_WINDOWS) if visit.code is .Compiler && visit.settings.contains("skip_launcher")]
+    assert asks.len() == 1
+    for visit in asks { assert [act is .Pad(.Press { .. }) for act in visit.acts].contains(true) }
 }
 
 const TABLES_WITH_STATES: Vec<str> = ["walks", "visits_macos", "visits_windows", "criteria_linux", "criteria_macos", "criteria_windows"]
