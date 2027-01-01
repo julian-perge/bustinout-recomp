@@ -30,12 +30,12 @@ test "a round on Linux walks as often as its limit allows, and speed would be on
     assert speed == 1 && !WALKS_ON_LINUX.allows((round + speed).to_f64())
 }
 
-test "the tables have every row of the old checks, speed.cap_rate on Linux and macOS, and on Linux the time of the panel picture and the camera" {
+test "the tables have every row of the old checks, speed.cap_rate on each system, and on Linux the time of the panel picture and the camera" {
     assert ids(CHECKS_ON_LINUX).len() == 61
     for id in ["speed.cap_rate", "household.panel_picture_in_time", "camera.zoom"] { assert ids(CHECKS_ON_LINUX).contains(id) }
     assert ids(CHECKS_ON_MACOS).len() == 168
     for id in ["speed.cap_rate", "tools.compiler", "tools.moltenvk", "package.compiler", "package.moltenvk"] { assert ids(CHECKS_ON_MACOS).contains(id) }
-    assert ids(CHECKS_ON_WINDOWS).len() == 145
+    assert ids(CHECKS_ON_WINDOWS).len() == 146 && ids(CHECKS_ON_WINDOWS).contains("speed.cap_rate")
 }
 
 test "each row of Windows has a judge" {

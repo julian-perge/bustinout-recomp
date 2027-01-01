@@ -140,6 +140,7 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
             row("speed.no_trap", .NoCrash),
             row("speed.panel_commands", .PanelTook(PANEL_S)),
             row("speed.limits_saved", .Speed(.CapSet)),
+            row("speed.cap_rate", .Speed(.CapRate(CAP_RATE))),
             row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
             row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
             row("speed.game_speed", .All([.Speed(.IntervalLogged), .Speed(.GameSpeed(GAME_SPEED))])),
