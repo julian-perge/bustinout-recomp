@@ -32,9 +32,9 @@ differs from a real Xbox. [deviations.md](deviations.md) has the changes to the 
 | The shape of the picture | The game is told that the television is wide, but not for `aspect_ratio = "4:3"`, and not for `auto` on an output narrower than 3:2 | 16:9 or 4:3, with black bars where the window has another shape | `Widescreen` in `sdk/runtime/app/settings.cpp` |
 | The signal at the end of each picture | It comes 60 times a second, at every frame limit and on every display | Code that waits for it does not run faster with more frames | `VerticalBlank` in `sdk/runtime/xdk/d3d8.cpp` |
 | Movies | The game's own decoder, recompiled. The SDK has none for XMV | Nothing | `code_sections` in `config/game.toml` |
-| Sound chip | A mixer in software. Stereo or mono, and 5.1 on Windows only | When the game gives a sound a later start time, the sound still starts at once. The effects image of this game has one effect, the crosstalk, and the mixer plays it: the log says `dsound: effects image, reverb 0, effects 0 crosstalk` | `PlayEx` in `sdk/runtime/xdk/dsound.cpp`, `sdk/runtime/xdk/dsp_image.cpp`, `sdk/runtime/audio/sdl_audio.cpp` |
+| Sound chip | A mixer in software. Stereo or mono, and 5.1 on Windows only | Nothing known. The SDK ignores a start time of a sound, and it holds a sound with the flag 4 until `IDirectSound_SynchPlayback`. The three calls of this game (`0x17EBAF`, `0x17EBC7`, `0x17EC7F`) give the time 0 and no flag 4. The effects image of this game has one effect, the crosstalk, and the mixer plays it: the log says `dsound: effects image, reverb 0, effects 0 crosstalk` | `PlayEx` in `sdk/runtime/xdk/dsound.cpp`, `sdk/runtime/xdk/dsp_image.cpp`, `sdk/runtime/audio/sdl_audio.cpp` |
 | Processor | Each thread of the game is a thread of the computer. The game measures time with a counter of 733 MHz, as on the console | Threads really run at the same time. On the console one processor shared them, so a fault in their order can show here only | `x86_rdtsc` in `sdk/runtime/cpu/dispatch.cpp` |
-| Controllers | SDL gamepads at the ports 1 to 4 | The game sees a new controller within a quarter of a second. A, B, X, Y, black and white are pressed or not, without a pressure between | `UpdatePorts` in `sdk/runtime/xdk/xapi.cpp`, `Read` in `sdk/runtime/core/input.cpp` |
+| Controllers | SDL gamepads at the ports 1 to 4 | A new controller reaches the game with a short delay: SDL must report it first, and the runtime looks for a change, waits 250 ms and looks again. A, B, X, Y, black and white are pressed or not, without a pressure between | `UpdatePorts` in `sdk/runtime/xdk/xapi.cpp`, `Read` in `sdk/runtime/core/input.cpp` |
 | Memory units | None | The game saves only to the hard disk | `XInputOpen` in `sdk/runtime/xdk/xapi.cpp` |
 | Hard disk | The folder `hdd` ([settings.md](settings.md#where-the-files-are)) | The game always sees 8 GB free of 16 GB, also on a full disk | `NtQueryVolumeInformationFile` in `sdk/runtime/kernel/files.cpp` |
 | The key that signs saves | Zeros, the same on each computer | A save of this port loads on another computer. One of a real Xbox is refused as "Unable to load saved game", until it is signed again ([XboxXBERecomp#131](https://github.com/julian-perge/XboxXBERecomp/issues/131)) | `XboxSignatureKey` in `sdk/runtime/kernel/xboxkrnl.cpp` |
@@ -54,8 +54,10 @@ Nobody has compared the sound or the picture with a real Xbox side by side.
   with the compiler in the package. On Windows and Linux it is in `compiler/` beside the program.
   On macOS it is inside the app in `Contents/Resources/compiler/`.
 - Texture packs, texture dumps and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
-- A frame capture (`XBE_CAPTURE_EVERY=<n>`) writes one folder for each frame, with `final.bmp` and
-  `frame.txt`. [building.md](building.md#test-switches) lists the switches.
+- A frame capture writes `final.bmp` and `frame.txt` into a folder that has the date and the second as its
+  name. `XBE_CAPTURE_EVERY=<n>` captures every nth frame, and none while the capture folder holds a file named
+  `pause`. Two captures in one second share a folder, and the later one overwrites the files of the earlier one.
+  [building.md](building.md#test-switches) lists the switches.
 
 ## Names of the game's functions
 
@@ -74,6 +76,11 @@ those of the Direct3D library too.
   its own that expects the graphics chip. `0x266578` is the part of the device that holds the address of
   the chip, and that address is 0 here. Name the Direct3D function at the top of that chain in
   `config/game.toml`, and not the one that crashed. `D3DDevice_Reset` was found this way.
+- **A write to `0x68084C`** is the same fault one step later: the code took the address 0 and added the number of
+  a register of the chip. Two functions without a name write there, `sub_00248140` (`0x248160`, `0x248248`) and
+  `sub_00252250` (`0x25227A`, `0x252296`). No run has shown either. A search of the recompiled code and of the XBE
+  found no call, no jump and no stored address that leads to `sub_00248140`, and one stored address for
+  `sub_00252250`.
 - `"0x2283CD"` stands under `[functions]` because only a stored pointer leads to it. Without it the game stops
   at its start. Another function of that kind can come up in a part of the game that nobody has played, and
   `sdk/docs/faults.md` says how to add it.
