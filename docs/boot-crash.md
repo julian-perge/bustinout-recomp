@@ -114,7 +114,7 @@ the `D3DGapSymbols` read-only analysis (same entry, same end `0x246038`).
 `tools/bringup_loop.sh 10 40`, round 1 (`out/bringup/run_1.log`):
 
 ```
-[ 0.037] Game: default.xbe in /home/work/Desktop/Projects/simsbustinout/out/build/linux-release/assets, sha1 6feea04a12fb134253abe2b5662da634d0048232
+[ 0.037] Game: default.xbe in <projects>/simsbustinout/out/build/linux-release/assets, sha1 6feea04a12fb134253abe2b5662da634d0048232
 [ 0.133] Vulkan adapter: AMD BC-250 (RADV GFX1013) (vendor 1002 device 13fe, driver 109060100)
 [39.996] Exit (0)
 ```
