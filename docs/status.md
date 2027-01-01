@@ -370,9 +370,6 @@ entered through the game's own setter (`out/shots/ui2.log`).
   message (`nowatchdog` on the boot command line). No run without the layer has
   ever frozen. Do not set `XBE_VK_DEBUG=1`; use logging and capture dumps
   instead. The same warning sits beside that variable in `README.md`.
-- **`tools/bringup_loop.sh` can report a false pass** (see `docs/gap-analysis.md`
-  section 6 and the script's own header): `SIMSBO_AUTOSTART` never finishes Create-a-Sim
-  name entry, so a trap point past name entry is never reached unattended.
 
 ## Commands
 

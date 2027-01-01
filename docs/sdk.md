@@ -37,9 +37,8 @@ branch.
   no view wider than 16:9. [ultrawide.md](ultrawide.md) is the research for that hook, on the
   old base.
 - Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
-  `frame.txt`). `XBE_VK_CAPTURE_EVERY`, `XBE_VK_DEBUG`, `XBE_VK_DEBUG_DRAW`, `XBE_CAPTURE_PROBE`
-  and `XBE_NO_UVRECT` do not exist. [building.md](building.md#test-switches) lists the switches
-  of the current SDK.
+  `frame.txt`). The old base had other switches for it, and those do not exist now.
+  [building.md](building.md#test-switches) lists the switches of the current SDK.
 - No package holds the game's translated code. The first start builds it from the player's disc
   with the compiler in the package. On Windows and Linux it is in `compiler/` beside the program.
   On macOS it is inside the app in `Contents/Resources/compiler/`.
@@ -58,4 +57,5 @@ branch.
 `config/game.toml` names the XDK functions of the XBE. `xbe_symbols` of the SDK wrote it, and
 it was corrected by hand. The names of the game's own functions (`sub_XXXXXXXX` in
 `src/game/`) come from [julian-perge/bustin-out-recomp](https://github.com/julian-perge/bustin-out-recomp),
-a byte-matching decompilation of the same XBE: its `config/symbols.txt` has them.
+a byte-matching decompilation of the same XBE: its
+[symbols.txt](https://github.com/julian-perge/bustin-out-recomp/blob/main/config/symbols.txt) has them.

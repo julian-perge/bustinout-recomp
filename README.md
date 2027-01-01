@@ -251,7 +251,7 @@ This port stands on the work of other people:
   Brandao and [Varela Round](https://fonts.google.com/specimen/Varela+Round) by Joe Prince, both
   under the SIL Open Font License (`launcher/fonts`).
 - [julian-perge/bustin-out-recomp](https://github.com/julian-perge/bustin-out-recomp) is a
-  byte-matching decompilation of the same XBE. Its `config/symbols.txt` names the `sub_`
+  byte-matching decompilation of the same XBE. Its list of symbols names the `sub_`
   addresses that this port uses. It takes its names from
   [daftblazer/bustin-out-decomp](https://github.com/daftblazer/bustin-out-decomp), the
   decompilation of the GameCube release.
@@ -283,7 +283,7 @@ generated/     the recompiler's output (never committed)
 | To do this | Read |
 | --- | --- |
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
-| Run the checks: `blood run recomp.main -- check` on Linux and macOS, `tools/check_windows.sh`, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
+| Run the checks: `blood run recomp.main -- check`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Merge a pull request into `master`: `recomp-build/windows` and `recomp-build/linux` must be green | [docs/building.md](https://github.com/julian-perge/bustinout-recomp/blob/master/docs/building.md) |
 | Make a release with `blood run recomp.main -- release` | [tools/release/README.md](https://github.com/julian-perge/bustinout-recomp/blob/master/tools/release/README.md) |

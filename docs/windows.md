@@ -64,14 +64,14 @@ On 2026-12-25, on a Windows 11 PC with a Ryzen 9 3950X and an RTX 3090 Ti:
 - RecompLauncher 0.95 Beta 2 installed test packages in Windows Sandbox and set the game up from a
   full disc image. A new game was saved, closed and loaded again. After an update of the game the
   save and the settings were the same.
-- `tools/check_windows.sh household` passed on the PC in the Vulkan renderer and in the Direct3D 12
+- `942993a:tools/check_windows.sh household` passed on the PC in the Vulkan renderer and in the Direct3D 12
   renderer.
 
 On 2026-12-04, on the same PC:
 
-- `tools/check_windows.sh all` passed on the native build (`build.bat`): a new game was walked
+- `942993a:tools/check_windows.sh all` passed on the native build (`build.bat`): a new game was walked
   into a loaded household in the Vulkan renderer and in the Direct3D 12 renderer.
-- On 2026-12-05 the `display` mode of `tools/check_windows.sh` passed (`household` carries its
+- On 2026-12-05 the `display` mode of `942993a:tools/check_windows.sh` passed (`household` carries its
   criteria now): the display rows of the F1 panel in the Vulkan renderer on a 1920x1080 SDR
   display, and the HDR rows in the Direct3D 12 renderer on a 3840x2160 TV that Windows ran in HDR (HDR10 swap chain, display peak 1499 nits).
 - The release zip of the `windows-cross` build built its game code at the first start and

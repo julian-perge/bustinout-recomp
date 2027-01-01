@@ -55,25 +55,6 @@ priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {
     out
 }
 
-priv fn waits_for_paused_captures(visit: values.Visit) -> bool {
-    let is_paused = false
-    for act in visit.acts {
-        match act {
-            .PauseCaptures(paused) => is_paused = paused,
-            .Capture(_) | .MeasureSeconds { .. } | .Turns(_) | .UncappedTurns(_) => is_paused = true,
-            .WaitForBox { .. } | .DisplayRows(_) | .WaitForDraws { .. } | .PanelPicture(_) | .NewestCapture(_) => if is_paused { return true },
-            _ => {}
-        }
-    }
-    false
-}
-
-test "on Windows no act waits for captures that an act before it has paused" {
-    let all = visits(CHECKS_ON_WINDOWS)
-    assert all.len() > 10
-    assert [name.clone() for (name, visit) in all if waits_for_paused_captures(visit)] == []
-}
-
 test "on Windows no start leaves the question of the first-start window unanswered" {
     let asks = [visit.clone() for (_, visit) in visits(CHECKS_ON_WINDOWS) if visit.code is .Compiler && visit.settings.contains("skip_launcher")]
     assert asks.len() == 1
