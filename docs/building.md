@@ -59,7 +59,7 @@ them from the patched XBE and 27,491 from the retail XBE, `generated/game/x86_re
 
 `build.sh` and `build.bat` only name the game. `build.sh` and `build.bat` of the SDK do the work, so
 a clone without the submodule `sdk` does not build. The build needs no
-[Blood](https://github.com/anomalyco/blood), but the tools and the checks need Blood 0.0.29 on `PATH`.
+[Blood](https://github.com/anomalyco/blood), but the tools and the checks need Blood 0.0.30 on `PATH`.
 The build scripts write the compiler to `built_with.txt` in the build folder, and build everything again when
 that file is missing or names another compiler.
 
@@ -347,7 +347,7 @@ of both games in one round.
 ### recomp check
 
 `recomp check` of the SDK runs every mode on Linux, macOS and Windows. Commit first, and start a mode in
-the root of this repository with Blood 0.0.29:
+the root of this repository with Blood 0.0.30:
 
 ```
 blood run recomp.main -- check build
@@ -424,7 +424,7 @@ is set). The lock `turn` beside it lets one check run at a time, for both games.
 `tools/game/values.blood` holds what the shared tools of the SDK must know about this game: its names,
 the SHA-1 of its XBE, its modes, and each place that repeats one of these values.
 `tools/game/limits.blood` holds each limit of the checks, with who accepted it and where. Start the
-tools in the root of this repository with Blood 0.0.29:
+tools in the root of this repository with Blood 0.0.30:
 
 - `blood run recomp.main -- facts --check` fails when a place says something else than the values.
   `--write` writes the values into the places. With the real `assets/default.xbe` it also takes the
